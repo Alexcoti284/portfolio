@@ -1,0 +1,11 @@
+---
+// Logo provisional: monograma "AC" con un anzuelo en la C. Lo cambiaremos por el definitivo.
+interface Props { size?: number }
+const { size = 34 } = Astro.props;
+---
+<svg width={size} height={size} viewBox="0 0 40 40" fill="none" aria-hidden="true">
+  <rect x="1" y="1" width="38" height="38" rx="11" stroke="currentColor" stroke-opacity=".25" stroke-width="1.5" />
+  <path d="M8 29 L14.5 11 L21 29 M10.6 23 H18.4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M33 14.5 A6.5 6.5 0 1 0 31 27" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round" />
+  <path d="M31 27 l2.6 -1.2" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round" />
+</svg>

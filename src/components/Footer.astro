@@ -1,0 +1,22 @@
+---
+import { t, type Lang } from '../i18n/content';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const f = t[lang].footer;
+const year = new Date().getFullYear();
+---
+<footer>
+  <div class="container inner">
+    <span>© {year} · {f.made}</span>
+    <!-- Pista para la zona secreta del fondo del mar (v3) -->
+    <span class="dive">{f.dive} <span class="bubble">○</span></span>
+  </div>
+</footer>
+
+<style>
+  footer { border-top: 1px solid var(--line); padding: 32px 0 48px; font-size: .9rem; color: var(--muted); }
+  .inner { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .dive { font-family: var(--mono); font-size: .8rem; opacity: .6; }
+  .bubble { display: inline-block; color: var(--accent); animation: rise 2.4s infinite ease-in; }
+  @keyframes rise { 0% { transform: translateY(4px); opacity: 0 } 40% { opacity: 1 } 100% { transform: translateY(-10px); opacity: 0 } }
+</style>

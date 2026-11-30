@@ -1,0 +1,30 @@
+---
+import { t, stack, type Lang } from '../i18n/content';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const s = t[lang].stack;
+---
+<section id="stack">
+  <div class="container">
+    <p class="section-label">04 — {t[lang].nav.stack}</p>
+    <h2 class="reveal">{s.title}</h2>
+    <div class="grid">
+      {stack.map((g) => (
+        <div class="group reveal">
+          <h3>{s.groups[g.group]}</h3>
+          <ul>{g.items.map((i) => <li>{i}</li>)}</ul>
+        </div>
+      ))}
+    </div>
+  </div>
+</section>
+
+<style>
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+  .group { background: var(--bg); padding: 28px; }
+  h3 { font: 500 .8rem var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--accent); margin: 0 0 16px; }
+  ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+  li { font-size: 1.05rem; }
+  @media (max-width: 900px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 520px) { .grid { grid-template-columns: 1fr; } }
+</style>

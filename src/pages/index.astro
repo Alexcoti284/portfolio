@@ -1,0 +1,17 @@
+---
+// Raíz: redirige al idioma del navegador (es / ca / en), por defecto español.
+---
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Álex Correa</title>
+    <meta http-equiv="refresh" content="0; url=es/" />
+    <script is:inline>
+      const l = (navigator.language || 'es').slice(0, 2);
+      location.replace((['es', 'ca', 'en'].includes(l) ? l : 'es') + '/');
+    </script>
+  </head>
+  <body style="background:#07090c"></body>
+</html>

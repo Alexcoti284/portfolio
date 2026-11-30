@@ -1,0 +1,29 @@
+---
+import CopyEmail from './CopyEmail.tsx';
+import { t, profile, type Lang } from '../i18n/content';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const c = t[lang].contact;
+---
+<section id="contact">
+  <div class="container">
+    <p class="section-label">05 — {t[lang].nav.contact}</p>
+    <h2 class="big reveal">{c.title}</h2>
+    <p class="text reveal">{c.text}</p>
+    <a class="email reveal" href={`mailto:${profile.email}`}>{profile.email}</a>
+    <div class="actions reveal">
+      <CopyEmail client:visible email={profile.email} label={c.copy} done={c.copied} />
+      <a class="btn ghost" href={profile.linkedin} target="_blank" rel="noopener">LinkedIn ↗</a>
+      <a class="btn ghost" href={profile.github} target="_blank" rel="noopener">GitHub ↗</a>
+      {profile.cv && <a class="btn" href={profile.cv} download>{c.cv} ↓</a>}
+    </div>
+  </div>
+</section>
+
+<style>
+  .big { font-size: clamp(3rem, 9vw, 7rem); margin-bottom: 24px; }
+  .text { color: var(--muted); font-size: 1.2rem; max-width: 50ch; margin: 0 0 32px; }
+  .email { display: inline-block; font-size: clamp(1.3rem, 3vw, 2rem); border-bottom: 2px solid var(--accent); margin-bottom: 40px; }
+  .email:hover { color: var(--accent); }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+</style>
