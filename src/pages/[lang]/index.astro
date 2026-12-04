@@ -3,6 +3,7 @@ import Layout from '../../layouts/Layout.astro';
 import Hero from '../../components/Hero.astro';
 import About from '../../components/About.astro';
 import Featured from '../../components/Featured.astro';
+import Metro from '../../components/Metro.astro';
 import Stack from '../../components/Stack.astro';
 import Contact from '../../components/Contact.astro';
 import { languages, type Lang } from '../../i18n/content';
@@ -16,9 +17,9 @@ const lang = Astro.params.lang as Lang;
 <Layout lang={lang}>
   <Hero lang={lang} />
   <About lang={lang} />
-  <Featured lang={lang} id="experience" theme="navy" side="left" mock="code" showLink={false} />
-  <Featured lang={lang} id="console" theme="lilac" side="right" mock="device" />
-  <Featured lang={lang} id="fishing" theme="coral" side="left" mock="device" />
+  <Metro lang={lang} />
+  <Featured lang={lang} id="console" theme="lilac" side="right" />
+  <Featured lang={lang} id="fishing" theme="coral" side="left" />
   <Stack lang={lang} />
   <Contact lang={lang} />
 </Layout>

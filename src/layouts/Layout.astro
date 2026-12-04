@@ -6,32 +6,49 @@ import '../styles/global.css';
 import DitherDefs from '../components/DitherDefs.astro';
 import Guide from '../components/guide/Guide.tsx';
 import SoundToggle from '../components/SoundToggle.tsx';
-import { t, languages, sections, type Lang } from '../i18n/content';
+import { t, languages, sections, profile, type Lang } from '../i18n/content';
 
-interface Props { lang: Lang }
-const { lang } = Astro.props;
+// page: la web normal o la 404 ("Vísteme": la mascota pierde la ropa y hay que lanzársela)
+interface Props { lang: Lang; page?: 'home' | 'notfound' }
+const { lang, page = 'home' } = Astro.props;
 const d = t[lang];
+const nf = page === 'notfound';
+const title = nf ? `${d.notfound.title} - ${profile.name}` : d.meta.title;
+// en la 404, una sola pantalla sin frases del recorrido (las dice el juego)
+const guideSections = nf ? [{ id: 'notfound', theme: 'blue' as const, side: 'right' as const }] : sections;
+const guideLines = nf ? { notfound: [] } : d.guide;
 ---
 <!doctype html>
-<html lang={lang} data-away={d.meta.away}>
+<html lang={lang} data-away={d.meta.away} class:list={[{ 'page-nf': nf }]}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <script is:inline>document.documentElement.classList.add('js', 'intro'); if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !location.hash) document.documentElement.classList.add('carry')</script>
-    <title>{d.meta.title}</title>
+    {nf
+      ? <script is:inline>document.documentElement.classList.add('js', 'intro')</script>
+      : <script is:inline>document.documentElement.classList.add('js', 'intro'); if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !location.hash) document.documentElement.classList.add('carry')</script>}
+    <title>{title}</title>
+    {nf && <meta name="robots" content="noindex" />}
     <meta name="description" content={d.meta.description} />
     <meta property="og:title" content={d.meta.title} />
     <meta property="og:description" content={d.meta.description} />
     <meta name="theme-color" content="#2261e9" />
-    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
-    {Object.keys(languages).map((l) => <link rel="alternate" hreflang={l} href={`../${l}/`} />)}
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    {!nf && Object.keys(languages).map((l) => <link rel="alternate" hreflang={l} href={`/${l}/`} />)}
+    <slot name="head" />
   </head>
   <body>
     <DitherDefs />
     <main id="content"><slot /></main>
 
     <!-- Mascota guía y botón de sonido, fijos en pantalla -->
-    <Guide client:load sections={sections} lines={d.guide} back={d.guideBack} tricks={d.tricks} />
+    <Guide
+      client:load
+      sections={guideSections}
+      lines={guideLines}
+      back={nf ? '' : d.guideBack}
+      tricks={d.tricks}
+      dressUp={nf ? { lost: d.notfound.lost, thanks: d.notfound.thanks } : undefined}
+    />
     <SoundToggle client:load on={d.sound.on} off={d.sound.off} />
 
     <script>import '../scripts/page.ts';</script>

@@ -20,12 +20,13 @@ export const easeIO = (k: number) => k * k * (3 - 2 * k);
 export const easeOutBack = (k: number) => { const c = 1.7; return 1 + (c + 1) * (k - 1) ** 3 + c * (k - 1) ** 2; };
 
 // ── Tipos ──
-/** Brazo: giro del hombro (x adelante/atrás, y, z abrir hacia fuera), del codo (ex, ez) y de la muñeca (wy) */
-export interface Arm { x: number; y: number; z: number; ex: number; ez: number; wy?: number }
-export type Hand = 'open' | 'point' | 'peace' | 'fist' | 'glove';
+/** Brazo: giro del hombro (x adelante/atrás, y, z abrir hacia fuera), del codo (ex, ez) y de la muñeca
+ *  (wy = girarla sobre sí misma · wz = doblarla de lado, como al decir adiós) */
+export interface Arm { x: number; y: number; z: number; ex: number; ez: number; wy?: number; wz?: number }
+export type Hand = 'open' | 'wave' | 'point' | 'peace' | 'fist' | 'glove'; // wave = abierta con los dedos separados
 export type Eyes = 'open' | 'happy' | 'closed' | 'winkL' | 'winkR';
 export type Mouth = 'smile' | 'grin' | 'o' | 'closed' | 'flat';
-export type Pose = 'wave' | 'point' | 'tell' | 'idle';
+export type Pose = 'wave' | 'point' | 'tell' | 'ride' | 'idle';
 export type Gesture = 'present' | 'point' | 'explain';
 
 /** Postura objetivo de un fotograma */
@@ -41,7 +42,21 @@ export interface Target {
 
 // ── Poses de los brazos ──
 export const REST: Arm = { x: 0, y: 0, z: -0.05, ex: 0, ez: 0 };
-export const WAVE = (t: number): Arm => ({ x: -0.25, y: 0, z: 2.55, ex: 0, ez: 0.5 + Math.sin(t * 9) * 0.35 });
+/** Saludar (como sebg.ch; solo en el inicio): el brazo abierto hacia fuera, el codo doblado, el antebrazo de pie
+ *  y la mano abierta (dedos separados: mano 'wave') junto a la cara, entre la boca y los ojos, con la palma hacia
+ *  delante (wy = π: el pulgar hacia la cabeza). Saluda moviendo el antebrazo y la muñeca de lado a lado.
+ *  En ráfagas: ~2,5 s saludando y ~2 s con la mano quieta en alto.
+ *  waveBeat = cuánto está saludando ahora (0 → 1): con él se ríe con los ojos y ladea la cabeza (Mascot.ts) */
+export const WAVE_CYCLE = 4.6;
+export const waveBeat = (t: number) => { const c = t % WAVE_CYCLE; return easeIO(seg(c, 0, 0.3)) * (1 - easeIO(seg(c, 2.4, 2.8))); };
+export const WAVE = (t: number): Arm => {
+  const k = waveBeat(t);
+  return { x: 0.2, y: 0, z: 2.0, ex: 0, ez: 1.15 + Math.sin(t * 11) * 0.2 * k, wy: Math.PI, wz: Math.sin(t * 11 - 0.9) * 0.35 * k };
+};
+/** Dormirse (como sebg.ch): en YAWN segundos los párpados pesan, se cierran y la cabeza cae un poco (sin brazos) */
+export const YAWN = 2.4;
+/** Cuánto cae la cabeza dormida (hacia delante, en radianes) */
+export const NOD = 0.25;
 /** Gestos de presentación (brazo del lado del contenido), como quien explica algo en una charla */
 export const GESTURES: Gesture[] = ['present', 'point', 'explain'];
 export const GEST: Record<Gesture, (t: number) => Arm> = {
@@ -56,6 +71,10 @@ export const TELL = (t: number, beat: number): Arm => ({
   ez: 1.7 + Math.sin(t * 7.5) * 0.12 * beat + Math.sin(t * 1.6) * 0.04,
   wy: 0.2 + Math.sin(t * 7.5 + 0.8) * 0.15 * beat,
 });
+
+/** En la vagoneta de la trayectoria: señala hacia delante, a los letreros, con el brazo por encima del borde
+ *  (los gestos de explicar quedarían escondidos detrás de la vagoneta) */
+export const RIDE = (t: number): Arm => ({ x: -0.25, y: 0, z: 1.95, ex: 0, ez: 0.1 + Math.sin(t * 2.2) * 0.05 });
 
 export function neutral(t: number, reduced: boolean, R: Arm, L: Arm, hand: Hand): Target {
   return {

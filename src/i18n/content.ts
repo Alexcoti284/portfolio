@@ -28,23 +28,22 @@ export const favorites = {
   animals: ['cat', 'rat', 'catfish'], // gatos, ratas, pez gato / siluro
 };
 
+// Tecnologías por grupo. `icon` = logo: nombre de simple-icons (ver ICONS en Stack.astro) o uno propio ('csharp', 'sql')
 export const stack = [
-  { group: 'backend', items: ['C#', '.NET Core', 'Node.js', 'Apache Kafka'] },
-  { group: 'frontend', items: ['TypeScript', 'JavaScript', 'React', 'Astro', 'HTML / CSS'] },
-  { group: 'data', items: ['MySQL', 'MariaDB', 'MongoDB', 'SQL'] },
-  { group: 'tools', items: ['Git', 'Docker', 'Linux', 'Python', 'Godot', 'Raspberry Pi'] },
-];
-
-// Trocito de código decorativo de la pantalla de Experiencia (es código: no se traduce)
-export const codeSnippet = [
-  'consumer.Subscribe("orders");',
-  '',
-  'while (!token.IsCancellationRequested)',
-  '{',
-  '    var msg = consumer.Consume(token);',
-  '    await handler.ProcessAsync(msg.Message.Value);',
-  '    consumer.Commit(msg);',
-  '}',
+  { group: 'backend', items: [
+    { name: 'C#', icon: 'csharp' }, { name: '.NET Core', icon: 'dotnet' }, { name: 'Node.js', icon: 'nodedotjs' }, { name: 'Kafka', icon: 'apachekafka' },
+  ] },
+  { group: 'frontend', items: [
+    { name: 'TypeScript', icon: 'typescript' }, { name: 'JavaScript', icon: 'javascript' }, { name: 'React', icon: 'react' },
+    { name: 'Astro', icon: 'astro' }, { name: 'HTML', icon: 'html5' }, { name: 'CSS', icon: 'css' },
+  ] },
+  { group: 'data', items: [
+    { name: 'MySQL', icon: 'mysql' }, { name: 'MariaDB', icon: 'mariadb' }, { name: 'MongoDB', icon: 'mongodb' }, { name: 'SQL', icon: 'sql' },
+  ] },
+  { group: 'tools', items: [
+    { name: 'Git', icon: 'git' }, { name: 'Docker', icon: 'docker' }, { name: 'Linux', icon: 'linux' },
+    { name: 'Python', icon: 'python' }, { name: 'Godot', icon: 'godotengine' }, { name: 'Raspberry Pi', icon: 'raspberrypi' },
+  ] },
 ];
 
 // Secciones del recorrido. `theme` = color de fondo (ver global.css) · `side` = lado de la mascota
@@ -61,26 +60,29 @@ export const sections: { id: string; theme: Theme; side: GuideSide }[] = [
 ];
 
 type Featured = { title: string; text: string; tags: string[]; link?: string };
+// Línea de metro de la trayectoria: paradas en orden (la última es "¿Próxima parada?")
+type Stop = { name: string; role: string };
 
 type Dict = {
   meta: { title: string; description: string; away: string }; // away = título de la pestaña cuando te vas a otra
   hero: { role: string; title: string; cta: string };
   about: { title: string; paragraph: string };
-  experience: Featured;
+  path: { title: string; stops: Stop[] };
   console: Featured;
   fishing: Featured;
   featured: { view: string; soon: string; screenshot: string };
   stack: {
     title: string; groups: Record<string, string>;
-    jobsTitle: string; jobs: { company: string; role: string; text: string }[];
     educationTitle: string; degrees: { name: string; level: string }[];
     languagesTitle: string; languages: string[];
   };
-  contact: { title: string; text: string; copied: string; trick: string }; // trick = botón que hace un truco al azar
+  contact: { title: string; text: string; copied: string; trick: string; dress: string }; // trick = un truco al azar · dress = lleva a la 404 (easter egg)
+  notfound: { title: string; home: string; lost: string; thanks: string }; // página 404: se le cae la ropa y hay que lanzársela
   guide: Record<string, string[]>; // frases de la mascota por sección (id de `sections`)
   guideBack: string; // saludo del hero si el visitante ya había entrado antes
   // Menú de trucos de la mascota (triple clic). lines: frases de cada truco (cuántas y cuándo: mascot/tricks.ts)
-  tricks: { title: string; open: string; hint: string; wake: string; names: Record<Trick, string>; lines: Record<Trick, string[]> };
+  // mobile / desktop: lo que dice al estrechar la ventana hasta el modo móvil y al volver a ensancharla
+  tricks: { title: string; open: string; hint: string; wake: string; mobile: string; desktop: string; names: Record<Trick, string>; lines: Record<Trick, string[]> };
   sound: { on: string; off: string };
 };
 
@@ -99,12 +101,18 @@ export const t: Record<Lang, Dict> = {
     about: {
       title: 'Sobre mí',
       paragraph:
-        'Soy desarrollador full stack. Empecé arreglando ordenadores y ahora hago apps enteras, del servidor a la pantalla, pensando siempre en *quien las va a usar*.',
+        'Soy desarrollador full stack. Empecé arreglando ordenadores y ahora hago apps enteras, del servidor a la pantalla, pensando siempre en *quien las va a usar*. Me gusta entender cómo funciona todo por dentro y dejar el código un poco mejor de lo que me lo encontré.',
     },
-    experience: {
-      title: 'SetDevelopers',
-      text: 'Servicios backend y aplicaciones web en un equipo de producto, con arquitectura orientada a eventos.',
-      tags: ['.NET Core', 'C#', 'Node.js', 'TypeScript', 'Kafka', 'MySQL'],
+    path: {
+      title: 'Trayectoria',
+      stops: [
+        { name: 'Grado medio SMR', role: 'Sistemas y redes' },
+        { name: 'CPU Informàtica Nord', role: 'Soporte IT' },
+        { name: 'Grado superior DAM', role: 'Desarrollo de apps' },
+        { name: 'SetDevelopers', role: 'Full stack' },
+        { name: 'Mailboxes', role: 'Operaciones y soporte' },
+        { name: '¿Próxima parada?', role: 'Tu equipo' },
+      ],
     },
     console: {
       title: 'Consola propia',
@@ -118,13 +126,8 @@ export const t: Record<Lang, Dict> = {
     },
     featured: { view: 'Ver proyecto', soon: 'Pronto en GitHub', screenshot: 'Captura en camino' },
     stack: {
-      title: 'Stack y trayectoria',
+      title: 'Stack y formación',
       groups: { backend: 'Backend', frontend: 'Frontend', data: 'Bases de datos', tools: 'Herramientas' },
-      jobsTitle: 'También he pasado por',
-      jobs: [
-        { company: 'Mailboxes', role: 'Operaciones y soporte', text: 'Soporte técnico y operaciones del día a día, incluida la imprenta digital.' },
-        { company: 'CPU Informàtica Nord', role: 'Técnico de soporte IT', text: 'Diagnóstico y reparación de equipos, instalación de software y atención a clientes.' },
-      ],
       educationTitle: 'Formación',
       degrees: [
         { name: 'Desarrollo de Aplicaciones Multiplataforma (DAM)', level: 'Técnico Superior' },
@@ -135,18 +138,26 @@ export const t: Record<Lang, Dict> = {
     },
     contact: {
       title: '¿Hablamos?',
-      text: 'Busco mi próximo reto como desarrollador o técnico IT.',
+      text: 'Busco una nueva oportunidad como desarrollador o técnico IT.',
       copied: '*¡Copiado!* Ahora te toca a ti.',
       trick: 'Haz un truco',
+      dress: 'Vísteme',
+    },
+    notfound: {
+      title: 'Página no encontrada',
+      home: 'Volver al inicio',
+      lost: 'Aquí no hay nada… y encima *se me ha volado la ropa*. ¿Me la lanzas?',
+      thanks: '*¡Gracias!* Ahora sí. El inicio está por aquí.',
     },
     guide: {
       top: ['Hola, soy *Alex*. Baja con la rueda y te lo cuento todo.'],
       about: [], // sin bocadillos: el párrafo de la sección lo dice él
-      experience: ['Aquí es donde escribí código *en un equipo de verdad*.', 'Trabajaba en el backend con *.NET* y *Node.js*…', '…con mensajes que viajan entre servicios por *Kafka*.', 'Lo que aprendí: un sistema por eventos *no perdona los despistes*.'],
+      // una frase de entrada y una por parada de la línea de metro (path.stops): el tren avanza con ellas
+      experience: ['¡Sube, que te enseño *mi recorrido*!', 'Primera parada: el *grado medio de sistemas y redes*.', 'En *CPU Informàtica Nord* reparaba equipos y atendía a clientes.', 'Luego, el *grado superior de DAM*: ahí me enganché a programar.', 'En *SetDevelopers*, full stack con *.NET*, *Node.js* y *Kafka*.', 'Y en *Mailboxes*, operaciones y soporte (imprenta digital incluida).', '¿*Próxima parada*? Tu equipo, si me dejas subir.'],
       console: ['Mi siguiente proyecto: *mi proyecto final de DAM*.', 'Una *consola de videojuegos* montada desde cero.', 'El juego en *Godot* y el sistema sobre una *Raspberry Pi*…', '…y hasta una web para comprarla y venderla.', 'El botón de arriba te llevará al código *cuando esté en GitHub*.'],
       fishing: ['Y esto es lo que estoy *cocinando ahora*.', 'Una app para apuntar *capturas*, *spots* y sesiones de pesca.', 'Web y móvil, con una parte social para compartir lo pescado.', 'Sí, mezclo mis dos aficiones. *¿Se nota?*'],
-      stack: ['Estas son *mis herramientas*.', 'Y aquí, el resto de sitios por los que he pasado.'],
-      contact: ['Hasta aquí el recorrido.', '¿Tienes un proyecto o un puesto en mente? *Escríbeme* y lo hablamos.'],
+      stack: ['Estas son *mis herramientas*.', 'Y debajo, lo que he estudiado y los idiomas que hablo.'],
+      contact: ['Hasta aquí el recorrido.', 'Si te gusta lo que hago, *escríbeme* y hablamos.'],
     },
     guideBack: 'Anda, *has vuelto*. ¿Repetimos el recorrido?',
     tricks: {
@@ -154,6 +165,8 @@ export const t: Record<Lang, Dict> = {
       open: 'Pídeme un truco',
       hint: '*Psst*: puedes arrastrarme. Y con triple clic, hago trucos.',
       wake: '*¡Ah!* Solo estaba descansando los ojos.',
+      mobile: '*Modo móvil*, activado.',
+      desktop: '¡De vuelta a la *pantalla grande*!',
       names: {
         dance: 'Bailar', fly: 'Volar', peekaboo: 'Cucú', sneeze: 'Estornudar',
         punch: 'Saco de boxeo', vanish: 'Desaparecer', pose: 'Posar', sulk: 'Enfurruñarse',
@@ -190,12 +203,18 @@ export const t: Record<Lang, Dict> = {
     about: {
       title: 'Sobre mi',
       paragraph:
-        "Soc desenvolupador full stack. Vaig començar arreglant ordinadors i ara faig apps senceres, del servidor a la pantalla, pensant sempre en *qui les farà servir*.",
+        "Soc desenvolupador full stack. Vaig començar arreglant ordinadors i ara faig apps senceres, del servidor a la pantalla, pensant sempre en *qui les farà servir*. M'agrada entendre com funciona tot per dins i deixar el codi una mica millor de com me l'he trobat.",
     },
-    experience: {
-      title: 'SetDevelopers',
-      text: "Serveis backend i aplicacions web en un equip de producte, amb arquitectura orientada a esdeveniments.",
-      tags: ['.NET Core', 'C#', 'Node.js', 'TypeScript', 'Kafka', 'MySQL'],
+    path: {
+      title: 'Trajectòria',
+      stops: [
+        { name: 'Grau mitjà SMX', role: 'Sistemes i xarxes' },
+        { name: 'CPU Informàtica Nord', role: 'Suport IT' },
+        { name: 'Grau superior DAM', role: "Desenvolupament d'apps" },
+        { name: 'SetDevelopers', role: 'Full stack' },
+        { name: 'Mailboxes', role: 'Operacions i suport' },
+        { name: 'Propera parada?', role: 'El teu equip' },
+      ],
     },
     console: {
       title: 'Consola pròpia',
@@ -209,13 +228,8 @@ export const t: Record<Lang, Dict> = {
     },
     featured: { view: 'Veure projecte', soon: 'Aviat a GitHub', screenshot: 'Captura en camí' },
     stack: {
-      title: 'Stack i trajectòria',
+      title: 'Stack i formació',
       groups: { backend: 'Backend', frontend: 'Frontend', data: 'Bases de dades', tools: 'Eines' },
-      jobsTitle: 'També he passat per',
-      jobs: [
-        { company: 'Mailboxes', role: 'Operacions i suport', text: "Suport tècnic i operacions del dia a dia, inclosa la impremta digital." },
-        { company: 'CPU Informàtica Nord', role: 'Tècnic de suport IT', text: "Diagnosi i reparació d'equips, instal·lació de programari i atenció a clients." },
-      ],
       educationTitle: 'Formació',
       degrees: [
         { name: "Desenvolupament d'Aplicacions Multiplataforma (DAM)", level: 'Tècnic Superior' },
@@ -226,18 +240,25 @@ export const t: Record<Lang, Dict> = {
     },
     contact: {
       title: 'Parlem?',
-      text: 'Busco el meu proper repte com a desenvolupador o tècnic IT.',
+      text: 'Busco una nova oportunitat com a desenvolupador o tècnic IT.',
       copied: '*Copiat!* Ara et toca a tu.',
       trick: 'Fes un truc',
+      dress: 'Vesteix-me',
+    },
+    notfound: {
+      title: 'Pàgina no trobada',
+      home: "Tornar a l'inici",
+      lost: "Aquí no hi ha res… i a sobre *se m'ha volat la roba*. Me la llances?",
+      thanks: "*Gràcies!* Ara sí. L'inici és per aquí.",
     },
     guide: {
       top: ["Hola, sóc l'*Alex*. Baixa amb la roda i t'ho explico tot."],
       about: [],
-      experience: ['Aquí és on vaig escriure codi *en un equip de veritat*.', 'Treballava al backend amb *.NET* i *Node.js*…', '…amb missatges que viatgen entre serveis per *Kafka*.', "El que vaig aprendre: un sistema per esdeveniments *no perdona els despistats*."],
+      experience: ["Puja, que t'ensenyo *el meu recorregut*!", 'Primera parada: el *grau mitjà de sistemes i xarxes*.', 'A *CPU Informàtica Nord* reparava equips i atenia clients.', "Després, el *grau superior de DAM*: aquí em vaig enganxar a programar.", 'A *SetDevelopers*, full stack amb *.NET*, *Node.js* i *Kafka*.', 'I a *Mailboxes*, operacions i suport (impremta digital inclosa).', '*Propera parada*? El teu equip, si em deixes pujar.'],
       console: ['El meu següent projecte: *el projecte final de DAM*.', 'Una *consola de videojocs* muntada des de zero.', 'El joc amb *Godot* i el sistema sobre una *Raspberry Pi*…', '…i fins i tot una web per comprar-la i vendre-la.', "El botó de dalt et portarà al codi *quan sigui a GitHub*."],
       fishing: ['I això és el que estic *cuinant ara*.', 'Una app per apuntar *captures*, *spots* i sessions de pesca.', 'Web i mòbil, amb una part social per compartir el que has pescat.', 'Sí, barrejo les meves dues aficions. *Es nota?*'],
-      stack: ['Aquestes són *les meves eines*.', "I aquí, la resta de llocs per on he passat."],
-      contact: ["Fins aquí el recorregut.", "Tens un projecte o una feina en ment? *Escriu-me* i en parlem."],
+      stack: ['Aquestes són *les meves eines*.', 'I a sota, el que he estudiat i els idiomes que parlo.'],
+      contact: ["Fins aquí el recorregut.", "Si t'agrada el que faig, *escriu-me* i en parlem."],
     },
     guideBack: 'Ei, *has tornat*. Repetim el recorregut?',
     tricks: {
@@ -245,6 +266,8 @@ export const t: Record<Lang, Dict> = {
       open: "Demana'm un truc",
       hint: '*Psst*: em pots arrossegar. I amb triple clic, faig trucs.',
       wake: '*Ah!* Només descansava els ulls.',
+      mobile: '*Mode mòbil*, activat.',
+      desktop: 'Tornem a la *pantalla gran*!',
       names: {
         dance: 'Ballar', fly: 'Volar', peekaboo: 'Cucut', sneeze: 'Esternudar',
         punch: 'Sac de boxa', vanish: 'Desaparèixer', pose: 'Posar', sulk: 'Fer morros',
@@ -281,12 +304,18 @@ export const t: Record<Lang, Dict> = {
     about: {
       title: 'About me',
       paragraph:
-        "I'm a full stack developer. I started out fixing computers and now I build whole apps, from the server to the screen, always thinking about *who will use them*.",
+        "I'm a full stack developer. I started out fixing computers and now I build whole apps, from the server to the screen, always thinking about *who will use them*. I like understanding how things work under the hood and leaving the code a little better than I found it.",
     },
-    experience: {
-      title: 'SetDevelopers',
-      text: 'Backend services and web apps in a product team, built on an event-driven architecture.',
-      tags: ['.NET Core', 'C#', 'Node.js', 'TypeScript', 'Kafka', 'MySQL'],
+    path: {
+      title: 'Career path',
+      stops: [
+        { name: 'SMR diploma', role: 'Systems & networks' },
+        { name: 'CPU Informàtica Nord', role: 'IT support' },
+        { name: 'DAM higher diploma', role: 'App development' },
+        { name: 'SetDevelopers', role: 'Full stack' },
+        { name: 'Mailboxes', role: 'Operations & support' },
+        { name: 'Next stop?', role: 'Your team' },
+      ],
     },
     console: {
       title: 'My own console',
@@ -300,13 +329,8 @@ export const t: Record<Lang, Dict> = {
     },
     featured: { view: 'View project', soon: 'Coming to GitHub', screenshot: 'Screenshot on its way' },
     stack: {
-      title: 'Stack & background',
+      title: 'Stack & education',
       groups: { backend: 'Backend', frontend: 'Frontend', data: 'Databases', tools: 'Tools' },
-      jobsTitle: "I've also worked at",
-      jobs: [
-        { company: 'Mailboxes', role: 'Operations & support', text: 'Technical support and day-to-day operations, including the digital print shop.' },
-        { company: 'CPU Informàtica Nord', role: 'IT support technician', text: 'Hardware diagnosis and repair, software installation and customer service.' },
-      ],
       educationTitle: 'Education',
       degrees: [
         { name: 'Multiplatform Application Development (DAM)', level: 'Higher VET diploma' },
@@ -317,18 +341,25 @@ export const t: Record<Lang, Dict> = {
     },
     contact: {
       title: "Let's talk?",
-      text: "I'm looking for my next challenge as a developer or IT technician.",
+      text: "I'm looking for a new opportunity as a developer or IT technician.",
       copied: '*Copied!* Your move now.',
       trick: 'Do a trick',
+      dress: 'Dress me up',
+    },
+    notfound: {
+      title: 'Page not found',
+      home: 'Back to the start',
+      lost: 'Nothing here… and *my clothes went flying*. Can you throw them back?',
+      thanks: '*Thanks!* Much better. The way back is over here.',
     },
     guide: {
       top: ["Hi, I'm *Alex*. Scroll down and I'll tell you everything."],
       about: [],
-      experience: ['This is where I wrote code *in a real team*.', 'I worked on the backend with *.NET* and *Node.js*…', '…with messages travelling between services through *Kafka*.', 'Lesson learned: event-driven systems *forgive nothing*.'],
+      experience: ["Hop on, I'll show you *my journey*!", 'First stop: a *diploma in systems and networks*.', 'At *CPU Informàtica Nord* I repaired computers and helped customers.', "Then the *DAM higher diploma*: that's where I got hooked on coding.", 'At *SetDevelopers*, full stack with *.NET*, *Node.js* and *Kafka*.', 'And at *Mailboxes*, operations and support (digital print shop included).', "*Next stop*? Your team, if you'll let me on board."],
       console: ['My next project: *my final degree project*.', 'A *video game console* built from scratch.', 'The game in *Godot*, the system on a *Raspberry Pi*…', '…and even a website to buy and sell it.', "The button up there will take you to the code *once it's on GitHub*."],
       fishing: ["And this is what I'm *cooking right now*.", 'An app to log *catches*, *spots* and fishing sessions.', 'Web and mobile, with a social side to share your catch.', 'Yes, I mixed my two hobbies. *Can you tell?*'],
-      stack: ['These are *my tools*.', "And here's everywhere else I've worked."],
-      contact: ["That's the end of the tour.", "Got a project or a role in mind? *Drop me a line* and let's talk."],
+      stack: ['These are *my tools*.', 'And below, what I studied and the languages I speak.'],
+      contact: ["That's the end of the tour.", "If you like what I do, *drop me a line* and let's talk."],
     },
     guideBack: "Oh, *you're back*. Fancy the tour again?",
     tricks: {
@@ -336,6 +367,8 @@ export const t: Record<Lang, Dict> = {
       open: 'Ask me for a trick',
       hint: "*Psst*: you can drag me. Triple-click and I'll do tricks.",
       wake: '*Oh!* I was just resting my eyes.',
+      mobile: '*Mobile mode*, on.',
+      desktop: 'Back to the *big screen*!',
       names: {
         dance: 'Dance', fly: 'Fly', peekaboo: 'Peekaboo', sneeze: 'Sneeze',
         punch: 'Punching bag', vanish: 'Vanish', pose: 'Pose', sulk: 'Sulk',

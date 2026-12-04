@@ -8,6 +8,7 @@
 let ctx: AudioContext | null = null;
 let enabled = false;
 let lastTick = 0;
+let lastWord = 0;
 
 const reducedMotion = () =>
   typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -19,6 +20,9 @@ function audio() {
 }
 
 export const isSoundOn = () => enabled;
+
+// por si este módulo acaba en más de un trozo del build (scripts de la página e islas): todos se enteran
+if (typeof window !== 'undefined') addEventListener('sound-change', (e) => { enabled = (e as CustomEvent<boolean>).detail; });
 
 export function setSound(on: boolean) {
   enabled = on;
@@ -77,6 +81,29 @@ export const sfx = {
     lastTick = now;
     blip(1400 + Math.random() * 700, 0.025, 'square', 0.018);
   },
+  /** "Bum" suave por cada palabra que se rellena (o se vacía, al subir) en "Sobre mí": nota grave y redonda, como mucho ~7 por segundo */
+  word() {
+    if (!enabled || reducedMotion()) return;
+    const now = performance.now();
+    if (now - lastWord < 135) return;
+    lastWord = now;
+    const a = audio();
+    const t = a.currentTime;
+    const f = 500 + Math.random() * 120;
+    const osc = a.createOscillator();
+    const gain = a.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(f, t);
+    osc.frequency.exponentialRampToValueAtTime(f - 30, t + 0.05);
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(0.13, t + 0.005); // entra sin clic
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.075);
+    osc.connect(gain).connect(a.destination);
+    osc.start(t);
+    osc.stop(t + 0.09);
+  },
+  /** "Ding-dong" del metro al llegar a una parada de la trayectoria */
+  chime() { blip(784, 0.28, 'sine', 0.045); setTimeout(() => blip(622, 0.4, 'sine', 0.045), 160); },
   /** Aparece un bocadillo */
   pop() { blip(520, 0.09, 'sine', 0.07, 880); },
   /** Muelle al soltar a la mascota */
@@ -87,6 +114,14 @@ export const sfx = {
     setTimeout(() => blip(500, 0.12, 'sine', 0.05, 620), 160);
     setTimeout(() => noise(0.28, 0.35, 4000, 900), 380);
   },
+  /** Se queda dormida: bostezo largo ("aaa-uuum") y un soplido */
+  yawn() {
+    blip(300, 0.4, 'sine', 0.06, 430);
+    setTimeout(() => blip(430, 1, 'sine', 0.06, 190), 380);
+    setTimeout(() => noise(0.9, 0.05, 900, 300), 420);
+  },
+  /** Se despierta de golpe: "¡pim!" */
+  pim() { blip(1568, 0.1, 'triangle', 0.08); setTimeout(() => blip(2349, 0.16, 'sine', 0.05), 55); },
   /** Sorpresa al pasar el ratón por encima */
   surprise() { blip(600, 0.14, 'sine', 0.06, 1100); },
 

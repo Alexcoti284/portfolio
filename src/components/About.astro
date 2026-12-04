@@ -1,7 +1,8 @@
 ---
 // Párrafo que se va "rellenando" palabra a palabra al hacer scroll (scripts/page.ts: [data-fill]).
 // Aquí la mascota no tiene bocadillos: lo "dice" ella (mueve la boca y marca el ritmo con el dedo).
-// El relleno espera a que la mascota haya llegado a su sitio (data-guide-arrived, lo pone guide/useTour.ts).
+// En escritorio el relleno espera a que la mascota haya llegado a su sitio (data-guide-arrived, lo pone
+// guide/useTour.ts); en móvil la sección no se queda fija y se rellena mientras pasa (como sebg.ch).
 import { t, highlight, type Lang } from '../i18n/content';
 interface Props { lang: Lang }
 const { lang } = Astro.props;
@@ -33,11 +34,13 @@ const words = highlight(a.paragraph).flatMap((p) =>
   .w { color: color-mix(in srgb, var(--text) 22%, transparent); transition: color .35s ease; }
   .w.on { color: var(--text); }
   .w.hl.on { color: var(--accent); }
+  /* Móvil (como sebg.ch): no se queda fija, lo cuenta rápido y sin pararse (scripts/page.ts → fillWords);
+     el párrafo, por encima de la franja de la mascota */
   @media (max-width: 720px) {
     .layout { grid-template-columns: 1fr; }
-    .fill { grid-column: 1; }
-    .about { align-items: flex-start; padding-top: 12vh; }
-    .fill { font-size: clamp(1.25rem, 5.6vw, 1.9rem); }
+    .fill { grid-column: 1; font-size: clamp(1.25rem, 5.6vw, 1.9rem); }
+    .about { position: relative; align-items: center; padding-bottom: calc(var(--guide-zone) + 12px); }
+    .runway { display: none; }
   }
   @media (prefers-reduced-motion: reduce) { .w { transition: none; } }
 </style>

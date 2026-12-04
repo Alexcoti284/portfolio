@@ -1,7 +1,9 @@
 // ─────────────────────────────────────────────────────────────
 //  Filtro de DITHERING ORDENADO de 1 bit (matriz de Bayer 4×4), como sebg.ch:
-//  la escena se pinta en una textura y cada píxel sale tinta o papel según
-//  lo claro que es y un umbral que cambia en cada punto de la matriz.
+//  la escena se pinta en una textura (en coma flotante: sin escalones en las
+//  sombras) y cada píxel sale tinta o papel según su luminancia (con la curva
+//  de gamma de la pantalla) comparada con un umbral que cambia en cada punto
+//  de la matriz (0, 1/16 … 15/16).
 //
 //  Efectos para los trucos:
 //    sil      0 → 1  silueta negra
@@ -29,9 +31,10 @@ const FRAG = /* glsl */ `
     if (c.a < 0.5) discard;
     vec2 px = floor(gl_FragCoord.xy);
     if (uDissolve > 0.0 && hash(px * 1.37) < uDissolve) discard;
-    vec3 s = pow(max(c.rgb, 0.0), vec3(1.0 / 2.2));
-    float l = clamp(dot(s, vec3(0.299, 0.587, 0.114)) + uFlash, 0.0, 1.0) * (1.0 - uSil);
-    float th = mix(bayer4(px) + 0.5 / 16.0, hash(px + 7.0), uNoise);
+    // luminancia de la luz real (lineal) y luego la curva de la pantalla
+    float l = pow(max(dot(c.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.0), 1.0 / 2.2);
+    l = (l + uFlash) * (1.0 - uSil);
+    float th = mix(bayer4(px), hash(px + 7.0), uNoise);
     gl_FragColor = vec4(l > th ? uPaper : uInk, 1.0);
   }
 `;
@@ -39,7 +42,7 @@ const FRAG = /* glsl */ `
 export interface DitherFx { sil: number; dissolve: number; noise: number; flash: number }
 
 export function createDither(renderer: THREE.WebGLRenderer) {
-  const target = new THREE.WebGLRenderTarget(2, 2, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  const target = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
   const u = {
     tDiffuse: { value: target.texture },
     uInk: { value: new THREE.Color(COLORES.tinta).convertLinearToSRGB() },

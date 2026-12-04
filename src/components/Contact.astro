@@ -16,11 +16,13 @@ const lines = t[lang].guide.contact.length;
       <div class="reveal"><CopyEmail client:visible email={profile.email} done={c.copied} /></div>
     </div>
 
-    <!-- dos columnas: LinkedIn | GitHub y, debajo de cada uno, © | "Haz un truco" (hace uno al azar) -->
+    <!-- LinkedIn | GitHub y, debajo, © | "Vísteme" (la 404: easter egg) | "Haz un truco" (uno al azar), en una tercera columna -->
     <div class="bottom">
       <a class="link" href={profile.linkedin} target="_blank" rel="noopener">LinkedIn <span aria-hidden="true">↗</span></a>
       <a class="link" href={profile.github} target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
+      <span class="gap" aria-hidden="true"></span>
       <span class="small">© {year} {profile.name}</span>
+      <a class="small trick" href={`/${lang}/404/`}>{c.dress}</a>
       <button type="button" class="small trick" data-trick>{c.trick}</button>
     </div>
   </div>
@@ -46,16 +48,18 @@ const lines = t[lang].guide.contact.length;
   }
   .main :global(.copy-email:hover .addr) { border-color: var(--accent); color: var(--accent); }
 
-  .bottom { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: baseline; gap: 20px clamp(24px, 8vw, 140px); }
+  .bottom { display: grid; grid-template-columns: auto auto auto; justify-content: start; align-items: baseline; gap: 20px clamp(24px, 8vw, 140px); }
   .link { font: 600 clamp(1.5rem, 3vw, 4rem) var(--display); letter-spacing: -.02em; transition: color .2s; }
   .link:hover { color: var(--accent); }
   .small { justify-self: start; font-size: .85rem; color: var(--muted); }
-  .trick { padding: 0; border: 0; background: none; font: inherit; font-size: .85rem; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; transition: color .2s; }
+  .trick { padding: 0; border: 0; background: none; font-family: inherit; cursor: pointer; text-decoration: none; transition: color .2s; }
   .trick:hover { color: var(--accent); }
 
   @media (max-width: 720px) {
     .main { max-width: 100%; }
-    /* deja libre lo que ocupan abajo la mascota (más grande aquí) y su bocadillo: que no tapen los enlaces */
-    .wrap { padding-bottom: calc(66vw + 130px); }
+    .bottom { column-gap: 22px; }
+    .text { margin-bottom: 24px; }
+    /* todo arriba y, abajo, libre la franja de la mascota (aquí 1,22 veces más grande): no tapa los enlaces */
+    .wrap { justify-content: flex-start; gap: 36px; padding-block: 5vh calc(var(--guide-zone) * 1.22 + 12px); }
   }
 </style>

@@ -19,20 +19,29 @@
 //  · LLEGADA: cuando la mascota ya está colocada en una sección, esa sección
 //    (y las de antes) llevan data-guide-arrived y se avisa con 'guide-reach'.
 //    Lo usa el párrafo de "Sobre mí" para no empezar a rellenarse antes.
+//
+//  · ROPA: al llegar a una sección se pone la suya (WEAR) y al irse se la quita.
+//    Una sección puede cambiar la pose con data-pose (la 404, al acabar el juego).
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { GuideSide, Theme } from '../../i18n/content';
 import { sfx } from '../../lib/sound';
-import type { Mascot, Pose as MascotPose } from '../mascot/Mascot';
+import type { Mascot, Pose as MascotPose, OutfitName } from '../mascot/Mascot';
 import { length } from './Typed';
 
 export type Section = { id: string; theme: Theme; side: GuideSide };
 export type TourBubble = { key: string; sec: number; line: number; typed: number };
 type Life = { o: number; e: number; y: number }; // opacidad · cuánto está aún dentro de la mascota (1 → 0) · subida en px
 
-// Qué hace la mascota en cada sección y su tamaño (1 = normal). En "Sobre mí" lo cuenta ella, sin bocadillos
-const ACT: Record<string, MascotPose> = { top: 'wave', about: 'tell', contact: 'wave', stack: 'idle' };
-const SIZE: Record<string, number> = { top: 1.22, contact: 1.22 };
+// Qué hace la mascota en cada sección (el resto: gestos de explicar, 'point') y su tamaño (1 = normal).
+// Solo saluda con la mano en el inicio (y en la 404, que es su propia página). En "Sobre mí" lo cuenta ella
+// En la trayectoria va en una vagoneta y señala los letreros ('ride')
+const ACT: Record<string, MascotPose> = { top: 'wave', about: 'tell', experience: 'ride', stack: 'idle', notfound: 'wave' };
+const SIZE: Record<string, number> = { top: 1.22, contact: 1.22, notfound: 1.22 };
+// en móvil, bocadillos más altos (--lift): en la trayectoria, por encima de la vagoneta (Metro.astro)
+const LIFT: Record<string, number> = { experience: 1 };
+// Ropa de cada sección: corbata en la trayectoria, auriculares en la consola y gorro de pescador en la app de pesca
+const WEAR: Record<string, OutfitName[]> = { experience: ['tie'], console: ['phones'], fishing: ['hat'] };
 
 // Vida de cada frase, en "tramos" de scroll (1 = lo que dura su frase)
 const EMERGE = 0.45;    // 0 → EMERGE: sale de la mascota
@@ -40,7 +49,8 @@ const TYPE_SHARE = 0.6; // 0 → TYPE_SHARE: se escribe
 const LEAVE = 0.42;     // 1 → 1 + LEAVE: se va por arriba (solapa con la siguiente)
 const MARGIN = 0.08;    // antes y después sigue montado (invisible) para que el suavizado acabe
 const RISE = 28;        // px que sube mientras está en su sitio
-const AWAY = 170;       // px que sube al irse
+const AWAY = 170;       // px que sube al irse (en móvil, AWAY_NARROW: no pasa por encima del contenido)
+const AWAY_NARROW = 60;
 const TILT = 4.5;       // grados máximos de inclinación
 const INERTIA = 9;      // suavizado de los bocadillos (por segundo): más bajo = más suave y con más inercia
 const GLIDE = 4;        // "muelle" del viaje de la mascota: arranca y frena con suavidad (más bajo = más lento)
@@ -48,12 +58,12 @@ const GLIDE = 4;        // "muelle" del viaje de la mascota: arranca y frena con
 const smooth = (k: number) => { const c = Math.min(1, Math.max(0, k)); return c * c * (3 - 2 * c); };
 
 /** Dónde está un bocadillo según su punto de vida t */
-function life(t: number, keep: boolean): Life {
+function life(t: number, keep: boolean, away: number): Life {
   if (t < EMERGE) { const k = smooth(t / EMERGE); return { o: k, e: 1 - k, y: 0 }; }
   const rest = (-Math.min(t - EMERGE, 1 - EMERGE) / (1 - EMERGE)) * RISE;
   if (t <= 1 || keep) return { o: 1, e: 0, y: rest };
   const k = smooth((t - 1) / LEAVE);
-  return { o: 1 - k, e: 0, y: rest - k * AWAY };
+  return { o: 1 - k, e: 0, y: rest - k * away };
 }
 
 interface TourOpts {
@@ -63,11 +73,13 @@ interface TourOpts {
   mascot: RefObject<Mascot | null>;
   /** sale una frase nueva (para quitar las frases puntuales) */
   onNewLine: () => void;
+  /** la ropa la lleva el recorrido (WEAR); en la 404 la lleva el juego */
+  wardrobe?: boolean;
 }
 
-export function useTour({ sections, lines, root, mascot, onNewLine }: TourOpts) {
+export function useTour({ sections, lines, root, mascot, onNewLine, wardrobe = true }: TourOpts) {
   const first = lines[sections[0].id]?.[0] ?? '';
-  const [bubbles, setBubbles] = useState<TourBubble[]>([{ key: '0-0', sec: 0, line: 0, typed: length(first) }]);
+  const [bubbles, setBubbles] = useState<TourBubble[]>(first ? [{ key: '0-0', sec: 0, line: 0, typed: length(first) }] : []);
   const [active, setActive] = useState(0);
   const nodes = useRef(new Map<string, HTMLElement>());
   const target = useRef(new Map<string, Life>()); // a dónde tiene que ir cada bocadillo
@@ -91,7 +103,8 @@ export function useTour({ sections, lines, root, mascot, onNewLine }: TourOpts) 
     const els = sections.map((s) => document.getElementById(s.id));
     const n = sections.length;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let pTo = 0, pNow = -1, pVel = 0, pair = '', reached = -1;
+    const narrow = matchMedia('(max-width: 720px)');
+    let pTo = 0, pNow = -1, pVel = 0, pair = '', reached = -1, wearing: string | null = null;
     let prev = { list: '', top: '0-0', active: 0 };
 
     // Coloca la mascota según la posición del recorrido
@@ -106,8 +119,9 @@ export function useTour({ sections, lines, root, mascot, onNewLine }: TourOpts) 
       g.style.setProperty('--m', m.toFixed(4));
       g.style.setProperty('--cm', cm.toFixed(4));
       g.style.setProperty('--fs', fs.toFixed(4));
-      const now = m < 0.5 ? a : b;
-      mascot.current?.set({ side: now.side, pose: ACT[now.id] ?? 'point' });
+      g.style.setProperty('--lift', ((LIFT[a.id] ?? 0) + ((LIFT[b.id] ?? 0) - (LIFT[a.id] ?? 0)) * m).toFixed(4));
+      const now = m < 0.5 ? a : b, nowEl = els[m < 0.5 ? from : to];
+      mascot.current?.set({ side: now.side, pose: (nowEl?.dataset.pose as MascotPose) || (ACT[now.id] ?? 'point') });
       mascot.current?.frame(cm);
       mascot.current?.travel(a.side, b.side, m, dir);
       // ya colocada en una sección (casi al final del cruce): se marca y se avisa
@@ -117,6 +131,10 @@ export function useTour({ sections, lines, root, mascot, onNewLine }: TourOpts) 
         els.forEach((el, i) => el?.toggleAttribute('data-guide-arrived', i <= reach));
         dispatchEvent(new Event('guide-reach'));
       }
+      // ropa: la de la sección donde está; mientras camina hacia otra, sin nada (la primera vez, sin animación)
+      const at = Math.abs(p - Math.round(p)) < 0.03 ? sections[Math.min(n - 1, Math.round(p))].id : '';
+      const outfit = WEAR[at] ?? [], key = outfit.join();
+      if (wardrobe && mascot.current && key !== wearing) { mascot.current.wear(outfit, wearing === null); wearing = key; }
     };
 
     // Suavizado (con inercia) de la posición y de los bocadillos
@@ -175,15 +193,16 @@ export function useTour({ sections, lines, root, mascot, onNewLine }: TourOpts) 
           const b: TourBubble = { key: `${i}-${n2}`, sec: i, line: n2, typed: length(text) };
           let goal: Life, t = (d - n2 * seg) / seg;
           if (i === 0 && n2 === 0) {
-            // Saludo del inicio: ya está fuera al cargar y desaparece a mitad del primer cruce
+            // Saludo del inicio: ya está fuera al cargar y desaparece en el primer tercio del cruce (antes de
+            // pasar por encima del título)
             if (act > 1) return;
-            goal = { o: act === 0 ? 1 - smooth(m * 2) : 0, e: 0, y: 0 };
+            goal = { o: act === 0 ? 1 - smooth(m * 3) : 0, e: 0, y: 0 };
             t = 1;
           } else {
             const keep = i === sections.length - 1 && n2 === list.length - 1; // la última frase de la página no se va
             if (t < -MARGIN || (!keep && t > 1 + LEAVE + MARGIN)) return;
             b.typed = Math.round(Math.min(1, t / TYPE_SHARE) * b.typed);
-            const p = life(t, keep);
+            const p = life(t, keep, narrow.matches ? AWAY_NARROW : AWAY);
             goal = reduced ? { o: p.o, e: 0, y: 0 } : p;
           }
           target.current.set(b.key, goal);

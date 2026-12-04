@@ -1,19 +1,17 @@
 ---
-// Pantalla destacada (experiencia o proyecto), al estilo de las de sebg.ch:
+// Pantalla de proyecto, al estilo de las de sebg.ch:
 // solo título + botón arriba y la maqueta grande llenando el cuadrado.
 // La explicación la da la mascota en el bocadillo (frases en content.ts → guide).
 // La mascota va en el lado `side`; el contenido ocupa el resto.
 // El guía pone data-line="n" en la sección activa: sirve para cambiar la maqueta según la frase.
-import { t, codeSnippet, type Lang, type Theme } from '../i18n/content';
+import { t, type Lang, type Theme } from '../i18n/content';
 interface Props {
   lang: Lang;
-  id: 'experience' | 'console' | 'fishing';
+  id: 'console' | 'fishing';
   theme: Theme;
   side: 'left' | 'right';
-  mock: 'code' | 'device';
-  showLink?: boolean;
 }
-const { lang, id, theme, side, mock, showLink = true } = Astro.props;
+const { lang, id, theme, side } = Astro.props;
 const d = t[lang][id];
 const f = t[lang].featured;
 const lines = t[lang].guide[id].length;
@@ -21,36 +19,26 @@ const lines = t[lang].guide[id].length;
 <section class:list={['screen', `t-${theme}`, `mascot-${side}`]} id={id} style={`--lines:${lines}`} data-line="0">
 <div class="stage featured">
   <div class="content">
-    <header class:list={['head', 'reveal', { solo: !showLink }]}>
+    <header class="head reveal">
       <div class="titles">
         <h2>{d.title}</h2>
       </div>
-      {showLink && (
-        d.link
-          ? <a class="pill dots-shadow" href={d.link} target="_blank" rel="noopener">{f.view} <span aria-hidden="true">→</span></a>
-          : <span class="pill dots-shadow" aria-disabled="true">{f.soon}</span>
-      )}
+      {d.link
+        ? <a class="pill dots-shadow" href={d.link} target="_blank" rel="noopener">{f.view} <span aria-hidden="true">→</span></a>
+        : <span class="pill dots-shadow" aria-disabled="true">{f.soon}</span>}
     </header>
 
     <div class="mock reveal">
-      {mock === 'code' ? (
-        <div class="editor dots-shadow" aria-hidden="true">
-          <div class="bar"><i></i><i></i><i></i><span>EventConsumer.cs</span></div>
-          <pre><code>{codeSnippet.map((l, i) => <span class="ln"><b>{i + 1}</b>{l}{'\n'}</span>)}</code></pre>
-          <ul class="tags">{d.tags.map((tag) => <li class="tag">{tag}</li>)}</ul>
+      <div class="devices">
+        <div class="browser dots-shadow">
+          <div class="bar"><i></i><i></i><i></i><span class="url"></span></div>
+          <div class="shot"><span>{f.screenshot}</span></div>
         </div>
-      ) : (
-        <div class="devices">
-          <div class="browser dots-shadow">
-            <div class="bar"><i></i><i></i><i></i><span class="url"></span></div>
-            <div class="shot"><span>{f.screenshot}</span></div>
-          </div>
-          <div class="phone dots-shadow">
-            <div class="notch"></div>
-            <div class="shot"></div>
-          </div>
+        <div class="phone dots-shadow">
+          <div class="notch"></div>
+          <div class="shot"></div>
         </div>
-      )}
+      </div>
     </div>
   </div>
 </div>
@@ -68,8 +56,8 @@ const lines = t[lang].guide[id].length;
   .mascot-right .content { margin-right: 30vw; }
 
   .head { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; }
-  .head.solo { justify-content: flex-end; text-align: right; } /* sin botón (experiencia): el título arriba a la derecha, en la esquina */
   h2 { font-size: clamp(2.2rem, 5.2vw, 7.5rem); overflow-wrap: anywhere; }
+  @media (min-width: 721px) { #fishing .titles { padding-left: clamp(20px, 3.5vw, 80px); } } /* app de pesca: un pelín más a la derecha */
 
   /* La maqueta llena el hueco que queda bajo el título (cqw/cqh = medidas de ese hueco) */
   .mock { min-height: 0; container-type: size; display: grid; align-items: center; }
@@ -77,24 +65,26 @@ const lines = t[lang].guide[id].length;
   /* Ventanas */
   .bar { display: flex; align-items: center; gap: 6px; padding: 10px 14px; background: #efede8; border-bottom: 1px solid rgba(11,22,32,.1); border-radius: 14px 14px 0 0; }
   .bar i { width: 10px; height: 10px; border-radius: 50%; background: rgba(11,22,32,.18); }
-  .bar span { margin-left: 10px; font: .75rem var(--mono); color: rgba(11,22,32,.5); }
   .bar .url { flex: 0 1 40%; height: 18px; margin-inline: auto; border-radius: 999px; background: rgba(11,22,32,.07); }
 
-  /* Editor de código (experiencia) */
-  .editor { width: min(100cqw, 175cqh); margin-left: auto; border-radius: 14px; background: #101826; min-width: 0; }
-  pre { margin: 0; padding: clamp(16px, 2.4vw, 32px); overflow-x: auto; font: clamp(.8rem, 1.05vw, 1.25rem)/1.75 var(--mono); color: #d6e2f0; }
-  .ln b { display: inline-block; width: 2.2em; color: rgba(214,226,240,.3); font-weight: 400; user-select: none; }
-  .editor .tags { padding: 0 clamp(16px, 2.4vw, 32px) clamp(16px, 2.4vw, 28px); }
-  .editor .tag { color: #d6e2f0; border-color: rgba(214,226,240,.2); }
-
   /* Navegador + móvil */
-  .devices { position: relative; height: 100cqh; }
+  .devices {
+    /* lo que el móvil puede salirse del hueco hacia la mascota sin meterse debajo de ella */
+    --a: calc(30vw - clamp(180px, 20vw, 470px) * 1.15 - 12px);
+    /* ancho del navegador (16:10 + barra). En pantallas estrechas (p. ej. una tablet en vertical) se encoge
+       para que al móvil le quepa su tamaño de siempre; en escritorio normal no cambia nada */
+    --bw: min(88cqw, (100cqh - 40px) * 1.6, (106cqw + var(--a) - 18px) / 1.27);
+    --bh: calc(var(--bw) / 1.6 + 40px); /* su alto */
+    --ph: min(78cqh, (106cqw - var(--bw) + var(--a)) * 19.5 / 9); /* alto del móvil */
+    --pt: min(100cqh - var(--ph), var(--bh) * .45); /* y siempre pegado al navegador */
+    position: relative; height: max(var(--bh), var(--pt) + var(--ph));
+  }
   .browser {
     position: absolute; top: 0; right: 0;
-    width: min(88cqw, (100cqh - 40px) * 1.6); /* 16:10 + barra */
+    width: var(--bw);
     border-radius: 14px; background: var(--paper);
   }
-  .mascot-right .browser { right: auto; left: 12%; }
+  .mascot-right .browser { right: auto; left: 0; } /* consola: navegador a la izquierda y el móvil a la derecha (la pesca, al revés) */
   .shot {
     position: relative; overflow: hidden;
     display: grid; place-items: center;
@@ -109,33 +99,30 @@ const lines = t[lang].guide[id].length;
   }
   .shot span { position: relative; font: .8rem var(--mono); padding: 6px 12px; border-radius: 999px; background: var(--paper); color: rgba(11,22,32,.6); }
   .phone {
-    position: absolute; bottom: 0;
-    height: 78cqh; aspect-ratio: 9 / 19.5;
+    position: absolute; top: var(--pt);
+    height: var(--ph); aspect-ratio: 9 / 19.5;
     padding: 8px; border-radius: 28px; background: #111;
     display: flex; flex-direction: column;
   }
-  .mascot-left .phone { right: calc(min(88cqw, (100cqh - 40px) * 1.6) - 6cqw); }
-  .mascot-right .phone { left: 0; }
+  .mascot-left .phone { right: calc(var(--bw) - 6cqw); }
+  .mascot-right .phone { left: calc(var(--bw) - 6cqw); }
   .phone .notch { width: 36%; height: 10px; margin: 2px auto 6px; border-radius: 999px; background: #000; flex: none; }
   .phone .shot { flex: 1; aspect-ratio: auto; border-radius: 20px; }
 
-  /* ── Móvil (como sebg.ch): título arriba, UNA maqueta a todo el ancho que alterna
-     navegador / móvil según la frase de la mascota; la mascota grande abajo ── */
-  @media (max-width: 900px) {
-    .featured { height: auto; min-height: 100svh; }
+  /* ── Móvil (como sebg.ch): título arriba, UNA maqueta a todo el ancho que alterna navegador / móvil según la
+     frase de la mascota, y la mascota abajo. La pantalla mide justo lo que se ve: la maqueta se encoge para
+     caber entre el título y la franja de la mascota (--guide-zone), nada se corta ── */
+  @media (max-width: 720px) {
     .mascot-left .content, .mascot-right .content { margin: 0; }
-    .content { grid-template-rows: auto auto; align-content: start; }
+    .content { padding-bottom: var(--guide-zone); gap: 14px; }
     .head { align-items: center; }
-    .head.solo { justify-content: flex-start; text-align: left; }
     .head .pill { padding: 9px 14px; font-size: .85rem; white-space: nowrap; }
     h2 { font-size: clamp(1.9rem, 8vw, 3rem); }
-    .mock { container-type: normal; }
-    .editor { width: 100%; }
-    pre { font-size: .72rem; }
-    .devices { height: auto; display: grid; }
-    .browser, .phone { position: static; grid-area: 1 / 1; align-self: start; width: 100%; transition: opacity .35s ease, transform .35s ease; }
+    .devices { display: grid; place-items: start center; height: 100cqh; }
+    .browser, .phone { position: static; grid-area: 1 / 1; transition: opacity .35s ease, transform .35s ease; }
+    .browser { width: min(100cqw, (100cqh - 40px) * 1.6); }
     .mascot-right .browser { left: auto; }
-    .phone { height: auto; width: 46%; justify-self: center; aspect-ratio: 9 / 16; opacity: 0; transform: translateY(12px); }
+    .phone { height: min(100cqh, 100cqw * 19.5 / 9); opacity: 0; transform: translateY(12px); }
     /* frases impares → se ve el móvil */
     :global([data-line='1']) .phone, :global([data-line='3']) .phone { opacity: 1; transform: none; }
     :global([data-line='1']) .browser, :global([data-line='3']) .browser { opacity: 0; transform: translateY(12px); }

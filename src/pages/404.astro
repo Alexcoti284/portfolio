@@ -1,0 +1,18 @@
+---
+// 404 de verdad (nginx: error_page 404 /404.html). En español; si la ruta era de /ca/ o /en/
+// (o el navegador está en catalán o inglés), pasa a la 404 de ese idioma.
+import Layout from '../layouts/Layout.astro';
+import NotFound from '../components/NotFound.astro';
+---
+<Layout lang="es" page="notfound">
+  <Fragment slot="head">
+    <script is:inline>
+      (() => {
+        const m = location.pathname.match(/^\/(es|ca|en)(\/|$)/);
+        const l = m ? m[1] : (navigator.language || 'es').slice(0, 2);
+        if (l === 'ca' || l === 'en') location.replace('/' + l + '/404/');
+      })();
+    </script>
+  </Fragment>
+  <NotFound lang="es" />
+</Layout>

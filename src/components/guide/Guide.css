@@ -4,12 +4,15 @@
      --m    avance del cambio de lado (0 → 1) entre data-from y data-to
      --cm   cuánto se ha metido en el círculo de tecnologías (0 → 1)
      --fs   escala de la sección (más grande en el inicio y en el contacto)
+     --lift en móvil, cuánto suben los bocadillos (1 en la trayectoria: por encima de la vagoneta)
      --tilt inclinación de los bocadillos según la velocidad de la rueda
+   En móvil además: --sink (la figura baja: solo se ven la cabeza y los hombros) y --dip (al cambiar de
+   lado se agacha por debajo del borde de la pantalla y sube en el otro lado, como sebg.ch).
    Y Guide.tsx / carryIn.ts: --dx/--dy (los bocadillos siguen a la mascota al arrastrarla)
    y --ix/--iy/--ir (la mano la trae colgando al cargar).
    ───────────────────────────────────────────────────────────── */
 .guide {
-  --fs: 1; --cm: 0; --m: 0;
+  --fs: 1; --cm: 0; --m: 0; --lift: 0; --sink: 0; --dip: 0;
   --fw-full: calc(clamp(180px, 20vw, 470px) * var(--fs));
   --circle: clamp(120px, 11vw, 190px);
   --fw: calc(var(--fw-full) + (var(--circle) - var(--fw-full)) * var(--cm));          /* ancho de la figura */
@@ -23,7 +26,9 @@
   --from: calc(var(--fh) * .8); /* de dónde salen los bocadillos (desde dentro de la mascota) */
   position: fixed; inset: 0; z-index: 40;
   pointer-events: none;
+  transition: --sink .7s ease;
 }
+@property --sink { syntax: '<number>'; inherits: true; initial-value: 0; }
 .guide[data-from='left'] { --xa: var(--x-left); }
 .guide[data-from='right'] { --xa: var(--x-right); }
 .guide[data-from='corner'] { --xa: var(--x-corner); }
@@ -34,7 +39,7 @@
 /* ── La figura ── */
 .g-figure {
   position: fixed; z-index: 1; /* tapa al bocadillo mientras sale de ella */
-  bottom: calc(20px * var(--cm));
+  bottom: calc(20px * var(--cm) - var(--fh) * (var(--sink) * (1 - var(--cm)) + var(--dip) * .95));
   left: var(--fx);
   left: round(var(--fx), 2px); /* en múltiplos de 2 px: los puntos no "bailan" al moverse */
   width: var(--fw); height: var(--fh);
@@ -60,6 +65,21 @@
   position: absolute; bottom: calc(-20px * var(--cm));
   left: -90%; width: 280%; height: calc(150% + 20px * var(--cm) + var(--room, 0%));
   display: block; image-rendering: pixelated; pointer-events: none;
+}
+
+/* ── Dormida: "Zzz" que suben desde la cabeza, uno tras otro ── */
+.g-zzz {
+  position: fixed; z-index: 2; pointer-events: none;
+  left: calc(var(--fx) + var(--fw) * .8 + var(--dx, 0px)); bottom: calc(var(--fh) * (.74 - var(--sink)) - var(--dy, 0px)); /* junto a la cabeza */
+  font: 700 clamp(1.7rem, 2.6vw, 3.4rem) / 1 var(--display); color: var(--text);
+}
+.g-zzz span { position: absolute; left: 0; bottom: 0; opacity: 0; animation: g-zzz 2.7s ease-out infinite; }
+.g-zzz span:nth-child(2) { animation-delay: .9s; }
+.g-zzz span:nth-child(3) { animation-delay: 1.8s; }
+@keyframes g-zzz {
+  0% { opacity: 0; translate: 0 0; scale: .5; }
+  20% { opacity: 1; }
+  100% { opacity: 0; translate: 1.6em -2.6em; scale: 1.25; rotate: 12deg; }
 }
 
 /* ── Entrada al cargar: no se ve hasta que la trae la mano; el saludo espera a que aterrice.
@@ -106,6 +126,11 @@
 .g-bubble.said::after { left: calc(50% - 12px); }
 .side-corner > .g-bubble.said { left: calc(var(--pad) + var(--circle) + 24px); bottom: calc(20px + var(--circle) * .3); --cx: 0px; }
 .side-corner > .g-bubble.said::after { display: none; }
+/* con la mascota a la derecha, pegados a ella como el saludo (centrados se quedarían sin sitio a la derecha) */
+@media (min-width: 721px) {
+  .side-right > .g-bubble.said { left: auto; right: calc(100% - var(--fx) - var(--fw)); --cx: 0px; }
+  .side-right > .g-bubble.said::after { left: auto; right: calc(var(--fw) / 2 - 12px); }
+}
 
 /* Menú de trucos: 3 columnas; la opción señalada, en píldora oscura */
 .g-bubble.menu { max-width: min(600px, 42vw); }
@@ -119,25 +144,58 @@
 
 @keyframes g-pop { from { opacity: 0; scale: .9; } to { opacity: 1; scale: 1; } } /* "scale" aparte: no pisa el transform */
 
-/* ── Móvil (como sebg.ch): mascota grande abajo y los bocadillos a todo el ancho, encima ── */
+/* ── Móvil (como sebg.ch): la mascota ABAJO (cabeza y hombros; el resto queda por debajo del borde) y el
+   bocadillo a su lado, con un piquito hacia ella. El contenido de las secciones deja libre esa franja
+   (--guide-w y --guide-zone en global.css), así nada se tapa. ── */
 @media (max-width: 720px) {
   .guide {
-    --fw-full: calc(40vw * var(--fs)); --circle: 104px;
-    --x-left: 0px; --x-right: calc(100% - var(--fw)); --x-corner: 12px;
-    --from: calc(var(--fh) * .65);
+    --fw-full: calc(var(--guide-w) * var(--fs)); --circle: 96px;
+    --x-left: 0px; --x-right: calc(100% - var(--fw)); --x-corner: 10px;
+    --sink: .2; --from: 24px;
   }
-  .guide[data-to='corner'] { --from: 30px; }
-  .guide .g-bubble { left: 12px; right: 12px; max-width: none; bottom: calc(var(--fh) * .97); font-size: 1.08rem; padding: 12px 16px; }
-  .guide .g-bubble.hello, .guide > .g-bubble.said { left: 12px; right: 12px; bottom: calc(var(--fh) + 14px); --cx: 0px; }
-  .g-bubble.hello::after { right: calc(var(--fw) / 2 - 24px); }
-  .g-bubble.said::after { left: calc(var(--fx) + var(--fw) / 2 - 24px); }
-  .g-bubble.menu { max-width: none; }
+  .guide.t-navy { --sink: 0; } /* trayectoria: va de pie dentro de la vagoneta (Metro.astro) */
+  .guide.t-blue { --x-right: calc(50% - var(--fw) / 2); } /* inicio y 404: en el centro, como sebg.ch (la mano del saludo cabe) */
+  /* cambio de lado: se agacha por debajo del borde mientras cruza (no pasa por encima del contenido) */
+  .guide[data-from='left'][data-to='right'], .guide[data-from='right'][data-to='left'],
+  .guide[data-from='corner'][data-to='right'], .guide[data-from='right'][data-to='corner'] { --dip: sin(calc(var(--m) * 180deg)); }
+
+  /* bocadillos del recorrido: al lado de la cabeza, a la altura de la barbilla (por encima del botón de sonido) */
+  .guide .g-bubble {
+    z-index: 2; /* por delante de la figura: el pelo o el gorro no tapan el principio */
+    width: max-content; max-width: calc(100% - var(--fw) * .84 - 12px);
+    bottom: max(62px, calc(var(--fw) * .45 * var(--lift) + 12px));
+    padding: 10px 14px; font-size: 1.02rem; line-height: 1.25;
+  }
+  .guide .g-bubble.side-left { left: calc(var(--fw) * .84); right: auto; }
+  .guide .g-bubble.side-right { right: calc(var(--fw) * .84); left: auto; }
+  .g-bubble:is(.side-left, .side-right):not(.hello)::after {
+    content: ''; position: absolute; bottom: 12px; width: 11px; height: 16px; background: inherit;
+  }
+  .g-bubble.side-left:not(.hello)::after { left: -10px; clip-path: polygon(100% 0, 100% 100%, 0 80%); }
+  .g-bubble.side-right:not(.hello)::after { right: -10px; clip-path: polygon(0 0, 0 100%, 100% 80%); }
+
+  /* saludo del inicio, frases puntuales y menú: encima de la cabeza, con el piquito hacia ella */
+  .guide .g-bubble.hello, .guide > .g-bubble.said {
+    width: max-content; max-width: calc(100% - 20px); --cx: 0px;
+    bottom: calc(var(--fh) * (.94 - var(--sink)) + 16px);
+  }
+  .side-left > .g-bubble.said { left: 10px; right: auto; }
+  .side-right > .g-bubble.said { left: auto; right: 10px; }
+  .side-left > .g-bubble.said::after { left: calc(var(--fw) / 2 - 22px); }
+  .side-right > .g-bubble.said::after { left: auto; right: calc(var(--fw) / 2 - 22px); }
+  /* con la mascota en el centro (inicio, 404): centrados encima de ella; el saludo no la sigue al irse */
+  .guide .g-bubble.hello, .t-blue.side-right > .g-bubble.said { left: 50%; right: auto; --cx: -50%; }
+  .g-bubble.hello::after, .t-blue.side-right > .g-bubble.said::after { left: calc(50% - 12px); right: auto; }
   .g-menu button { padding: 6px 8px; font-size: .85rem; }
-  /* avatar: deja libre el botón de sonido */
-  .guide .g-bubble.side-corner, .side-corner > .g-bubble.said { left: calc(var(--circle) + 24px); right: 64px; bottom: calc(12px + var(--circle) * .25); }
+
+  /* avatar de tecnologías: el bocadillo a su lado (deja libre el botón de sonido) */
+  .guide .g-bubble.side-corner, .side-corner > .g-bubble.said { left: calc(var(--circle) + 24px); right: auto; max-width: calc(100% - var(--circle) - 24px - 64px); bottom: calc(12px + var(--circle) * .25); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .g-figure, .g-bubble { transition: none; animation: none; }
+  .g-zzz span { animation: none; opacity: .8; }
+  .g-zzz span:nth-child(2) { translate: .7em -.9em; }
+  .g-zzz span:nth-child(3) { translate: 1.4em -1.9em; }
   .js:not(.risen) .g-bubble { opacity: 1; }
 }

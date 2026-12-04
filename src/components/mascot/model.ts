@@ -1,26 +1,45 @@
 // ─────────────────────────────────────────────────────────────
 //  El muñeco en 3D (solo la forma: la animación está en Mascot.ts).
 //
-//  Tipo Mii, como el personaje de sebg.ch, pero con la cara en óvalo (más
-//  estrecha y algo más larga), ojos ovalados con brillo, cejas cortas, barba
+//  Tipo Mii, como el personaje de sebg.ch: cabeza casi redonda, ojos
+//  ovalados con brillo un pelín por debajo del centro, cejas cortas, barba
 //  fina que sale de la cara (con piel alrededor de la boca), cuello alto
-//  de sudadera, cuerpo en óvalo y manos de guante blanco con muñequera oscura.
-//  El pelo es el de Alex: "messy middle part" (raya en medio, cortinillas a
-//  los lados de la frente, volumen arriba y mechones sueltos), y las patillas
-//  unen la barba con el pelo.
+//  de sudadera, cuerpo en cúpula de hombros redondos y manos de guante
+//  blanco con muñequera oscura. El pelo es el de Alex: "messy middle part"
+//  (raya en medio, cortinillas a los lados de la frente, volumen arriba y
+//  mechones sueltos), y las patillas unen la barba con el pelo.
+//  La ropa (corbata, auriculares, gorro y las gafas de la 404) está en outfit.ts.
 //
 //  Los rasgos (ojos, cejas, nariz, boca, orejas) se colocan sobre la
 //  superficie real de la cabeza: se "dispara" un rayo contra ella y se
 //  pegan en el punto donde choca, mirando hacia fuera.
+//
+//  Materiales físicos (MeshStandardMaterial) y la misma luz en todas partes
+//  (addLights): de ahí salen los tonos que luego convierte en puntos dither.ts.
 //
 //  Coordenadas: el origen es la base del cuello; la cabeza mide 1 de radio.
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { AJUSTES as A, COLORES as C } from './look';
+import { buildOutfit, type Outfit } from './outfit';
 
-/** centro de la cabeza (a la altura de las orejas): hombros + cuello + barbilla */
-export const HEAD_Y = 0.02 + A.cuerpo.cuello + 0.86 * A.cabeza.alto;
+/** centro de la cabeza: hombros + cuello + barbilla */
+export const HEAD_Y = 0.02 + A.cuerpo.cuello + A.cabeza.barbilla * A.cabeza.alto;
+
+/** La luz de la mascota (y de su ropa cuando sale volando): principal desde arriba a la izquierda,
+ *  un contraluz desde detrás a la derecha que dibuja el borde y una luz de ambiente cielo/suelo */
+export function addLights(scene: THREE.Scene) {
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x5a5a5a, 1.1));
+  const key = new THREE.DirectionalLight(0xffffff, 2.4);
+  key.position.set(-3, 4, 5);
+  const back = new THREE.DirectionalLight(0xffffff, 2.2);
+  back.position.set(5, 1.5, -4);
+  scene.add(key, back);
+}
+
+/** Aspereza de cada material (más = luz más repartida, sin brillo) */
+export const ROUGH = { piel: 0.55, pelo: 0.6, tela: 0.85, guante: 0.5, oscuro: 0.4 };
 
 export interface ArmRig {
   d: 1 | -1;                 // 1 = brazo de la derecha de la pantalla · -1 = de la izquierda
@@ -39,6 +58,7 @@ export interface Rig {
   nose: THREE.Mesh;
   mouth: { group: THREE.Group; smile: THREE.Group; o: THREE.Mesh; closed: THREE.Mesh; flat: THREE.Mesh };
   arms: { R: ArmRig; L: ArmRig };
+  outfit: Outfit;            // la ropa de cada sección (se pone y se quita con wear en Mascot.ts)
 }
 
 type V3 = [number, number, number];
@@ -49,9 +69,9 @@ const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 export function buildModel(): Rig {
   // ── Ayudantes ──
   const mats = new Map<string, THREE.Material>();
-  const mat = (hex: string, flat = false) => {
-    const key = hex + (flat ? '!' : '');
-    if (!mats.has(key)) mats.set(key, flat ? new THREE.MeshBasicMaterial({ color: hex }) : new THREE.MeshLambertMaterial({ color: hex }));
+  const mat = (hex: string, flat = false, rough = ROUGH.piel) => {
+    const key = hex + (flat ? '!' : rough);
+    if (!mats.has(key)) mats.set(key, flat ? new THREE.MeshBasicMaterial({ color: hex }) : new THREE.MeshStandardMaterial({ color: hex, roughness: rough }));
     return mats.get(key)!;
   };
   const add = <T extends THREE.Object3D>(parent: THREE.Object3D, obj: T, p: V3 = [0, 0, 0], s: V3 = [1, 1, 1], r: V3 = [0, 0, 0]) => {
@@ -59,8 +79,8 @@ export function buildModel(): Rig {
     parent.add(obj);
     return obj;
   };
-  const mesh = (parent: THREE.Object3D, geo: THREE.BufferGeometry, hex: string, p?: V3, s?: V3, r?: V3, flat = false) =>
-    add(parent, new THREE.Mesh(geo, mat(hex, flat)), p, s, r);
+  const mesh = (parent: THREE.Object3D, geo: THREE.BufferGeometry, hex: string, p?: V3, s?: V3, r?: V3, flat = false, rough?: number) =>
+    add(parent, new THREE.Mesh(geo, mat(hex, flat, rough)), p, s, r);
   const group = (parent: THREE.Object3D, p?: V3) => add(parent, new THREE.Group(), p);
   const sphere = (r: number, w = 24, h = 18) => new THREE.SphereGeometry(r, w, h);
   const capsule = (r: number, l: number) => new THREE.CapsuleGeometry(r, l, 6, 14);
@@ -70,16 +90,17 @@ export function buildModel(): Rig {
   const body = group(root);
   const head = group(root, [0, HEAD_Y, 0.04]);
 
-  // ── Cabeza: una esfera "cuadrada" (superelipse), redonda arriba y con la mandíbula un poco más
-  //    ancha abajo. surface(v) da el punto de la cabeza en la dirección v (unitaria) y normalAt(v)
-  //    hacia dónde mira la piel ahí: con ellas se hace la malla y se peinan los mechones. ──
+  // ── Cabeza: una bola un pelín ovalada (con "cuadrada" > 2, la mandíbula se ensancha abajo).
+  //    surface(v) da el punto de la cabeza en la dirección v (unitaria) y normalAt(v) hacia dónde
+  //    mira la piel ahí: con ellas se hace la malla y se peinan los mechones. ──
   const HC = A.cabeza;
   const nTop = lerp(2, HC.cuadrada, 0.45);
+  const square = clamp01((HC.cuadrada - 2) / 0.25);
   const surface = (v: THREE.Vector3, out = new THREE.Vector3()) => {
     const n = lerp(nTop, HC.cuadrada, sm(-v.y, -0.25, 0.25)); // de redonda a cuadrada sin escalón
     const r = (Math.abs(v.x) ** n + Math.abs(v.y) ** n + Math.abs(v.z) ** n) ** (-1 / n);
-    const jaw = 1 + 0.04 * clamp01(-v.y * 1.6);
-    return out.set(v.x * r * HC.ancho * jaw, v.y * r * (v.y > 0 ? 1.02 : 0.86) * HC.alto, v.z * r * 0.88);
+    const jaw = 1 + 0.04 * square * clamp01(-v.y * 1.6);
+    return out.set(v.x * r * HC.ancho * jaw, v.y * r * (v.y > 0 ? 1 : HC.barbilla) * HC.alto, v.z * r * HC.fondo);
   };
   const normalAt = (() => {
     const t1 = new THREE.Vector3(), t2 = new THREE.Vector3(), q = new THREE.Vector3(), X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
@@ -127,7 +148,7 @@ export function buildModel(): Rig {
 
   // ── Capas pegadas a la cabeza (barba y base del pelo): la misma malla, empujada hacia fuera ──
   // weight(p) → 0…1 (dónde hay capa) · lift(p, w) → cuánto sobresale · color opcional por vértice
-  const layer = (weight: (p: THREE.Vector3) => number, lift: (p: THREE.Vector3, w: number) => number, color: string | ((w: number) => THREE.Color)) => {
+  const layer = (weight: (p: THREE.Vector3) => number, lift: (p: THREE.Vector3, w: number) => number, color: string | ((w: number) => THREE.Color), rough = ROUGH.pelo) => {
     const pos = headGeo.attributes.position, nor = headGeo.attributes.normal, idx = headGeo.index!;
     const w = new Float32Array(pos.count), out = new Float32Array(pos.count * 3), col = new Float32Array(pos.count * 3);
     const p = new THREE.Vector3(), n = new THREE.Vector3();
@@ -148,7 +169,7 @@ export function buildModel(): Rig {
     if (typeof color !== 'string') g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.setIndex(keep);
     g.computeVertexNormals();
-    const m = typeof color === 'string' ? new THREE.Mesh(g, mat(color)) : new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }));
+    const m = new THREE.Mesh(g, typeof color === 'string' ? mat(color, false, rough) : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough }));
     head.add(m);
     return m;
   };
@@ -156,7 +177,7 @@ export function buildModel(): Rig {
   // Dónde empieza el pelo (la base oscura, debajo de los mechones): la frente en V desde la raya,
   // por encima de las orejas (SIDE_Y, donde llega la patilla) y por detrás hasta la nuca.
   const H = A.pelo, B = A.barba;
-  const SIDE_Y = 0.3, NAPE_Y = -0.56;
+  const SIDE_Y = H.lados, NAPE_Y = -0.6;
   const hairline = (p: THREE.Vector3) => {
     const r = Math.hypot(p.x, p.z) || 1, front = p.z / r; // 1 = delante · 0 = lado · -1 = detrás
     const fore = H.frente - 0.22 * sm(Math.abs(p.x - H.raya), 0.05, 0.6);
@@ -164,8 +185,8 @@ export function buildModel(): Rig {
   };
 
   // ── Barba: de patilla a patilla por la mandíbula, solo por delante de las orejas (nunca en la nuca),
-  //    con el borde fundido con la mejilla. Cubre el bigote hasta debajo de la nariz y deja piel
-  //    alrededor de la boca ("hueco" en look.ts; 0 = barba completa). Sale un poco de la cara (algo
+  //    con el borde fundido con la mejilla. Puede dejar piel
+  //    alrededor de la boca ("hueco" en look.ts; 0 = sin hueco). Sale un poco de la cara (algo
   //    más en la barbilla). Las patillas suben por delante de la oreja hasta el pelo, un poco
   //    más claras y más cortas arriba (degradado). ──
   const burnTop = SIDE_Y + 0.16; // la patilla se mete por debajo del pelo: sin hueco entre los dos
@@ -264,7 +285,7 @@ export function buildModel(): Rig {
     /** dirección hacia el punto de la cara que se ve de frente en (x, y); x en fracción del ancho de la cabeza */
     const toward = (x: number, y: number) => {
       const { p } = hitHead(new THREE.Vector3(x * HC.ancho, y, 5), new THREE.Vector3(0, 0, -1));
-      return new THREE.Vector3(p.x / HC.ancho, p.y / (1.02 * HC.alto), p.z / 0.88).normalize();
+      return new THREE.Vector3(p.x / HC.ancho, p.y / ((p.y > 0 ? 1 : HC.barbilla) * HC.alto), p.z / HC.fondo).normalize();
     };
     const fl = H.flequillo - 0.6;
     for (const d of [1, -1]) {
@@ -291,16 +312,17 @@ export function buildModel(): Rig {
     lock(part(1.15, 1), dirAE(0.28, 1.12), 0.11, 0.14, [0, 0.08, 0], 0.22);
     const hair = mergeGeometries(geos);
     hair.computeVertexNormals();
-    head.add(new THREE.Mesh(hair, new THREE.MeshLambertMaterial({ color: H.color, vertexColors: true })));
+    head.add(new THREE.Mesh(hair, new THREE.MeshStandardMaterial({ color: H.color, vertexColors: true, roughness: ROUGH.pelo })));
   }
 
   // ── Orejas ──
   for (const d of [-1, 1] as const) {
-    const { p, n } = hitHead(new THREE.Vector3(d * 5, 0.02, -0.04), new THREE.Vector3(-d, 0, 0));
+    const { p, n } = hitHead(new THREE.Vector3(d * 5, A.orejas.altura, -0.04), new THREE.Vector3(-d, 0, 0));
     const ear = group(head, [p.x, p.y, p.z]);
     ear.quaternion.setFromUnitVectors(new THREE.Vector3(d, 0, 0), n);
-    mesh(ear, sphere(1), A.cabeza.piel, [d * 0.05, 0, 0], [0.11, 0.22, 0.15]);
-    mesh(ear, sphere(1), C.orejaDentro, [d * 0.12, 0, 0.01], [0.04, 0.13, 0.08]);
+    const k = A.orejas.tamaño;
+    mesh(ear, sphere(1), A.cabeza.piel, [d * 0.05 * k, 0, 0], [0.11 * k, 0.22 * k, 0.15 * k]);
+    mesh(ear, sphere(1), C.orejaDentro, [d * 0.12 * k, 0, 0.01], [0.04 * k, 0.13 * k, 0.08 * k]);
   }
 
   // ── Ojos: óvalo negro con brillo · arcos para ojos felices (^ ^) y cerrados (‿ ‿) ──
@@ -323,7 +345,7 @@ export function buildModel(): Rig {
   });
 
   // ── Nariz (pequeña, apenas se ve; se puede pinchar) ──
-  const nose = onFace(new THREE.Mesh(sphere(0.085), mat(A.cabeza.piel)), 0, A.nariz.altura, 0.03);
+  const nose = onFace(new THREE.Mesh(sphere(A.nariz.tamaño), mat(A.cabeza.piel)), 0, A.nariz.altura, 0.03 + (A.nariz.tamaño - 0.085) * 0.6);
   nose.scale.set(1, 0.85, 0.8);
 
   // ── Boca: sonrisa en D (con lengua), "o", sonrisa cerrada y raya ──
@@ -344,41 +366,46 @@ export function buildModel(): Rig {
     flat: ink(mouthIn, capsule(0.02, 0.12), [0, -0.05, 0], [1, 1, 1], [0, 0, Math.PI / 2]),
   };
 
-  // ── Cuello alto de la sudadera y cuerpo en óvalo (como sebg.ch: hombros redondeados que bajan
-  //    y se ensanchan sin esquinas). Es largo: llega muy por debajo de la pantalla, así que nunca
-  //    se ve dónde acaba (ni cuando la mano lo trae al cargar). ──
+  // ── Cuello alto de la sudadera y cuerpo en cúpula (como sebg.ch: hombros llenos y redondos que bajan
+  //    hasta lo más ancho y luego caen rectos). Es largo: llega muy por debajo de la pantalla, así que
+  //    nunca se ve dónde acaba (ni cuando la mano lo trae al cargar). ──
   const neckTop = 0.1 + A.cuerpo.cuello; // se mete un poco en la cabeza
-  mesh(body, new THREE.CylinderGeometry(0.36, 0.42, neckTop + 0.06, 32), A.cuerpo.colorCuello, [0, (neckTop - 0.06) / 2, 0]);
-  const BODY = { top: 0.05, rx: 1.55, ry: 2.3 }; // media elipse: arriba, ancho y alto
-  const torso: THREE.Vector2[] = [];
-  for (let i = 0; i <= 28; i++) {
-    const a = (i / 28) * Math.PI * 0.62;
-    torso.push(new THREE.Vector2(BODY.rx * Math.sin(a), BODY.top - BODY.ry + BODY.ry * Math.cos(a)));
+  mesh(body, new THREE.CylinderGeometry(0.36, 0.42, neckTop + 0.06, 32), A.cuerpo.colorCuello, [0, (neckTop - 0.06) / 2, 0], undefined, undefined, false, ROUGH.tela);
+  const BODY = { top: 0.05, rx: A.cuerpo.ancho, ry: A.cuerpo.alto, e: A.cuerpo.redondo };
+  const torso: THREE.Vector2[] = [new THREE.Vector2(BODY.rx, -4.6)]; // de abajo arriba: si no, las caras miran hacia dentro
+  for (let i = 0; i <= 40; i++) {
+    const a = (i / 40) * (Math.PI / 2); // superelipse: de lo más ancho (a = 0) a arriba del todo
+    torso.push(new THREE.Vector2(BODY.rx * Math.cos(a) ** BODY.e, BODY.top - BODY.ry + BODY.ry * Math.sin(a) ** BODY.e));
   }
-  torso.push(new THREE.Vector2(torso[28].x * 0.97, -4.6));
-  torso.reverse(); // de abajo arriba: si no, las caras miran hacia dentro y se ve el cuerpo "del revés"
-  mesh(body, new THREE.LatheGeometry(torso, 56, Math.PI), A.cuerpo.sudadera, [0, 0, 0], [A.cuerpo.ancho, 1, 0.72]); // la costura, detrás
+  torso[torso.length - 1].x = 0;
+  /** dónde está la sudadera por delante en (x, y): para pegar cosas al pecho (la corbata) */
+  const bodyZ = (x: number, y: number) => {
+    const k = clamp01((y - BODY.top + BODY.ry) / BODY.ry); // 0 = lo más ancho · 1 = arriba del todo
+    const r = BODY.rx * Math.cos(Math.asin(k ** (1 / BODY.e))) ** BODY.e;
+    return 0.72 * Math.sqrt(Math.max(0, r * r - x * x));
+  };
+  mesh(body, new THREE.LatheGeometry(torso, 64, Math.PI), A.cuerpo.sudadera, [0, 0, 0], [1, 1, 0.72], undefined, false, ROUGH.tela); // la costura, detrás
 
   // ── Brazos: hombro → codo → muñeca, gruesos como el cuerpo, muñequera oscura y guante blanco de 4 dedos.
   //    El hombro sale del costado del óvalo; con el brazo bajado queda dentro del cuerpo (no se ve). ──
   const T = A.cuerpo.brazo;
   const makeArm = (d: 1 | -1): ArmRig => {
-    const shoulder = group(body, [d * 0.8 * A.cuerpo.ancho, -0.42, 0]);
-    mesh(shoulder, capsule(0.25 * T, 0.45), A.cuerpo.sudadera, [0, -0.4, 0]);
+    const shoulder = group(body, [d * 0.8, -0.42, 0]);
+    mesh(shoulder, capsule(0.25 * T, 0.45), A.cuerpo.sudadera, [0, -0.4, 0], undefined, undefined, false, ROUGH.tela);
     const elbow = group(shoulder, [0, -0.8, 0]);
-    mesh(elbow, capsule(0.22 * T, 0.4), A.cuerpo.sudadera, [0, -0.28, 0]);
-    mesh(elbow, new THREE.TorusGeometry(0.17 * T, 0.065 * T, 8, 24), C.muñequera, [0, -0.6, 0], [1, 1, 1], [Math.PI / 2, 0, 0]);
+    mesh(elbow, capsule(0.22 * T, 0.4), A.cuerpo.sudadera, [0, -0.28, 0], undefined, undefined, false, ROUGH.tela);
+    mesh(elbow, new THREE.TorusGeometry(0.17 * T, 0.065 * T, 8, 24), C.muñequera, [0, -0.6, 0], [1, 1, 1], [Math.PI / 2, 0, 0], false, ROUGH.oscuro);
     const wrist = group(elbow, [0, -0.68, 0]);
     const hand = group(wrist);
     hand.scale.setScalar(T);
-    mesh(hand, sphere(0.21), C.guante, [0, -0.17, 0], [1.05, 1, 0.62]);
+    mesh(hand, sphere(0.21), C.guante, [0, -0.17, 0], [1.05, 1, 0.62], undefined, false, ROUGH.guante);
     const fingers = [-0.13, -0.045, 0.045, 0.13].map((fx, i) => {
       const f = group(hand, [fx, -0.32, 0]);
-      mesh(f, capsule(0.058, 0.15 - Math.abs(i - 1.5) * 0.03), C.guante, [0, -0.1, 0]);
+      mesh(f, capsule(0.058, 0.15 - Math.abs(i - 1.5) * 0.03), C.guante, [0, -0.1, 0], undefined, undefined, false, ROUGH.guante);
       return f;
     });
     const thumb = group(hand, [-d * 0.19, -0.15, 0.05]);
-    mesh(thumb, capsule(0.065, 0.12), C.guante, [0, -0.08, 0]);
+    mesh(thumb, capsule(0.065, 0.12), C.guante, [0, -0.08, 0], undefined, undefined, false, ROUGH.guante);
     // guante de boxeo (con puño a rayas), para el truco
     const glove = group(wrist);
     glove.visible = false;
@@ -391,5 +418,8 @@ export function buildModel(): Rig {
     return { d, shoulder, elbow, wrist, hand, fingers, index: fingers[d > 0 ? 0 : 3], middle: fingers[d > 0 ? 1 : 2], thumb, glove };
   };
 
-  return { root, body, head, eyes, brows, nose, mouth, arms: { R: makeArm(1), L: makeArm(-1) } };
+  // ── Ropa de cada sección (outfit.ts): gafas, gorro y auriculares, escondidos hasta que se los pone ──
+  const outfit = buildOutfit({ head, body, hitHead, onFace, eyeY: E.altura, eyeX: E.separacion, bodyZ });
+
+  return { root, body, head, eyes, brows, nose, mouth, arms: { R: makeArm(1), L: makeArm(-1) }, outfit };
 }

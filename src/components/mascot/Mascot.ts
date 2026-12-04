@@ -5,29 +5,33 @@
 //
 //  Qué hace:
 //  · Respira, parpadea, sigue el ratón y se gira hacia el contenido.
-//  · Según la sección saluda, explica con gestos (mano abierta, señalar,
-//    mano levantada), lo cuenta ella con el índice levantado ("Sobre mí")
-//    o se queda quieta; mueve la boca al hablar.
+//  · Según la sección saluda (solo en el inicio, con una mano u otra al azar), explica con gestos (mano
+//    abierta, señalar, mano levantada), lo cuenta ella con el índice levantado ("Sobre mí"), señala
+//    los letreros desde la vagoneta (trayectoria) o se queda quieta; mueve la boca al hablar.
 //  · Al cambiar de lado "camina" al ritmo del scroll (travel).
-//  · Clic → se ríe y da un saltito · clic en la nariz → estornuda.
+//  · Clic → se ríe y da un saltito · clic en la nariz (o pasarle el ratón por la nariz) → estornuda.
 //  · Se puede arrastrar dentro de un área pequeña (sin estirarse), como un Mii: cuelga
 //    de la cabeza, se balancea como un péndulo y los brazos van tiesos. Tiene inercia:
 //    al soltarla (o lanzarla) se pasa de su sitio y rebota adelante y atrás hasta pararse.
 //    En el círculo de tecnologías se mueve menos y, mientras la llevas, puede salirse
 //    un poco del círculo por arriba.
-//  · A los 15 s sin el ratón en la página o sin el foco se duerme; en cuanto el ratón
-//    vuelve a moverse por la página se despierta de golpe (sin tener que hacer clic).
+//  · A los 15 s sin el ratón en la página o sin el foco se duerme (como sebg.ch): un bostezo pequeño (con
+//    sonido), se le cierran los ojos y baja un poco la cabeza, que se balancea despacio; le salen "Zzz"
+//    (Guide.tsx). Los brazos no se mueven. En cuanto el ratón vuelve a moverse por la página se despierta
+//    de golpe, sorprendida y con un "pim" (sin tener que hacer clic).
 //  · Trucos (menú del triple clic): motion.ts → choreograph.
+//  · Ropa de cada sección (wear): se la pone con un "pop" y un saltito de contenta.
 //  · Se pausa con la pestaña oculta y respeta "reducir movimiento".
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
 import { sfx } from '../../lib/sound';
 import { TRICK_TIME, type Trick } from './tricks';
-import { buildModel, HEAD_Y, type ArmRig } from './model';
+import { buildModel, addLights, HEAD_Y, type ArmRig } from './model';
+import { OUTFIT_NAMES, type OutfitName } from './outfit';
 import { createDither } from './dither';
-import { REST, WAVE, GEST, GESTURES, TELL, neutral, choreograph, lerp, clamp01, easeIO, easeOutBack, type Arm, type Hand, type Pose, type Gesture } from './motion';
+import { REST, WAVE, waveBeat, YAWN, NOD, GEST, GESTURES, TELL, RIDE, neutral, choreograph, lerp, clamp01, seg, easeIO, easeOutBack, type Arm, type Hand, type Pose, type Gesture } from './motion';
 
-export type { Pose };
+export type { Pose, OutfitName };
 export type Side = 'left' | 'right' | 'corner';
 export interface Mascot {
   set(o: { side?: Side; pose?: Pose }): void;
@@ -51,6 +55,16 @@ export interface Mascot {
   headTop(): { x: number; y: number };
   /** Cambio de lado ligado al scroll: de "from" a "to", m de 0 a 1; dir = sentido del scroll (+1 bajando · -1 subiendo · 0 quieto) */
   travel(from: Side, to: Side, m: number, dir: number): void;
+  /** La ropa que lleva (el resto se la quita). instant: sin animación (p. ej. en la 404, que sale volando) */
+  wear(list: OutfitName[], instant?: boolean): void;
+  /** La prenda en 3D (la 404 la clona para que salga volando) */
+  item(name: OutfitName): THREE.Group;
+  /** Se asusta (ojos muy abiertos, boca en "o" y un saltito) */
+  startle(): void;
+  /** Avisa cuando la agitan (la arrastras adelante y atrás rápido): dx, dy = hacia dónde iba la mano */
+  onShake(cb: ((dx: number, dy: number) => void) | null): void;
+  /** Dónde está en la pantalla una prenda (o la cabeza): centro en px, px por unidad del muñeco y su giro */
+  anchor(what: OutfitName | 'head'): { x: number; y: number; unit: number; q: THREE.Quaternion };
   destroy(): void;
 }
 interface Opts {
@@ -61,6 +75,10 @@ interface Opts {
   onMove?: (x: number, y: number) => void;
   /** se despierta (el ratón vuelve a la página) */
   onWake?: () => void;
+  /** se queda dormida (true) o se despierta (false): para los "Zzz" */
+  onSleep?: (asleep: boolean) => void;
+  /** le han pasado el ratón por la nariz: estornuda (el truco lo lanza Guide, con su frase) */
+  onNose?: () => void;
 }
 
 const PIX = 2;              // cada punto del dithering mide 2×2 px de pantalla
@@ -87,19 +105,13 @@ const ease = (dt: number, rate: number) => 1 - Math.exp(-dt * rate);
 export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
   const { reduced } = opts;
 
-  // ── Escena: luz suave desde arriba a la izquierda (cara casi blanca, sombras de puntos a los lados) ──
+  // ── Escena: luz desde arriba a la izquierda y contraluz detrás a la derecha (model.ts → addLights) ──
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, premultipliedAlpha: false });
   renderer.setPixelRatio(1);
   renderer.setClearColor(0x000000, 0);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(20, 1, 0.1, 100);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8c8c8c, 1.6));
-  const key = new THREE.DirectionalLight(0xffffff, 1.5);
-  key.position.set(-2.5, 3.5, 6);
-  scene.add(key);
-  const fill = new THREE.DirectionalLight(0xffffff, 0.3);
-  fill.position.set(3, -1, 4);
-  scene.add(fill);
+  addLights(scene);
   const rig = buildModel();
   scene.add(rig.root);
   const dither = createDither(renderer);
@@ -135,6 +147,10 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
   let frame = 0, talkT = 0;
   let hover = 0, hoverTo = 0, sleep = 0, sleepTo = 0, sleepTimer = 0, think = 0, thinkTo = 0;
   let jump = 0, happyT = 0, startleT = 0, blink = 0, nextBlink = 1.6;
+  let waveR = Math.random() < 0.5; // con qué mano saluda (se elige al azar cada vez que empieza a saludar)
+  let yawnT = 0;                   // bostezo antes de dormirse (cuenta atrás, s)
+  let noseCool = 0;                // pasarle el ratón por la nariz: no vuelve a estornudar hasta pasado un rato
+  const lastP = { x: NaN, y: NaN }, nosePos = new THREE.Vector3();
   let enter = reduced || opts.intro ? 1 : 0; // subida desde abajo al cargar (0 → 1)
   let carried = false;
   const held = { y: 0, r: 0 }; // entrada: levantada y ladeada por la mano
@@ -143,6 +159,8 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
   const look = { x: 0, y: 0 }, lookTo = { x: 0, y: 0 };
   // arrastre (px): dónde está, su velocidad, a dónde la lleva la mano (tx, ty) y desde dónde la cogiste (bx, by)
   const drag = { x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, bx: 0, by: 0, on: false, sx: 0, sy: 0, moved: false };
+  // agitarla: el camino que ha hecho la mano en el último medio segundo (mucho camino y poco desplazamiento = adelante y atrás)
+  const shake = { pts: [] as { t: number; x: number; y: number }[], last: 0, cb: null as ((dx: number, dy: number) => void) | null };
   const pend = { a: 0, v: 0 }; // péndulo al arrastrarla: ángulo y velocidad
   let grab = 0;                // 0 → 1 mientras la tienes cogida
   let pop = 0;                 // 0 → 1: el círculo de tecnologías se abre por arriba (la estás moviendo)
@@ -151,14 +169,39 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
   let unitPx = 100;            // px de pantalla por unidad del muñeco (del último fotograma)
   const area = () => ({ x: DRAG_AREA.x * unitPx, y: DRAG_AREA.y * unitPx });
   const cur = neutral(0, true, REST, REST, 'open'); // lo que se ve ahora (persigue a la postura objetivo)
+  // ropa: v = cuánto se ve (0 → 1, con un "pop" al ponérsela) y si la lleva o no
+  const worn = Object.fromEntries(OUTFIT_NAMES.map((n) => [n, { v: 0, on: false }])) as Record<OutfitName, { v: number; on: boolean }>;
 
   // ── Ratón y foco ──
-  const doze = () => { clearTimeout(sleepTimer); sleepTimer = window.setTimeout(() => { sleepTo = 1; }, SLEEP_AFTER); };
+  const doze = () => {
+    clearTimeout(sleepTimer);
+    sleepTimer = window.setTimeout(() => {
+      if (sleepTo) return;
+      sleepTo = 1; yawnT = YAWN; // bostezo pequeño, se le cierran los ojos y se queda dormida
+      sfx.yawn();
+      opts.onSleep?.(true);
+    }, SLEEP_AFTER);
+  };
   const wake = () => {
     clearTimeout(sleepTimer);
     if (!sleepTo) return;
-    if (sleep > 0.5) { startleT = 1; jump = 1; sfx.surprise(); opts.onWake?.(); }
-    sleepTo = 0;
+    if (sleep > 0.5) { sleep = 0; startleT = 1.3; jump = 1; sfx.pim(); opts.onWake?.(); } // ¡ay! abre los ojos de golpe, sorprendida
+    sleepTo = 0; yawnT = 0;
+    opts.onSleep?.(false);
+  };
+  /** ¿Le has pasado el ratón por la nariz? (cruza la vertical de la nariz a su altura) → estornuda */
+  const noseSwipe = (x: number, y: number) => {
+    const px = lastP.x, py = lastP.y;
+    lastP.x = x; lastP.y = y;
+    if (Number.isNaN(px) || px === x || performance.now() < noseCool || act || drag.on || sleep > 0.5) return;
+    rig.nose.getWorldPosition(nosePos).project(camera);
+    const r = canvas.getBoundingClientRect();
+    const nx = r.left + ((nosePos.x + 1) / 2) * r.width, ny = r.top + ((1 - nosePos.y) / 2) * r.height;
+    if ((px - nx) * (x - nx) > 0) return; // no ha cruzado la nariz de un lado al otro
+    const cy = py + (y - py) * ((nx - px) / (x - px)); // a qué altura la cruza
+    if (Math.abs(cy - ny) > Math.max(12, 0.17 * unitPx)) return;
+    noseCool = performance.now() + 4000;
+    opts.onNose?.();
   };
   const on = {
     move: (e: PointerEvent) => {
@@ -167,9 +210,25 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
       lookTo.y = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height * 0.3)) / (innerHeight * 0.5)));
       wake(); // basta con mover el ratón por la página, aunque la ventana no tenga el foco
       if (!document.hasFocus()) doze(); // …y si deja de moverse sin el foco, se vuelve a dormir
+      if (e.pointerType === 'mouse') noseSwipe(e.clientX, e.clientY);
       if (drag.on) {
         const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
         if (Math.hypot(dx, dy) > 4) drag.moved = true;
+        if (shake.cb) {
+          const now = performance.now(), P = shake.pts;
+          P.push({ t: now, x: e.clientX, y: e.clientY });
+          while (P.length && now - P[0].t > 500) P.shift();
+          let path = 0;
+          for (let i = 1; i < P.length; i++) path += Math.hypot(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y);
+          const net = P.length ? Math.hypot(P[P.length - 1].x - P[0].x, P[P.length - 1].y - P[0].y) : 0;
+          if (path > 520 && path > 2.4 * net && now - shake.last > 1200) {
+            const a = P[Math.max(0, P.length - 3)]; // hacia dónde iba la mano justo ahora
+            shake.last = now;
+            P.length = 0;
+            startleT = 1; sfx.surprise();
+            shake.cb(e.clientX - a.x, e.clientY - a.y);
+          }
+        }
         // va hacia la mano, pero solo dentro de un óvalo pequeño (DRAG_AREA): al llegar al borde se frena
         const A = area(), x = drag.bx + dx, y = drag.by + dy;
         const r = Math.hypot(x / A.x, y / A.y), k = r > 0 ? Math.tanh(r) / r : 1;
@@ -177,6 +236,7 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
       }
     },
     down: (e: PointerEvent) => {
+      shake.pts.length = 0;
       // si la coges mientras aún rebota, sigue desde donde está (sin saltos): se deshace el freno del borde
       const A = area(), r = Math.min(0.95, Math.hypot(drag.x / A.x, drag.y / A.y)), k = r > 0 ? Math.atanh(r) / r : 1;
       Object.assign(drag, { on: true, moved: false, sx: e.clientX, sy: e.clientY, bx: drag.x * k, by: drag.y * k, tx: drag.x, ty: drag.y });
@@ -218,22 +278,26 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
     const closed = h === 'fist' || h === 'point' || h === 'peace';
     arm.fingers.forEach((f) => { curl(f, closed ? 1 : 0); f.rotation.z = 0; f.scale.setScalar(1); });
     if (h === 'point' || h === 'peace') curl(arm.index, 0);
+    if (h === 'wave') // saludar: los dedos en abanico y un poco más largos (que se lea la mano abierta)
+      arm.fingers.forEach((f, i) => { f.rotation.z = [-1, -0.35, 0.35, 1][i] * 0.22; f.scale.set(1.1, 1.25, 1.1); });
     if (h === 'peace') { // la V bien abierta y con los dedos largos: que se lea con los puntos
       curl(arm.middle, 0);
       arm.index.rotation.z = -arm.d * 0.34; arm.middle.rotation.z = arm.d * 0.3; // cada uno hacia su lado
       arm.index.scale.set(1.15, 1.6, 1.15); arm.middle.scale.set(1.15, 1.6, 1.15);
     }
-    arm.thumb.rotation.set(h === 'open' ? 0 : -0.8, 0, -arm.d * (h === 'open' ? 0.9 : 0.4));
+    const open = h === 'open' || h === 'wave';
+    arm.thumb.rotation.set(open ? 0 : -0.8, 0, -arm.d * (h === 'wave' ? 1.1 : open ? 0.9 : 0.4));
   };
   const placeArm = (arm: ArmRig, a: Arm, gloves: number) => {
     arm.shoulder.rotation.set(a.x, arm.d * a.y, arm.d * a.z);
     arm.elbow.rotation.set(a.ex, 0, arm.d * a.ez);
     arm.wrist.rotation.y = arm.d * (a.wy ?? 0);
+    arm.wrist.rotation.z = arm.d * (a.wz ?? 0);
     arm.glove.scale.setScalar(Math.max(0.001, gloves) * (1 + Math.max(0, -a.x - 1.1) * 0.8)); // el puñetazo "se acerca"
   };
   const lerpArm = (a: Arm, b: Arm, f: number) => {
     a.x = lerp(a.x, b.x, f); a.y = lerp(a.y, b.y, f); a.z = lerp(a.z, b.z, f);
-    a.ex = lerp(a.ex, b.ex, f); a.ez = lerp(a.ez, b.ez, f); a.wy = lerp(a.wy ?? 0, b.wy ?? 0, f);
+    a.ex = lerp(a.ex, b.ex, f); a.ez = lerp(a.ez, b.ez, f); a.wy = lerp(a.wy ?? 0, b.wy ?? 0, f); a.wz = lerp(a.wz ?? 0, b.wz ?? 0, f);
   };
   const once = (id: string, at: number, fn: () => void) => {
     if (act && act.t >= at && !act.fired.has(id)) { act.fired.add(id); fn(); }
@@ -263,11 +327,12 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
     const contentRight = side !== 'right'; // el contenido queda a la derecha de la mascota
 
     // 1. Postura base: la de la sección (saludar, explicar con gestos, contarlo ella o quieta)
-    const role: Pose = sleep > 0.5 || think > 0.5 ? 'idle' : pose;
+    const role: Pose = sleep > 0.5 || yawnT > 0 || think > 0.5 ? 'idle' : pose;
     tellBeat = lerp(tellBeat, talkT > 0 && !reduced ? 1 : 0, ease(dt, 5));
-    const arm = role === 'wave' ? WAVE(t) : role === 'point' ? GEST[gest](t) : role === 'tell' ? TELL(t, tellBeat) : REST;
-    const rest = { R: contentRight ? arm : REST, L: contentRight ? REST : arm };
-    const P = neutral(t, reduced, rest.R, rest.L, role === 'tell' || (role === 'point' && gest === 'point') ? 'point' : 'open');
+    const arm = role === 'wave' ? WAVE(t) : role === 'point' ? GEST[gest](t) : role === 'tell' ? TELL(t, tellBeat) : role === 'ride' ? RIDE(t) : REST;
+    const armR = role === 'wave' ? waveR : contentRight; // saludar: con la mano que le haya tocado; el resto, hacia el contenido
+    const rest = { R: armR ? arm : REST, L: armR ? REST : arm };
+    const P = neutral(t, reduced, rest.R, rest.L, role === 'tell' || role === 'ride' || (role === 'point' && gest === 'point') ? 'point' : 'open');
 
     // 2. Reacciones
     if (enter < 1) { // subida desde abajo con un rebote (si no la trae la mano)
@@ -275,10 +340,16 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
       const e = easeOutBack(enter);
       P.py = -3.6 * (1 - e); P.rz = (contentRight ? 0.35 : -0.35) * (1 - e); P.eyes = enter > 0.7 ? 'open' : 'happy';
     }
+    if (role === 'wave') { // mientras saluda se ríe con los ojos y ladea un poco la cabeza hacia la mano
+      const k = waveBeat(t);
+      if (waveR) P.handR = 'wave'; else P.handL = 'wave';
+      if (k > 0.35) { P.eyes = 'happy'; P.mouth = 'grin'; }
+      P.hz += (waveR ? -1 : 1) * 0.07 * k;
+    }
     if (hover > 0.5) { P.mouthS = 1.12; P.browY = 0.03; }
     if (think > 0.5) { lookTo.y = -0.9; P.hz = 0.12; P.browY = 0.05; P.mouth = 'closed'; }
     if (happyT > 0) { P.eyes = 'happy'; P.mouth = 'grin'; P.mouthS = 1.15; }
-    if (startleT > 0) { P.eye = 1.3; P.mouth = 'o'; P.browY = 0.08; }
+    if (startleT > 0) { P.eyes = 'open'; P.eye = 1.3; P.mouth = 'o'; P.browY = 0.08; } // ojos como platos (también si estaba saludando)
     if (drag.on && drag.moved) { P.eye = 1.15; P.mouth = 'o'; P.browY = 0.06; }
     if (carried) { // colgando de la mano: sorprendido y con los brazos sueltos
       P.eye = 1.2; P.mouth = 'o'; P.browY = 0.07; P.look = 0;
@@ -286,7 +357,18 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
       P.L = { x: 0.1, y: 0, z: 0.35 + Math.sin(t * 6 + 1) * 0.08, ex: 0, ez: 0.15 };
       P.handR = P.handL = 'open';
     }
-    if (sleep > 0.5) { P.eyes = 'closed'; P.mouth = 'flat'; P.hx = 0.22 + Math.sin(t * 1.2) * 0.05; P.hz = 0.18; P.look = 0; }
+    if (yawnT > 0) { // se va quedando dormida (como sebg.ch): un bostezo pequeño con la boca, los párpados pesan
+      //                 y se cierran, y la cabeza cae despacio. Los brazos no se mueven
+      const s = YAWN - yawnT;
+      P.look = 0; P.browY = -0.02 * seg(s, 0, YAWN);
+      P.mouth = s > 0.35 && s < 1.3 ? 'o' : 'closed'; P.mouthS = 0.75;
+      if (s < 1.5) P.open = lerp(1, 0.3, easeIO(seg(s, 0.2, 1.5))); else P.eyes = 'closed';
+      P.hx = NOD * easeIO(seg(s, 0.5, YAWN));
+    } else if (sleep > 0.5) { // dormida: la cabeza un poco caída que se balancea despacio de lado a lado y respira hondo
+      const br = reduced ? 0 : Math.sin(t * 1.3);
+      P.eyes = 'closed'; P.look = 0; P.mouth = 'closed'; P.browY = -0.02;
+      P.hx = NOD + br * 0.03; P.hz = reduced ? 0 : Math.sin(t * 0.55) * 0.09; P.sy = 1 + br * 0.02;
+    }
 
     // 3. Hablar: la boca se abre y se cierra
     let talkOpen = 1;
@@ -324,6 +406,7 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
     look.x = lerp(look.x, lookTo.x * P.look, ease(dt, 6));
     look.y = lerp(look.y, lookTo.y * P.look, ease(dt, 6));
     happyT = Math.max(0, happyT - dt);
+    yawnT = Math.max(0, yawnT - dt);
     startleT = Math.max(0, startleT - dt * 1.2);
     jump = Math.max(0, jump - dt * 2.4);
 
@@ -409,6 +492,12 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
     m.group.scale.set(ms, ms * talkOpen, 1);
     setHand(rig.arms.R, P.handR); setHand(rig.arms.L, P.handL);
     placeArm(rig.arms.R, cur.R, cur.gloves); placeArm(rig.arms.L, cur.L, cur.gloves);
+    for (const n of OUTFIT_NAMES) { // ponérsela: crece pasándose un poco (pop) · quitársela: encoge
+      const w = worn[n], g = rig.outfit.items[n];
+      w.v = reduced ? +w.on : Math.max(0, Math.min(1, w.v + (w.on ? dt / 0.42 : -dt / 0.22)));
+      g.visible = w.v > 0.001;
+      g.scale.setScalar(Math.max(0.001, w.on ? easeOutBack(w.v) : w.v));
+    }
 
     // 8. Encuadre y posición de todo el muñeco
     const yBot = lerp(FRAME_BODY[0], FRAME_HEAD[0], frame), yTop = lerp(FRAME_BODY[1], FRAME_HEAD[1], frame);
@@ -455,7 +544,10 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
   // ── API ──
   const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2();
   return {
-    set(o) { if (o.side) side = o.side; if (o.pose) pose = o.pose; },
+    set(o) {
+      if (o.side) side = o.side;
+      if (o.pose && o.pose !== pose) { if (o.pose === 'wave') waveR = Math.random() < 0.5; pose = o.pose; }
+    },
     tap(x, y) {
       if (drag.moved) { drag.moved = false; return 'drag'; }
       const r = canvas.getBoundingClientRect();
@@ -483,6 +575,27 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
     travel(from, to, m, dir) {
       walk.from = from; walk.to = to; walk.m = m;
       if (dir) walk.face = dir > 0 ? 1 : -1; // al subir con la rueda se da la vuelta y camina hacia atrás de cara
+    },
+    wear(list, instant = false) {
+      let fresh = false;
+      for (const n of OUTFIT_NAMES) {
+        const on = list.includes(n);
+        if (on && !worn[n].on) fresh = true;
+        worn[n].on = on;
+        if (instant) worn[n].v = +on;
+      }
+      if (fresh && !instant) { sfx.pop(); if (!act && !reduced) { happyT = Math.max(happyT, 0.5); jump = Math.max(jump, 0.6); } }
+      redraw?.();
+    },
+    item(name) { return rig.outfit.items[name]; },
+    startle() { startleT = 1; jump = 1; sfx.surprise(); },
+    onShake(cb) { shake.cb = cb; },
+    anchor(what) {
+      rig.root.updateMatrixWorld();
+      const obj = what === 'head' ? rig.head : rig.outfit.items[what];
+      const p = obj.getWorldPosition(new THREE.Vector3()).project(camera);
+      const r = canvas.getBoundingClientRect();
+      return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height, unit: unitPx, q: obj.getWorldQuaternion(new THREE.Quaternion()) };
     },
     destroy() {
       cancelAnimationFrame(raf);
