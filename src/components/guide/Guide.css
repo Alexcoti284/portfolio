@@ -1,0 +1,143 @@
+/* ─────────────────────────────────────────────────────────────
+   El guía (mascota fija + bocadillos). Toma los colores del tema de la sección activa.
+   Variables que pone useTour.ts en .guide según el scroll:
+     --m    avance del cambio de lado (0 → 1) entre data-from y data-to
+     --cm   cuánto se ha metido en el círculo de tecnologías (0 → 1)
+     --fs   escala de la sección (más grande en el inicio y en el contacto)
+     --tilt inclinación de los bocadillos según la velocidad de la rueda
+   Y Guide.tsx / carryIn.ts: --dx/--dy (los bocadillos siguen a la mascota al arrastrarla)
+   y --ix/--iy/--ir (la mano la trae colgando al cargar).
+   ───────────────────────────────────────────────────────────── */
+.guide {
+  --fs: 1; --cm: 0; --m: 0;
+  --fw-full: calc(clamp(180px, 20vw, 470px) * var(--fs));
+  --circle: clamp(120px, 11vw, 190px);
+  --fw: calc(var(--fw-full) + (var(--circle) - var(--fw-full)) * var(--cm));          /* ancho de la figura */
+  --fh: calc(var(--fw-full) * 1.38 + (var(--circle) - var(--fw-full) * 1.38) * var(--cm)); /* alto (más alto = la mascota más arriba) */
+  /* lado: de --xa (data-from) a --xb (data-to) según --m */
+  --x-left: var(--pad);
+  --x-right: calc(100% - var(--fw) - var(--pad));
+  --x-corner: var(--pad);
+  --xa: var(--x-right); --xb: var(--xa);
+  --fx: calc(var(--xa) + (var(--xb) - var(--xa)) * var(--m));
+  --from: calc(var(--fh) * .8); /* de dónde salen los bocadillos (desde dentro de la mascota) */
+  position: fixed; inset: 0; z-index: 40;
+  pointer-events: none;
+}
+.guide[data-from='left'] { --xa: var(--x-left); }
+.guide[data-from='right'] { --xa: var(--x-right); }
+.guide[data-from='corner'] { --xa: var(--x-corner); }
+.guide[data-to='left'] { --xb: var(--x-left); }
+.guide[data-to='right'] { --xb: var(--x-right); }
+.guide[data-to='corner'] { --xb: var(--x-corner); }
+
+/* ── La figura ── */
+.g-figure {
+  position: fixed; z-index: 1; /* tapa al bocadillo mientras sale de ella */
+  bottom: calc(20px * var(--cm));
+  left: var(--fx);
+  left: round(var(--fx), 2px); /* en múltiplos de 2 px: los puntos no "bailan" al moverse */
+  width: var(--fw); height: var(--fh);
+  padding: 0; border: 0; background: none; cursor: var(--hand-open, grab); /* la mano en pixel art (PixelHand) */
+  pointer-events: auto;
+  transform-origin: 50% 12%; /* gira colgando desde la cabeza (entrada) */
+  translate: var(--ix, 0px) var(--iy, 0px);
+  rotate: var(--ir, 0deg);
+  /* el recorte en círculo de tecnologías lo pone Mascot.ts (clip-path): solo al final de la transición,
+     y mientras la arrastras se abre por arriba para que pueda salirse un poco */
+}
+/* cogida con el ratón: por encima de todo (también del botón de sonido), así no se cortan los brazos */
+.guide:has(.g-figure.held) { z-index: 60; }
+.g-figure:active { cursor: var(--hand-closed, grabbing); }
+.g-figure::before { /* el círculo del avatar (claro y con un aro fino, como sebg.ch): aparece cuando la figura ya
+                       es pequeña. Sin el color de la sección: así no sale del color de la anterior al entrar */
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 50%;
+  background: var(--paper); box-shadow: inset 0 0 0 2px var(--ink-dark);
+  opacity: calc((var(--cm) - .55) * 2.4);
+}
+.g-canvas { /* mucho más ancho y alto que la figura: brazos, saltos y arrastrarla no se cortan. Llega siempre hasta
+               abajo de la pantalla (también cuando el círculo sube 20 px): el cuerpo nunca se ve cortado */
+  position: absolute; bottom: calc(-20px * var(--cm));
+  left: -90%; width: 280%; height: calc(150% + 20px * var(--cm) + var(--room, 0%));
+  display: block; image-rendering: pixelated; pointer-events: none;
+}
+
+/* ── Entrada al cargar: no se ve hasta que la trae la mano; el saludo espera a que aterrice.
+   --room: el lienzo crece hacia arriba mientras la trae levantada (carryIn.ts) ── */
+.carry .g-figure { opacity: 0; }
+.g-hand { position: fixed; left: 0; top: 0; z-index: 2; opacity: 0; pointer-events: none; will-change: transform; }
+.g-hand svg { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.js:not(.risen) .g-bubble { opacity: 0; }
+.intro .g-bubble { animation: g-pop .3s cubic-bezier(.3, 1.5, .5, 1) 1.1s both; }
+.g-bubble.hello.wait { visibility: hidden; animation: none; }
+
+/* ── Bocadillos (puede haber dos a la vez: el que se va y el que sale). useTour.ts pone en cada uno
+   --o (opacidad), --e (1 = aún dentro de la mascota → 0 = fuera) y --y (subida en px). ── */
+.g-bubble {
+  position: fixed; z-index: 0; margin: 0;
+  bottom: calc(var(--fh) + 18px);
+  max-width: min(560px, 28vw);
+  padding: clamp(14px, 1.2vw, 24px) clamp(18px, 1.6vw, 30px); border-radius: var(--radius);
+  background: var(--paper); color: var(--ink-dark);
+  font: 500 clamp(1.1rem, 1.55vw, 2.2rem) / 1.25 var(--display); letter-spacing: -.01em;
+  pointer-events: auto;
+  opacity: var(--o, 1);
+  transform-origin: 50% 100%;
+  transform: translate(calc(var(--cx, 0px) + var(--dx, 0px)), calc(var(--e, 0) * var(--from) + var(--y, 0px) + var(--dy, 0px))) rotate(var(--tilt, 0deg));
+}
+.g-bubble.side-left { left: var(--pad); }
+.g-bubble.side-right { right: var(--pad); }
+.g-bubble.side-corner { left: calc(var(--pad) + var(--circle) + 24px); bottom: calc(20px + var(--circle) * .3); }
+.side-corner { --from: 40px; }
+.g-off { color: rgba(11, 22, 32, .22); }
+.g-hl .g-on { color: var(--bubble-hl); }
+.g-hl .g-off { color: color-mix(in srgb, var(--bubble-hl) 30%, transparent); }
+
+/* Piquito hacia la cabeza (saludo, frases puntuales y menú) */
+.g-bubble.hello::after, .g-bubble.said::after {
+  content: ''; position: absolute; bottom: -13px; width: 24px; height: 14px; background: inherit;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+/* Saludo del inicio: pegado a la mascota (la sigue cuando se mueve) */
+.g-bubble.hello { left: auto; right: calc(100% - var(--fx) - var(--fw)); }
+.g-bubble.hello::after { right: calc(var(--fw) / 2 - 12px); }
+/* Frases puntuales ("¡Copiado!", trucos…) y menú: centrados encima de la cabeza */
+.guide > .g-bubble.said { left: calc(var(--fx) + var(--fw) / 2); right: auto; bottom: calc(var(--fh) + 30px); --cx: -50%; animation: g-pop .3s cubic-bezier(.3, 1.5, .5, 1); }
+.g-bubble.said::after { left: calc(50% - 12px); }
+.side-corner > .g-bubble.said { left: calc(var(--pad) + var(--circle) + 24px); bottom: calc(20px + var(--circle) * .3); --cx: 0px; }
+.side-corner > .g-bubble.said::after { display: none; }
+
+/* Menú de trucos: 3 columnas; la opción señalada, en píldora oscura */
+.g-bubble.menu { max-width: min(600px, 42vw); }
+.g-menu-title { margin: 0 0 10px; }
+.g-menu { display: grid; grid-template-rows: repeat(4, auto); grid-auto-flow: column; gap: 2px 6px; }
+.g-menu button {
+  margin: 0; padding: 6px 12px; border: 0; border-radius: 999px; background: none; cursor: pointer;
+  font: 500 clamp(.85rem, .95vw, 1.05rem) / 1.2 var(--font); color: var(--ink-dark); text-align: left; white-space: nowrap;
+}
+.g-menu button:hover, .g-menu button:focus-visible { background: var(--ink-dark); color: var(--paper); outline: none; }
+
+@keyframes g-pop { from { opacity: 0; scale: .9; } to { opacity: 1; scale: 1; } } /* "scale" aparte: no pisa el transform */
+
+/* ── Móvil (como sebg.ch): mascota grande abajo y los bocadillos a todo el ancho, encima ── */
+@media (max-width: 720px) {
+  .guide {
+    --fw-full: calc(40vw * var(--fs)); --circle: 104px;
+    --x-left: 0px; --x-right: calc(100% - var(--fw)); --x-corner: 12px;
+    --from: calc(var(--fh) * .65);
+  }
+  .guide[data-to='corner'] { --from: 30px; }
+  .guide .g-bubble { left: 12px; right: 12px; max-width: none; bottom: calc(var(--fh) * .97); font-size: 1.08rem; padding: 12px 16px; }
+  .guide .g-bubble.hello, .guide > .g-bubble.said { left: 12px; right: 12px; bottom: calc(var(--fh) + 14px); --cx: 0px; }
+  .g-bubble.hello::after { right: calc(var(--fw) / 2 - 24px); }
+  .g-bubble.said::after { left: calc(var(--fx) + var(--fw) / 2 - 24px); }
+  .g-bubble.menu { max-width: none; }
+  .g-menu button { padding: 6px 8px; font-size: .85rem; }
+  /* avatar: deja libre el botón de sonido */
+  .guide .g-bubble.side-corner, .side-corner > .g-bubble.said { left: calc(var(--circle) + 24px); right: 64px; bottom: calc(12px + var(--circle) * .25); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .g-figure, .g-bubble { transition: none; animation: none; }
+  .js:not(.risen) .g-bubble { opacity: 1; }
+}

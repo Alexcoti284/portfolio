@@ -2,8 +2,7 @@
 import Layout from '../../layouts/Layout.astro';
 import Hero from '../../components/Hero.astro';
 import About from '../../components/About.astro';
-import Experience from '../../components/Experience.astro';
-import Projects from '../../components/Projects.astro';
+import Featured from '../../components/Featured.astro';
 import Stack from '../../components/Stack.astro';
 import Contact from '../../components/Contact.astro';
 import { languages, type Lang } from '../../i18n/content';
@@ -13,11 +12,13 @@ export function getStaticPaths() {
 }
 const lang = Astro.params.lang as Lang;
 ---
+<!-- El color y el lado de la mascota de cada sección están en `sections` (content.ts) -->
 <Layout lang={lang}>
   <Hero lang={lang} />
   <About lang={lang} />
-  <Experience lang={lang} />
-  <Projects lang={lang} />
+  <Featured lang={lang} id="experience" theme="navy" side="left" mock="code" showLink={false} />
+  <Featured lang={lang} id="console" theme="lilac" side="right" mock="device" />
+  <Featured lang={lang} id="fishing" theme="coral" side="left" mock="device" />
   <Stack lang={lang} />
   <Contact lang={lang} />
 </Layout>

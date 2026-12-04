@@ -1,37 +1,39 @@
 ---
 import '@fontsource-variable/space-grotesk';
+import '@fontsource-variable/funnel-display';
 import '@fontsource/jetbrains-mono/400.css';
 import '../styles/global.css';
-import Header from '../components/Header.astro';
-import Footer from '../components/Footer.astro';
-import { t, languages, type Lang } from '../i18n/content';
+import DitherDefs from '../components/DitherDefs.astro';
+import Guide from '../components/guide/Guide.tsx';
+import SoundToggle from '../components/SoundToggle.tsx';
+import { t, languages, sections, type Lang } from '../i18n/content';
 
 interface Props { lang: Lang }
 const { lang } = Astro.props;
 const d = t[lang];
 ---
 <!doctype html>
-<html lang={lang}>
+<html lang={lang} data-away={d.meta.away}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script is:inline>document.documentElement.classList.add('js', 'intro'); if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !location.hash) document.documentElement.classList.add('carry')</script>
     <title>{d.meta.title}</title>
     <meta name="description" content={d.meta.description} />
     <meta property="og:title" content={d.meta.title} />
     <meta property="og:description" content={d.meta.description} />
-    <meta name="theme-color" content="#07090c" />
+    <meta name="theme-color" content="#2261e9" />
     <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
     {Object.keys(languages).map((l) => <link rel="alternate" hreflang={l} href={`../${l}/`} />)}
   </head>
   <body>
-    <Header lang={lang} />
+    <DitherDefs />
     <main id="content"><slot /></main>
-    <Footer lang={lang} />
-    <script>
-      const io = new IntersectionObserver((entries) => {
-        entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('visible'); io.unobserve(e.target); } });
-      }, { threshold: 0.12 });
-      document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
-    </script>
+
+    <!-- Mascota guía y botón de sonido, fijos en pantalla -->
+    <Guide client:load sections={sections} lines={d.guide} back={d.guideBack} tricks={d.tricks} />
+    <SoundToggle client:load on={d.sound.on} off={d.sound.off} />
+
+    <script>import '../scripts/page.ts';</script>
   </body>
 </html>

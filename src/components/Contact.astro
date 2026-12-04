@@ -4,26 +4,58 @@ import { t, profile, type Lang } from '../i18n/content';
 interface Props { lang: Lang }
 const { lang } = Astro.props;
 const c = t[lang].contact;
+const year = new Date().getFullYear();
+const lines = t[lang].guide.contact.length;
 ---
-<section id="contact">
-  <div class="container">
-    <p class="section-label">05 — {t[lang].nav.contact}</p>
-    <h2 class="big reveal">{c.title}</h2>
-    <p class="text reveal">{c.text}</p>
-    <a class="email reveal" href={`mailto:${profile.email}`}>{profile.email}</a>
-    <div class="actions reveal">
-      <CopyEmail client:visible email={profile.email} label={c.copy} done={c.copied} />
-      <a class="btn ghost" href={profile.linkedin} target="_blank" rel="noopener">LinkedIn ↗</a>
-      <a class="btn ghost" href={profile.github} target="_blank" rel="noopener">GitHub ↗</a>
-      {profile.cv && <a class="btn" href={profile.cv} download>{c.cv} ↓</a>}
+<section class="screen t-black no-cut" id="contact" style={`--lines:${lines}`}>
+<div class="stage contact">
+  <div class="inner wrap">
+    <div class="main">
+      <h2 class="reveal">{c.title}</h2>
+      <p class="text reveal">{c.text}</p>
+      <div class="reveal"><CopyEmail client:visible email={profile.email} done={c.copied} /></div>
+    </div>
+
+    <!-- dos columnas: LinkedIn | GitHub y, debajo de cada uno, © | "Haz un truco" (hace uno al azar) -->
+    <div class="bottom">
+      <a class="link" href={profile.linkedin} target="_blank" rel="noopener">LinkedIn <span aria-hidden="true">↗</span></a>
+      <a class="link" href={profile.github} target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
+      <span class="small">© {year} {profile.name}</span>
+      <button type="button" class="small trick" data-trick>{c.trick}</button>
     </div>
   </div>
+</div>
+<div class="runway"></div>
 </section>
 
 <style>
-  .big { font-size: clamp(3rem, 9vw, 7rem); margin-bottom: 24px; }
-  .text { color: var(--muted); font-size: 1.2rem; max-width: 50ch; margin: 0 0 32px; }
-  .email { display: inline-block; font-size: clamp(1.3rem, 3vw, 2rem); border-bottom: 2px solid var(--accent); margin-bottom: 40px; }
-  .email:hover { color: var(--accent); }
-  .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+  .contact { display: flex; }
+  .wrap { display: flex; flex-direction: column; justify-content: space-between; gap: 48px; padding-block: clamp(40px, 12vh, 140px) 8px; }
+  .main { max-width: 62%; }
+  h2 { font-size: clamp(3rem, 8.6vw, 14rem); margin-bottom: 14px; }
+  .text { margin: 0 0 40px; font-size: clamp(1.1rem, 1.6vw, 1.5rem); color: var(--muted); }
+
+  .main :global(.copy-email) {
+    display: inline-flex; align-items: baseline; gap: 16px; flex-wrap: wrap;
+    padding: 0; border: 0; background: none; cursor: pointer; color: var(--text); text-align: left;
+  }
+  .main :global(.addr) {
+    font: 500 clamp(1.3rem, 3.4vw, 4.6rem) var(--display); letter-spacing: -.02em;
+    border-bottom: 2px solid var(--line); transition: border-color .2s, color .2s;
+    word-break: break-all;
+  }
+  .main :global(.copy-email:hover .addr) { border-color: var(--accent); color: var(--accent); }
+
+  .bottom { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: baseline; gap: 20px clamp(24px, 8vw, 140px); }
+  .link { font: 600 clamp(1.5rem, 3vw, 4rem) var(--display); letter-spacing: -.02em; transition: color .2s; }
+  .link:hover { color: var(--accent); }
+  .small { justify-self: start; font-size: .85rem; color: var(--muted); }
+  .trick { padding: 0; border: 0; background: none; font: inherit; font-size: .85rem; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; transition: color .2s; }
+  .trick:hover { color: var(--accent); }
+
+  @media (max-width: 720px) {
+    .main { max-width: 100%; }
+    /* deja libre lo que ocupan abajo la mascota (más grande aquí) y su bocadillo: que no tapen los enlaces */
+    .wrap { padding-bottom: calc(66vw + 130px); }
+  }
 </style>

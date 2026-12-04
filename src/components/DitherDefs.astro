@@ -1,0 +1,69 @@
+---
+// ─────────────────────────────────────────────────────────────
+//  Filtros SVG de DITHERING ORDENADO (matriz de Bayer 4×4).
+//  Toman un tono continuo (sombra difuminada, degradado…) y lo
+//  convierten en píxeles encendidos/apagados según un umbral que
+//  cambia en cada píxel de la matriz: así se ven los grises como
+//  en las pantallas antiguas de 1 bit.
+//
+//  Uso en CSS:
+//    filter: url(#dither)           → dithering del canal alfa de cualquier elemento (mantiene su color)
+//    filter: url(#ds-ink)           → el elemento + su sombra en tablero de puntos (tinta oscura)
+//    filter: url(#ds-soft)          → igual, con tinta gris (para fondos negros)
+// ─────────────────────────────────────────────────────────────
+const BAYER = [
+  [0, 8, 2, 10],
+  [12, 4, 14, 6],
+  [3, 11, 1, 9],
+  [15, 7, 13, 5],
+];
+const PX = 2; // cada "píxel" del dithering mide 2×2 px de pantalla
+const tile = BAYER.length * PX;
+const rects = BAYER.flatMap((row, y) =>
+  row.map((v, x) => `<rect x='${x * PX}' y='${y * PX}' width='${PX}' height='${PX}' fill-opacity='${((v + 0.5) / 16).toFixed(4)}'/>`),
+).join('');
+const bayer = `data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns='http://www.w3.org/2000/svg' width='${tile}' height='${tile}' shape-rendering='crispEdges'>${rects}</svg>`,
+)}`;
+
+// Sombra (como sebg.ch): la silueta desplazada abajo-derecha, rellena con un tablero
+// de ajedrez de cuadros de 2 px (mitad puntos, mitad hueco). Bordes nítidos, sin degradado.
+const shadows = [
+  { id: 'ds-ink', color: '#0b1620', dx: 6 },
+  { id: 'ds-ink-sm', color: '#0b1620', dx: 4 },
+  { id: 'ds-soft', color: '#000000', dx: 6 }, // fondo negro: sombra negra, casi no se ve (como sebg.ch)
+];
+const checker = `data:image/svg+xml,${encodeURIComponent(
+  "<svg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'><rect width='2' height='2'/><rect x='2' y='2' width='2' height='2'/></svg>",
+)}`;
+---
+<svg class="dither-defs" width="0" height="0" aria-hidden="true" focusable="false">
+  <defs>
+    <!-- Dithering del alfa del propio elemento -->
+    <filter id="dither" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feImage href={bayer} x="0" y="0" width={tile} height={tile} result="b" />
+      <feTile in="b" result="bt" />
+      <feComposite in="SourceAlpha" in2="bt" operator="arithmetic" k2="1" k3="-1" k4="0.5" result="d" />
+      <feComponentTransfer in="d" result="m"><feFuncA type="discrete" tableValues="0 1" /></feComponentTransfer>
+      <feComposite in="SourceGraphic" in2="m" operator="in" result="c" />
+      <feComponentTransfer in="c"><feFuncA type="linear" slope="64" intercept="0" /></feComponentTransfer>
+    </filter>
+
+    {shadows.map((s) => (
+      <filter id={s.id} x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB">
+        <feImage href={checker} x="0" y="0" width="4" height="4" result="b" />
+        <feTile in="b" result="bt" />
+        <feOffset in="SourceAlpha" dx={s.dx} dy={s.dx} result="o" />
+        <feComposite in="bt" in2="o" operator="in" result="d" />
+        <feComponentTransfer in="d" result="m"><feFuncA type="discrete" tableValues="0 0 1" /></feComponentTransfer>
+        <feFlood flood-color={s.color} result="f" />
+        <feComposite in="f" in2="m" operator="in" result="sh" />
+        <feMerge><feMergeNode in="sh" /><feMergeNode in="SourceGraphic" /></feMerge>
+      </filter>
+    ))}
+  </defs>
+</svg>
+
+<style>
+  .dither-defs { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
+</style>

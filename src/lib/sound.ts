@@ -1,0 +1,119 @@
+// ─────────────────────────────────────────────────────────────
+//  Sonidos generados con Web Audio (sin archivos).
+//  Empieza SIEMPRE en silencio: solo suena si el visitante lo activa
+//  con el botón de sonido. Los componentes escuchan el evento
+//  'sound-change' para enterarse.
+// ─────────────────────────────────────────────────────────────
+
+let ctx: AudioContext | null = null;
+let enabled = false;
+let lastTick = 0;
+
+const reducedMotion = () =>
+  typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function audio() {
+  if (!ctx) ctx = new AudioContext();
+  if (ctx.state === 'suspended') ctx.resume();
+  return ctx;
+}
+
+export const isSoundOn = () => enabled;
+
+export function setSound(on: boolean) {
+  enabled = on;
+  if (on) {
+    audio();
+    blip(660, 0.08, 'sine', 0.06);
+    setTimeout(() => blip(990, 0.1, 'sine', 0.06), 70);
+  }
+  window.dispatchEvent(new CustomEvent('sound-change', { detail: on }));
+}
+
+/** Nota corta con caída rápida */
+function blip(freq: number, dur: number, type: OscillatorType, vol: number, slideTo?: number) {
+  if (!enabled) return;
+  const a = audio();
+  const t = a.currentTime;
+  const osc = a.createOscillator();
+  const gain = a.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t);
+  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+  gain.gain.setValueAtTime(vol, t);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  osc.connect(gain).connect(a.destination);
+  osc.start(t);
+  osc.stop(t + dur + 0.02);
+}
+
+/** Ruido filtrado (para estornudos, soplidos…) */
+function noise(dur: number, vol: number, from: number, to: number) {
+  if (!enabled) return;
+  const a = audio();
+  const t = a.currentTime;
+  const buf = a.createBuffer(1, Math.ceil(a.sampleRate * dur), a.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  const src = a.createBufferSource();
+  src.buffer = buf;
+  const filter = a.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.frequency.setValueAtTime(from, t);
+  filter.frequency.exponentialRampToValueAtTime(to, t + dur);
+  const gain = a.createGain();
+  gain.gain.setValueAtTime(vol, t);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(filter).connect(gain).connect(a.destination);
+  src.start(t);
+}
+
+export const sfx = {
+  /** Tecleo suave al escribirse una letra del bocadillo */
+  tick() {
+    if (!enabled || reducedMotion()) return;
+    const now = performance.now();
+    if (now - lastTick < 35) return; // como mucho ~28 tics por segundo
+    lastTick = now;
+    blip(1400 + Math.random() * 700, 0.025, 'square', 0.018);
+  },
+  /** Aparece un bocadillo */
+  pop() { blip(520, 0.09, 'sine', 0.07, 880); },
+  /** Muelle al soltar a la mascota */
+  boing() { blip(180, 0.35, 'triangle', 0.12, 520); },
+  /** Estornudo: "a-a-achís" */
+  sneeze() {
+    blip(440, 0.12, 'sine', 0.05, 520);
+    setTimeout(() => blip(500, 0.12, 'sine', 0.05, 620), 160);
+    setTimeout(() => noise(0.28, 0.35, 4000, 900), 380);
+  },
+  /** Sorpresa al pasar el ratón por encima */
+  surprise() { blip(600, 0.14, 'sine', 0.06, 1100); },
+
+  // ── Trucos de la mascota ──
+  /** "Aa… aa…" antes de estornudar */
+  ah() { blip(440, 0.16, 'sine', 0.05, 560); },
+  /** El estornudo en sí */
+  achoo() { noise(0.3, 0.35, 4000, 900); },
+  /** Despegar / caer / desaparecer */
+  whoosh() { noise(0.5, 0.22, 500, 3200); },
+  /** Campana de inicio de asalto */
+  ding() { blip(1320, 0.7, 'sine', 0.07); blip(1980, 0.4, 'sine', 0.03); },
+  /** Puñetazo */
+  punch() { blip(150, 0.12, 'square', 0.06, 60); noise(0.08, 0.18, 900, 300); },
+  /** Hipo */
+  hic() { blip(620, 0.09, 'triangle', 0.08, 1250); },
+  /** Foto (truco de posar) */
+  shutter() { noise(0.05, 0.25, 3200, 2200); setTimeout(() => noise(0.06, 0.2, 2600, 1600), 80); },
+  /** Alarma del pánico */
+  panic() { [0, 130, 260, 390].forEach((d, i) => setTimeout(() => blip(i % 2 ? 660 : 880, 0.1, 'square', 0.035), d)); },
+  /** Mini melodía para bailar */
+  dance() { [523, 659, 784, 659, 523, 784, 880].forEach((f, i) => setTimeout(() => blip(f, 0.13, 'triangle', 0.05), i * 190)); },
+  /** Mareo (va bajando) */
+  dizzy() { blip(900, 0.9, 'sine', 0.04, 220); },
+  /** Enfurruñarse */
+  hmpf() { blip(220, 0.18, 'sawtooth', 0.03, 150); },
+  /** Desaparece / vuelve */
+  vanish() { blip(900, 0.3, 'sine', 0.06, 180); },
+  appear() { blip(180, 0.3, 'sine', 0.06, 900); },
+};

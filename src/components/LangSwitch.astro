@@ -1,0 +1,43 @@
+---
+// Selector de idioma: una píldora como el resto de botones (misma sombra de puntos)
+// con una "gota" de tinta que marca el idioma activo y se desliza al que señalas.
+import { languages, type Lang } from '../i18n/content';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const codes = Object.keys(languages) as Lang[];
+const active = codes.indexOf(lang);
+---
+<nav class="langs pill dots-shadow" aria-label="Language" style={`--active:${active}`}>
+  <span class="blob" aria-hidden="true"></span>
+  {codes.map((code, i) => (
+    <a href={`../${code}/`} class:list={[{ active: code === lang }]} style={`--n:${i}`} hreflang={code} lang={code} aria-current={code === lang ? 'page' : undefined}>{languages[code]}</a>
+  ))}
+</nav>
+
+<style>
+  .langs {
+    --w: 2.9em;                        /* ancho de cada idioma */
+    --pos: var(--active);              /* dónde está la gota */
+    position: relative; isolation: isolate;
+    padding: 4px; gap: 0;
+    font: 500 1rem var(--font); /* misma letra y tamaño que el botón "Hablemos" */
+  }
+  .langs a {
+    width: var(--w); padding: 10px 0; text-align: center; border-radius: 999px;
+    color: color-mix(in srgb, var(--ink-dark) 45%, transparent);
+    transition: color .3s ease;
+  }
+  .blob {
+    position: absolute; z-index: -1; top: 4px; bottom: 4px; left: 4px; width: var(--w);
+    border-radius: 999px; background: var(--ink-dark);
+    translate: calc(var(--pos) * 100%) 0;
+    transition: translate .45s cubic-bezier(.34, 1.4, .5, 1); /* con un pequeño rebote */
+  }
+  /* La gota va al idioma que señalas; solo ese se pinta en claro */
+  .langs:has(a:nth-of-type(1):hover) { --pos: 0; }
+  .langs:has(a:nth-of-type(2):hover) { --pos: 1; }
+  .langs:has(a:nth-of-type(3):hover) { --pos: 2; }
+  .langs a.active, .langs a:hover { color: var(--paper); }
+  .langs:has(a:hover) a.active:not(:hover) { color: color-mix(in srgb, var(--ink-dark) 45%, transparent); }
+  @media (prefers-reduced-motion: reduce) { .blob { transition: none; } }
+</style>
