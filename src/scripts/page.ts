@@ -3,6 +3,7 @@
 //  bocadillos van aparte, en components/guide.
 // ─────────────────────────────────────────────────────────────
 import { sfx } from '../lib/sound';
+import { THROW } from '../components/mascot/deal';
 
 const root = document.documentElement;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -90,9 +91,9 @@ function fillWords() {
   let raf = 0, last = 0, talked = 0;
   const goal = (f: (typeof fills)[number]) => {
     if (reduced) return f.words.length;
-    if (narrow.matches) { // de cuando su primera línea asoma (90 % de la pantalla) a cuando acaba al 70 %
+    if (narrow.matches) { // de cuando asoma por encima de la mascota (85 % de la pantalla) a cuando acaba al 55 %
       const r = f.el.getBoundingClientRect(), vh = innerHeight;
-      return Math.round(Math.min(1, Math.max(0, (vh * 0.9 - r.top) / (r.height + vh * 0.2))) * f.words.length);
+      return Math.round(Math.min(1, Math.max(0, (vh * 0.85 - r.top) / (r.height + vh * 0.3))) * f.words.length);
     }
     if (tour && !f.sec.hasAttribute('data-guide-arrived')) return 0;
     const r = f.sec.getBoundingClientRect();
@@ -107,6 +108,12 @@ function fillWords() {
     for (const f of fills) {
       const to = goal(f);
       if (to === f.shown) { f.acc = 1; continue; } // en reposo: la próxima palabra sale en el acto
+      const r = f.sec.getBoundingClientRect();
+      if (r.bottom < 0 || r.top > innerHeight) { // fuera de la pantalla (p. ej. tras un salto): al momento y sin sonido
+        f.words.forEach((w, i) => w.classList.toggle('on', i < to));
+        f.shown = to;
+        continue;
+      }
       f.acc += dt * RATE;
       const step = reduced ? Math.abs(to - f.shown) : Math.min(Math.abs(to - f.shown), Math.floor(f.acc));
       busy = true;
@@ -129,39 +136,43 @@ function fillWords() {
   kick();
 }
 
-/** Trayectoria en vagoneta (Metro.astro). Va al ritmo de los bocadillos de la mascota (mismas cuentas que
- *  guide/useTour.ts: la frase n sale cuando has bajado n tramos). Todo sale de UN número, q:
- *    -1 → 0  la vagoneta entra rodando por la izquierda y frena debajo de la mascota (frase 0);
- *     0 → last  va de parada en parada: arranca al final de cada tramo y llega justo cuando sale la frase
- *              (la vagoneta se queda quieta en pantalla; lo que se mueve son los letreros y la vía);
- *    last → last + 1  con la última frase se va por la derecha y la mascota se queda.
- *  Suena un "ding-dong" al llegar a cada parada (solo hacia delante) y la mascota da un saltito al subir y al
- *  bajar (evento 'guide-hop'). Con "reducir movimiento" salta de una parada a otra. */
-function ride() {
-  const stage = document.querySelector<HTMLElement>('[data-ride]');
+/** Trayectoria: cartas de presentación (Path.astro). Van al ritmo de los bocadillos de la mascota (mismas cuentas
+ *  que guide/useTour.ts: la frase n sale cuando has bajado n tramos). Todo sale de UN número, q (la carta de
+ *  arriba): durante la frase 0 la mascota lanza la primera, que cae cuando sale la frase 1; luego, al final de
+ *  cada tramo, lanza la siguiente, que cae justo con su frase. q sigue al scroll con un muelle.
+ *  La mascota tiene las cartas en la mano (el abanico en una y la siguiente en la otra) y el lanzamiento también va
+ *  con el scroll: cada fotograma el script le pasa q (evento 'guide-cards') y ella coloca el brazo y las cartas
+ *  (mascot/deal.ts: coge impulso, estira el brazo y la SUELTA en p = RELEASE). Justo al soltarla, la mascota
+ *  contesta dónde tenía la carta (centro, ancho y giro en la pantalla) y la de la página sale de ahí: la misma
+ *  carta (con los mismos puntos), del mismo tamaño y con el mismo giro.
+ *  Cada carta k: con su avance f = q - k + 1, desde RELEASE vuela en arco desde la mano, creciendo, girando y boca
+ *  abajo; a medio camino se da la vuelta y cae un pelín torcida en f = 1. Cuando llega otra encima (d = q - k)
+ *  "pasa": gira hacia la mascota alrededor de un punto por debajo (--fan grados por carta, --pivot) y forman un
+ *  abanico (con --shift, centrado: se abre a los dos lados). Al subir, todo se deshace y vuelven a la mano.
+ *  El dithering: el filtro de puntos (DitherDefs) va en .dith, que solo se traslada (en píxeles enteros): el giro y
+ *  el tamaño van por dentro (.turn), así los puntos siempre quedan alineados con la pantalla, como los de la
+ *  mascota. La sombra de puntos (.shade) cae siempre abajo a la derecha y se separa de la carta mientras vuela.
+ *  Al soltarla suena un "fsh" y al caer un "tac" (solo hacia delante). Con "reducir movimiento", aparecen en su sitio. */
+function cards() {
+  const stage = document.querySelector<HTMLElement>('[data-cards]');
   const sec = stage?.closest<HTMLElement>('.screen');
-  const cart = sec?.querySelector<HTMLElement>('.cart');
-  if (!stage || !sec || !cart) return;
+  if (!stage || !sec) return;
   const lines = Number(stage.dataset.lines) || 1;
-  const signs = [...stage.querySelectorAll<HTMLElement>('.sign')];
-  const last = signs.length - 1;
-  const pats = [...cart.querySelectorAll<SVGPatternElement>('pattern')];
+  type From = { x: number; y: number; s: number; a: number }; // de dónde sale (en el cuadrado): centro, escala y giro
+  const els = [...stage.querySelectorAll<HTMLElement>('.card')].map((el) => ({
+    el, turns: [...el.querySelectorAll<HTMLElement>('.turn')], shade: el.querySelector<HTMLElement>('.shade'),
+    tilt: parseFloat(el.style.getPropertyValue('--t0')) || 0,
+    x: 0, y: 0, w: 0, h: 0, // centro y medidas de la carta en reposo (dentro del cuadrado)
+    from: null as From | null, // dónde la tenía la mascota al soltarla
+  }));
+  const total = els.length, last = total - 1;
+  const R = THROW.RELEASE;
   const clamp = (k: number) => Math.min(1, Math.max(0, k));
   const smooth = (k: number) => { const c = clamp(k); return c * c * (3 - 2 * c); };
-  const easeOut = (k: number) => 1 - (1 - clamp(k)) ** 3;
-  const easeIn = (k: number) => clamp(k) ** 3;
-
-  // en píxeles: cuánto se desplaza la vagoneta para entrar entera por la izquierda y para irse por la derecha
-  let txIn = -3000, txOut = 3000, unit = 1, span = innerWidth;
-  const layout = () => {
-    const left = cart.offsetLeft, width = cart.offsetWidth;
-    txIn = -(left + width) - 20;
-    txOut = innerWidth - left + 20;
-    unit = width / 132; // px por unidad del dibujo (viewBox de 132)
-    span = stage.clientWidth; // --s: 100vw
-    // los puntos de la chapa, de 2 px de verdad (el dibujo está escalado), como los de la mascota
-    pats.forEach((pt) => pt.setAttribute('patternTransform', `scale(${(1 / unit).toFixed(4)})`));
-  };
+  const px = (v: number) => Math.round(v * devicePixelRatio) / devicePixelRatio; // en píxeles enteros: puntos nítidos
+  const W = 6.5;    // muelle de q (más bajo = más lento)
+  const SPIN = 300; // grados que gira en el aire (si no se sabe cómo la tenía en la mano)
+  let fan = 8, pivot = 0.95, shift = 0, shade = 6;
 
   // q según el scroll (u = tramos bajados en la sección)
   const goal = () => {
@@ -170,57 +181,129 @@ function ride() {
     const u = (mid - r.top) / seg;
     if (reduced) {
       if (u < 0.8) return -1;
-      if (u >= lines - 0.2) return last + 1;
       const k = Math.floor(u - 1), f = u - 1 - k;
       return Math.min(last, Math.max(0, k + (f >= 0.8 ? 1 : 0)));
     }
-    if (u < 1) return -1 + easeOut((u - 0.35) / 0.65); // llega (frenando) cuando sale la frase 1
-    if (u >= last + 1) return last + easeIn((u - last - 1.3) / 0.6); // se va con la última frase
+    if (u < 1) return -1 + smooth((u - 0.4) / 0.6); // la primera cae cuando sale la frase 1
     const k = Math.floor(u - 1), f = u - 1 - k;
-    return Math.min(last, k + smooth((f - 0.6) / 0.4));
+    return Math.min(last, k + smooth((f - 0.55) / 0.45));
+  };
+  const measure = () => {
+    const cs = getComputedStyle(stage);
+    fan = parseFloat(cs.getPropertyValue('--fan')) || 8;
+    pivot = parseFloat(cs.getPropertyValue('--pivot')) || 0.95;
+    shift = parseFloat(cs.getPropertyValue('--shift')) || 0;
+    shade = parseFloat(cs.getPropertyValue('--shade')) || 6;
+    els.forEach((c) => { c.w = c.el.offsetWidth; c.h = c.el.offsetHeight; c.x = c.el.offsetLeft + c.w / 2; c.y = c.el.offsetTop + c.h / 2; });
+  };
+  /** Le dice a la mascota por dónde va el reparto; con want, contesta dónde tiene la carta en la mano (o dónde la
+   *  tendría al soltarla) */
+  const tell = (want: boolean) => {
+    const detail: { q: number; total: number; want: boolean; at?: { x: number; y: number; w: number; angle: number } | null } = { q, total, want };
+    dispatchEvent(new CustomEvent('guide-cards', { detail }));
+    return detail.at ?? null;
   };
 
-  let cur = NaN, arrived = -2, aboard = false, raf = 0, prev = 0, t = 0;
-  const place = (q: number, speed: number) => {
-    const pos = Math.min(last, Math.max(0, q)); // parada (los letreros)
-    const tx = q < 0 ? txIn * -q : q > last ? txOut * (q - last) : 0;
-    const dist = pos * span + tx; // lo que ha rodado (para girar las ruedas y pasar las traviesas)
-    sec.style.setProperty('--tx', `${tx.toFixed(1)}px`);
-    sec.style.setProperty('--wx', pos.toFixed(4));
-    sec.style.setProperty('--wheel', `${((dist / (unit * 6.6)) * 57.2958).toFixed(1)}deg`);
-    sec.style.setProperty('--run', `${(-pos * span).toFixed(1)}px`);
-    // traqueteo mientras va rápido
-    const bob = reduced ? 0 : Math.sin(t * 34) * Math.min(1, speed * 0.9) * 1.2;
-    sec.style.setProperty('--bob', `${bob.toFixed(2)}px`);
-    const stopped = q >= -0.02 && q <= last + 0.02;
-    signs.forEach((s, n) => s.classList.toggle('here', stopped && Math.abs(pos - n) < 0.2));
-    // "ding-dong" al llegar a una parada nueva (solo hacia delante)
-    const near = Math.round(q);
-    if (near >= 0 && near <= last && Math.abs(q - near) < 0.02 && near !== arrived) { if (near > arrived) sfx.chime(); arrived = near; }
-    if (q < -0.5) arrived = -2;
-    // saltito de la mascota al subirse (la vagoneta llega debajo) y al bajarse (se va)
-    const on = q > -0.12 && q < last + 0.12;
-    if (on !== aboard) { aboard = on; if (!Number.isNaN(cur) && !reduced) dispatchEvent(new Event('guide-hop')); }
-  };
+  let q = NaN, v = 0, raf = 0, prev = 0, out = -1, landed = -1;
   const frame = (now: number) => {
     raf = 0;
-    const dt = prev ? Math.min(0.1, (now - prev) / 1000) : 0;
+    const dt = prev ? Math.min(0.05, (now - prev) / 1000) : 0;
     prev = now;
-    t += dt;
     const to = goal();
-    const was = cur;
-    cur = Number.isNaN(cur) || reduced ? to : cur + (to - cur) * (1 - Math.exp(-dt * 7));
-    if (Math.abs(to - cur) < 0.0005) cur = to;
-    const speed = dt && !Number.isNaN(was) ? Math.abs(cur - was) / dt : 0;
-    place(cur, speed);
-    if (cur !== to || speed > 0.01) raf = requestAnimationFrame(frame); else prev = 0;
+    const jump = Number.isNaN(q) || reduced || Math.abs(to - q) > 1.5; // al cargar o tras un salto: sin vuelo ni sonido
+    if (jump) { q = to; v = 0; }
+    else {
+      v += (W * W * (to - q) - 2 * W * v) * dt; q += v * dt;
+      if (Math.abs(to - q) < 0.0005 && Math.abs(v) < 0.002) { q = to; v = 0; }
+    }
+    const st = stage.getBoundingClientRect();
+    // cartas que ya ha soltado; al soltar una (hacia delante), la de la página sale de donde la tenía en la mano
+    const gone = Math.max(0, Math.min(total, Math.floor(q + 1 - R + 1e-6) + 1));
+    const thrown = gone === out + 1 && out >= 0 && !jump && dt > 0;
+    const lost = els.some((c, k) => !c.from && q - k + 1 >= R && q - k + 1 < 1); // vuela sin saber de dónde salió
+    const at = tell(thrown || lost);
+    const conv = (a: NonNullable<typeof at>, c: (typeof els)[number]): From => ({ x: a.x - st.left, y: a.y - st.top, s: a.w / c.w, a: a.angle });
+    if (thrown) { const c = els[gone - 1]; c.from = at && c.w ? conv(at, c) : null; sfx.flick(); }
+    out = gone;
+    // si no se sabe dónde la tenía: más o menos donde está su mano (al lado de la figura, a la altura del pecho)
+    const fig = document.querySelector('.g-figure')?.getBoundingClientRect();
+    const right = !fig || fig.left + fig.width / 2 < innerWidth / 2; // la mascota está a la izquierda: lanza hacia la derecha
+    const guess: From = {
+      x: fig ? fig.left + fig.width * (right ? 1.05 : -0.05) - st.left : -80,
+      y: fig ? Math.min(innerHeight * 0.95, fig.top + fig.height * 0.5) - st.top : innerHeight * 0.7,
+      s: 0.15, a: 0,
+    };
+    els.forEach((c, k) => {
+      const f = clamp(q - k + 1);   // su lanzamiento: hasta RELEASE, en la mano · 1 = en el tapete
+      const d = Math.max(0, q - k); // cartas que tiene encima (continuo): el abanico
+      if (f < R) { c.el.style.opacity = '0'; c.from = null; return; } // (otra vez) en la mano de la mascota
+      if (!c.from && at && c.w && f < 1) c.from = conv(at, c);
+      c.el.style.opacity = '';
+      // grados (negativo = hacia la mascota); con --shift, todo el abanico gira hacia el otro lado y queda centrado
+      const th = c.tilt * (1 - Math.min(1, d)) - fan * Math.min(d, last) + fan * shift * Math.min(last, Math.max(0, q));
+      const r = (th * Math.PI) / 180, hp = pivot * c.h;
+      let x = hp * Math.sin(r), y = hp * (1 - Math.cos(r)), s = 1, rot = th, sx = 1, back = false, e = 1;
+      if (f < 1) { // en el aire: arco desde la mano, creciendo, girando y dándose la vuelta a medio camino
+        const fl = (f - R) / (1 - R);
+        const F = c.from ?? { ...guess, a: th - (right ? SPIN : -SPIN) };
+        e = 1 - (1 - fl) ** 2; // sale rápida (la acaba de lanzar) y frena al caer
+        const ax = F.x - c.x, ay = F.y - c.y;
+        // el punto alto del arco: poco más alto que el destino (sale hacia arriba y hacia las cartas, como el brazo)
+        const bx = (ax + x) / 2, by = Math.min(ay, y) - Math.hypot(ax - x, ay - y) * 0.12;
+        x = (1 - e) ** 2 * ax + 2 * (1 - e) * e * bx + e * e * x;
+        y = (1 - e) ** 2 * ay + 2 * (1 - e) * e * by + e * e * y;
+        s = F.s + (1 - F.s) * e;
+        // desde la mano: con el giro que tenía, más una vuelta entera en el aire
+        const a0 = c.from ? F.a - (right ? 360 : -360) : F.a;
+        rot = a0 + (th - a0) * e;
+        const flip = smooth((fl - 0.15) / 0.6); // 0 = boca abajo (como en la mano) · 1 = boca arriba
+        sx = Math.max(0.03, Math.abs(Math.cos(Math.PI * (1 - flip))));
+        back = flip < 0.5;
+      }
+      c.el.style.transform = `translate(${px(x)}px, ${px(y)}px)`;
+      const tf = `rotate(${rot.toFixed(2)}deg) scale(${(s * sx).toFixed(4)}, ${s.toFixed(4)})`;
+      c.turns.forEach((t) => { t.style.transform = tf; });
+      if (c.shade) { // la sombra, en la pantalla siempre abajo a la derecha (por dentro del giro: se deshace)
+        const D = shade * e, a = (rot * Math.PI) / 180, ca = Math.cos(a), sa = Math.sin(a);
+        c.shade.style.translate = `${((D * ca + D * sa) / (s * sx)).toFixed(2)}px ${((D * ca - D * sa) / s).toFixed(2)}px`;
+      }
+      c.el.toggleAttribute('data-back', back);
+    });
+    // cae una carta (llega al tapete): "tac", solo hacia delante
+    const down = Math.floor(q + 0.02);
+    if (down > landed && !jump && dt && down >= 0) sfx.card();
+    landed = down;
+    if (q !== to) raf = requestAnimationFrame(frame); else prev = 0;
   };
   const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
-  const relayout = () => { layout(); const q = Number.isNaN(cur) ? goal() : cur; aboard = q > -0.12 && q < last + 0.12; place(q, 0); kick(); };
   addEventListener('scroll', kick, { passive: true });
-  new ResizeObserver(relayout).observe(stage);
-  new ResizeObserver(relayout).observe(cart);
-  relayout();
+  addEventListener('resize', () => { measure(); kick(); });
+  addEventListener('guide-ready', () => { out = -1; kick(); }); // la mascota acaba de cargar: que sepa por dónde va
+  document.fonts?.ready.then(() => { measure(); kick(); });
+  measure();
+  kick();
+}
+
+/** En móvil, lo que no cabe en su cuadrado se encoge (zoom) en vez de cortarse ([data-fit]: Stack y formación).
+ *  El hueco: la pantalla (la más pequeña, con las barras del navegador) menos el relleno del cuadrado */
+function fitContent() {
+  const els = [...document.querySelectorAll<HTMLElement>('[data-fit]')];
+  if (!els.length) return;
+  const narrow = matchMedia('(max-width: 720px)');
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:100svh;visibility:hidden;pointer-events:none';
+  document.body.append(probe);
+  const fit = () => els.forEach((el) => {
+    el.style.zoom = '';
+    if (!narrow.matches) return;
+    const st = el.closest<HTMLElement>('.stage') ?? el.parentElement!;
+    const cs = getComputedStyle(st);
+    const room = probe.offsetHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    if (el.offsetHeight > room) el.style.zoom = String(Math.max(0.6, room / el.offsetHeight).toFixed(3));
+  });
+  addEventListener('resize', fit);
+  document.fonts?.ready.then(fit);
+  fit();
 }
 
 awayTitle();
@@ -229,4 +312,5 @@ riseIn();
 reveals();
 fitStages();
 fillWords();
-ride();
+cards();
+fitContent();

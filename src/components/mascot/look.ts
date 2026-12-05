@@ -71,7 +71,7 @@ export const COLORES = {
   muñequera: '#3a3a3a',
   orejaDentro: '#ddd2c8',
   lengua: '#a3a3a3',
-  boxeo: '#626262',
+  boxeo: '#7a7a7a',
   raya: '#1e1e1e',
   tinta: '#0b0b0c',   // los puntos: negro neutro (como sebg.ch)
   papel: '#fbfbf8',
@@ -89,4 +89,7 @@ export const ROPA = {
   camisa: '#f2f2ef',
   ojales: '#2a2a24',
   almohadillas: '#5c5c5c',
+  carta: '#f4f4f2',   // las cartas de la trayectoria (cards.ts): el canto de papel…
+  dorso: '#5c5c5c',   // …el campo del dorso, que con los puntos sale como un tablero (el de la página: Path.astro)…
+  rombos: '#9a9a9a',  // …y su enrejado en rombos, más claro
 };

@@ -60,14 +60,16 @@ export const sections: { id: string; theme: Theme; side: GuideSide }[] = [
 ];
 
 type Featured = { title: string; text: string; tags: string[]; link?: string };
-// Línea de metro de la trayectoria: paradas en orden (la última es "¿Próxima parada?")
-type Stop = { name: string; role: string };
+// Trayectoria: una carta de presentación por cada sitio, en orden (la mascota las reparte). kind = formación,
+// trabajo o la última, la que falta ("¿Tu equipo?")
+export type StopKind = 'study' | 'work' | 'next';
+type Stop = { name: string; role: string; kind: StopKind };
 
 type Dict = {
   meta: { title: string; description: string; away: string }; // away = título de la pestaña cuando te vas a otra
   hero: { role: string; title: string; cta: string };
   about: { title: string; paragraph: string };
-  path: { title: string; stops: Stop[] };
+  path: { title: string; stops: Stop[]; kinds: Record<StopKind, string> }; // kinds = etiqueta de cada tipo de carta
   console: Featured;
   fishing: Featured;
   featured: { view: string; soon: string; screenshot: string };
@@ -77,7 +79,7 @@ type Dict = {
     languagesTitle: string; languages: string[];
   };
   contact: { title: string; text: string; copied: string; trick: string; dress: string }; // trick = un truco al azar · dress = lleva a la 404 (easter egg)
-  notfound: { title: string; home: string; lost: string; thanks: string }; // página 404: se le cae la ropa y hay que lanzársela
+  notfound: { title: string; home: string; lost: string; thanks: string; sneeze: string }; // página 404: se le cae la ropa y hay que lanzársela (sneeze = si estornuda vestida)
   guide: Record<string, string[]>; // frases de la mascota por sección (id de `sections`)
   guideBack: string; // saludo del hero si el visitante ya había entrado antes
   // Menú de trucos de la mascota (triple clic). lines: frases de cada truco (cuántas y cuándo: mascot/tricks.ts)
@@ -101,18 +103,19 @@ export const t: Record<Lang, Dict> = {
     about: {
       title: 'Sobre mí',
       paragraph:
-        'Soy desarrollador full stack. Empecé arreglando ordenadores y ahora hago apps enteras, del servidor a la pantalla, pensando siempre en *quien las va a usar*. Me gusta entender cómo funciona todo por dentro y dejar el código un poco mejor de lo que me lo encontré.',
+        'Soy desarrollador full stack con base en Barcelona y trabajo tanto el backend como el frontend. Construyo webs y aplicaciones rápidas y accesibles, pensadas para *quien las va a usar*, y cuido que todo encaje: el código por dentro, el diseño por fuera y cada detalle entre medias.',
     },
     path: {
       title: 'Trayectoria',
       stops: [
-        { name: 'Grado medio SMR', role: 'Sistemas y redes' },
-        { name: 'CPU Informàtica Nord', role: 'Soporte IT' },
-        { name: 'Grado superior DAM', role: 'Desarrollo de apps' },
-        { name: 'SetDevelopers', role: 'Full stack' },
-        { name: 'Mailboxes', role: 'Operaciones y soporte' },
-        { name: '¿Próxima parada?', role: 'Tu equipo' },
+        { name: 'Grado medio SMR', role: 'Sistemas y redes', kind: 'study' },
+        { name: 'CPU Informàtica Nord', role: 'Soporte IT', kind: 'work' },
+        { name: 'Grado superior DAM', role: 'Desarrollo de apps', kind: 'study' },
+        { name: 'SetDevelopers', role: 'Full stack', kind: 'work' },
+        { name: 'Mailboxes', role: 'Operaciones y soporte', kind: 'work' },
+        { name: '¿Tu equipo?', role: 'Por descubrir', kind: 'next' },
       ],
+      kinds: { study: 'Formación', work: 'Trabajo', next: 'Próximamente' },
     },
     console: {
       title: 'Consola propia',
@@ -148,12 +151,13 @@ export const t: Record<Lang, Dict> = {
       home: 'Volver al inicio',
       lost: 'Aquí no hay nada… y encima *se me ha volado la ropa*. ¿Me la lanzas?',
       thanks: '*¡Gracias!* Ahora sí. El inicio está por aquí.',
+      sneeze: '*¡Achís!* …¡Ay, *mi ropa*! ¿Me la lanzas otra vez?',
     },
     guide: {
       top: ['Hola, soy *Alex*. Baja con la rueda y te lo cuento todo.'],
       about: [], // sin bocadillos: el párrafo de la sección lo dice él
-      // una frase de entrada y una por parada de la línea de metro (path.stops): el tren avanza con ellas
-      experience: ['¡Sube, que te enseño *mi recorrido*!', 'Primera parada: el *grado medio de sistemas y redes*.', 'En *CPU Informàtica Nord* reparaba equipos y atendía a clientes.', 'Luego, el *grado superior de DAM*: ahí me enganché a programar.', 'En *SetDevelopers*, full stack con *.NET*, *Node.js* y *Kafka*.', 'Y en *Mailboxes*, operaciones y soporte (imprenta digital incluida).', '¿*Próxima parada*? Tu equipo, si me dejas subir.'],
+      // una frase de entrada y una por carta (path.stops): con cada frase reparte la carta de la que habla
+      experience: ['Te reparto mis *cartas de presentación*: una por cada etapa.', 'La primera: el *grado medio de sistemas y redes*.', 'En *CPU Informàtica Nord* reparaba equipos y atendía a clientes.', 'Luego, el *grado superior de DAM*: ahí me enganché a programar.', 'En *SetDevelopers*, full stack con *.NET*, *Node.js* y *Kafka*.', 'Y en *Mailboxes*, operaciones y soporte (imprenta digital incluida).', '¿Y la siguiente carta? La de *tu equipo*, si me haces un hueco.'],
       console: ['Mi siguiente proyecto: *mi proyecto final de DAM*.', 'Una *consola de videojuegos* montada desde cero.', 'El juego en *Godot* y el sistema sobre una *Raspberry Pi*…', '…y hasta una web para comprarla y venderla.', 'El botón de arriba te llevará al código *cuando esté en GitHub*.'],
       fishing: ['Y esto es lo que estoy *cocinando ahora*.', 'Una app para apuntar *capturas*, *spots* y sesiones de pesca.', 'Web y móvil, con una parte social para compartir lo pescado.', 'Sí, mezclo mis dos aficiones. *¿Se nota?*'],
       stack: ['Estas son *mis herramientas*.', 'Y debajo, lo que he estudiado y los idiomas que hablo.'],
@@ -177,7 +181,7 @@ export const t: Record<Lang, Dict> = {
         fly: ['*¡Despegando!* Agárrate.'],
         peekaboo: ['*¡Cucú!*'],
         sneeze: ['Aa… *aa…*', '*¡Achís!* Perdón.'],
-        punch: ['*¡Ding!* Primer asalto.'],
+        punch: ['*¡Ding!* Primer asalto. Dale, que aguanto.'],
         vanish: ['*¡Abracadabra!*'],
         pose: ['Sonríe, que es para *LinkedIn*.'],
         sulk: ['*Hmpf.* Hoy no hago code review.'],
@@ -203,18 +207,19 @@ export const t: Record<Lang, Dict> = {
     about: {
       title: 'Sobre mi',
       paragraph:
-        "Soc desenvolupador full stack. Vaig començar arreglant ordinadors i ara faig apps senceres, del servidor a la pantalla, pensant sempre en *qui les farà servir*. M'agrada entendre com funciona tot per dins i deixar el codi una mica millor de com me l'he trobat.",
+        'Soc desenvolupador full stack amb base a Barcelona i treballo tant el backend com el frontend. Construeixo webs i aplicacions ràpides i accessibles, pensades per a *qui les farà servir*, i cuido que tot encaixi: el codi per dins, el disseny per fora i cada detall entremig.',
     },
     path: {
       title: 'Trajectòria',
       stops: [
-        { name: 'Grau mitjà SMX', role: 'Sistemes i xarxes' },
-        { name: 'CPU Informàtica Nord', role: 'Suport IT' },
-        { name: 'Grau superior DAM', role: "Desenvolupament d'apps" },
-        { name: 'SetDevelopers', role: 'Full stack' },
-        { name: 'Mailboxes', role: 'Operacions i suport' },
-        { name: 'Propera parada?', role: 'El teu equip' },
+        { name: 'Grau mitjà SMX', role: 'Sistemes i xarxes', kind: 'study' },
+        { name: 'CPU Informàtica Nord', role: 'Suport IT', kind: 'work' },
+        { name: 'Grau superior DAM', role: "Desenvolupament d'apps", kind: 'study' },
+        { name: 'SetDevelopers', role: 'Full stack', kind: 'work' },
+        { name: 'Mailboxes', role: 'Operacions i suport', kind: 'work' },
+        { name: 'El teu equip?', role: 'Per descobrir', kind: 'next' },
       ],
+      kinds: { study: 'Formació', work: 'Feina', next: 'Properament' },
     },
     console: {
       title: 'Consola pròpia',
@@ -250,11 +255,12 @@ export const t: Record<Lang, Dict> = {
       home: "Tornar a l'inici",
       lost: "Aquí no hi ha res… i a sobre *se m'ha volat la roba*. Me la llances?",
       thanks: "*Gràcies!* Ara sí. L'inici és per aquí.",
+      sneeze: '*Atxim!* …Ai, *la meva roba*! Me la tornes a llançar?',
     },
     guide: {
       top: ["Hola, sóc l'*Alex*. Baixa amb la roda i t'ho explico tot."],
       about: [],
-      experience: ["Puja, que t'ensenyo *el meu recorregut*!", 'Primera parada: el *grau mitjà de sistemes i xarxes*.', 'A *CPU Informàtica Nord* reparava equips i atenia clients.', "Després, el *grau superior de DAM*: aquí em vaig enganxar a programar.", 'A *SetDevelopers*, full stack amb *.NET*, *Node.js* i *Kafka*.', 'I a *Mailboxes*, operacions i suport (impremta digital inclosa).', '*Propera parada*? El teu equip, si em deixes pujar.'],
+      experience: ['Et reparteixo les meves *cartes de presentació*: una per etapa.', 'La primera: el *grau mitjà de sistemes i xarxes*.', 'A *CPU Informàtica Nord* reparava equips i atenia clients.', "Després, el *grau superior de DAM*: aquí em vaig enganxar a programar.", 'A *SetDevelopers*, full stack amb *.NET*, *Node.js* i *Kafka*.', 'I a *Mailboxes*, operacions i suport (impremta digital inclosa).', 'I la següent carta? La del *teu equip*, si em fas un lloc.'],
       console: ['El meu següent projecte: *el projecte final de DAM*.', 'Una *consola de videojocs* muntada des de zero.', 'El joc amb *Godot* i el sistema sobre una *Raspberry Pi*…', '…i fins i tot una web per comprar-la i vendre-la.', "El botó de dalt et portarà al codi *quan sigui a GitHub*."],
       fishing: ['I això és el que estic *cuinant ara*.', 'Una app per apuntar *captures*, *spots* i sessions de pesca.', 'Web i mòbil, amb una part social per compartir el que has pescat.', 'Sí, barrejo les meves dues aficions. *Es nota?*'],
       stack: ['Aquestes són *les meves eines*.', 'I a sota, el que he estudiat i els idiomes que parlo.'],
@@ -278,7 +284,7 @@ export const t: Record<Lang, Dict> = {
         fly: ["*Enlairant-me!* Agafa't."],
         peekaboo: ['*Cucut!*'],
         sneeze: ['Aa… *aa…*', '*Atxim!* Perdó.'],
-        punch: ['*Ding!* Primer assalt.'],
+        punch: ['*Ding!* Primer assalt. Som-hi, que aguanto.'],
         vanish: ['*Abracadabra!*'],
         pose: ['Somriu, que és per a *LinkedIn*.'],
         sulk: ['*Hmpf.* Avui no faig code review.'],
@@ -304,18 +310,19 @@ export const t: Record<Lang, Dict> = {
     about: {
       title: 'About me',
       paragraph:
-        "I'm a full stack developer. I started out fixing computers and now I build whole apps, from the server to the screen, always thinking about *who will use them*. I like understanding how things work under the hood and leaving the code a little better than I found it.",
+        "I'm a full stack developer based in Barcelona, working on both the backend and the frontend. I build fast, accessible websites and apps designed for *the people who use them*, and I make sure everything fits together: the code inside, the design outside and every detail in between.",
     },
     path: {
       title: 'Career path',
       stops: [
-        { name: 'SMR diploma', role: 'Systems & networks' },
-        { name: 'CPU Informàtica Nord', role: 'IT support' },
-        { name: 'DAM higher diploma', role: 'App development' },
-        { name: 'SetDevelopers', role: 'Full stack' },
-        { name: 'Mailboxes', role: 'Operations & support' },
-        { name: 'Next stop?', role: 'Your team' },
+        { name: 'SMR diploma', role: 'Systems & networks', kind: 'study' },
+        { name: 'CPU Informàtica Nord', role: 'IT support', kind: 'work' },
+        { name: 'DAM higher diploma', role: 'App development', kind: 'study' },
+        { name: 'SetDevelopers', role: 'Full stack', kind: 'work' },
+        { name: 'Mailboxes', role: 'Operations & support', kind: 'work' },
+        { name: 'Your team?', role: 'Yet to be revealed', kind: 'next' },
       ],
+      kinds: { study: 'Education', work: 'Work', next: 'Coming soon' },
     },
     console: {
       title: 'My own console',
@@ -351,11 +358,12 @@ export const t: Record<Lang, Dict> = {
       home: 'Back to the start',
       lost: 'Nothing here… and *my clothes went flying*. Can you throw them back?',
       thanks: '*Thanks!* Much better. The way back is over here.',
+      sneeze: '*Atchoo!* …Oh no, *my clothes*! Throw them back?',
     },
     guide: {
       top: ["Hi, I'm *Alex*. Scroll down and I'll tell you everything."],
       about: [],
-      experience: ["Hop on, I'll show you *my journey*!", 'First stop: a *diploma in systems and networks*.', 'At *CPU Informàtica Nord* I repaired computers and helped customers.', "Then the *DAM higher diploma*: that's where I got hooked on coding.", 'At *SetDevelopers*, full stack with *.NET*, *Node.js* and *Kafka*.', 'And at *Mailboxes*, operations and support (digital print shop included).', "*Next stop*? Your team, if you'll let me on board."],
+      experience: ["Let me deal you my *calling cards*: one for each step.", 'The first one: a *diploma in systems and networks*.', 'At *CPU Informàtica Nord* I repaired computers and helped customers.', "Then the *DAM higher diploma*: that's where I got hooked on coding.", 'At *SetDevelopers*, full stack with *.NET*, *Node.js* and *Kafka*.', 'And at *Mailboxes*, operations and support (digital print shop included).', "And the next card? *Your team's*, if you'll have me."],
       console: ['My next project: *my final degree project*.', 'A *video game console* built from scratch.', 'The game in *Godot*, the system on a *Raspberry Pi*…', '…and even a website to buy and sell it.', "The button up there will take you to the code *once it's on GitHub*."],
       fishing: ["And this is what I'm *cooking right now*.", 'An app to log *catches*, *spots* and fishing sessions.', 'Web and mobile, with a social side to share your catch.', 'Yes, I mixed my two hobbies. *Can you tell?*'],
       stack: ['These are *my tools*.', 'And below, what I studied and the languages I speak.'],
@@ -379,7 +387,7 @@ export const t: Record<Lang, Dict> = {
         fly: ['*Lift-off!* Hold tight.'],
         peekaboo: ['*Peekaboo!*'],
         sneeze: ['Ah… *ah…*', '*Atchoo!* Pardon me.'],
-        punch: ['*Ding!* Round one.'],
+        punch: ['*Ding!* Round one. Go on, I can take it.'],
         vanish: ['*Abracadabra!*'],
         pose: ["Smile, it's for *LinkedIn*."],
         sulk: ['*Hmpf.* No code review today.'],

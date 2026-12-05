@@ -20,6 +20,8 @@ function audio() {
 }
 
 export const isSoundOn = () => enabled;
+/** Callado: sonido apagado o la pestaña escondida (en otra pestaña nunca suena nada, p. ej. el bostezo) */
+const silent = () => !enabled || (typeof document !== 'undefined' && document.hidden);
 
 // por si este módulo acaba en más de un trozo del build (scripts de la página e islas): todos se enteran
 if (typeof window !== 'undefined') addEventListener('sound-change', (e) => { enabled = (e as CustomEvent<boolean>).detail; });
@@ -36,7 +38,7 @@ export function setSound(on: boolean) {
 
 /** Nota corta con caída rápida */
 function blip(freq: number, dur: number, type: OscillatorType, vol: number, slideTo?: number) {
-  if (!enabled) return;
+  if (silent()) return;
   const a = audio();
   const t = a.currentTime;
   const osc = a.createOscillator();
@@ -53,7 +55,7 @@ function blip(freq: number, dur: number, type: OscillatorType, vol: number, slid
 
 /** Ruido filtrado (para estornudos, soplidos…) */
 function noise(dur: number, vol: number, from: number, to: number) {
-  if (!enabled) return;
+  if (silent()) return;
   const a = audio();
   const t = a.currentTime;
   const buf = a.createBuffer(1, Math.ceil(a.sampleRate * dur), a.sampleRate);
@@ -75,7 +77,7 @@ function noise(dur: number, vol: number, from: number, to: number) {
 export const sfx = {
   /** Tecleo suave al escribirse una letra del bocadillo */
   tick() {
-    if (!enabled || reducedMotion()) return;
+    if (silent() || reducedMotion()) return;
     const now = performance.now();
     if (now - lastTick < 35) return; // como mucho ~28 tics por segundo
     lastTick = now;
@@ -83,7 +85,7 @@ export const sfx = {
   },
   /** "Bum" suave por cada palabra que se rellena (o se vacía, al subir) en "Sobre mí": nota grave y redonda, como mucho ~7 por segundo */
   word() {
-    if (!enabled || reducedMotion()) return;
+    if (silent() || reducedMotion()) return;
     const now = performance.now();
     if (now - lastWord < 135) return;
     lastWord = now;
@@ -102,8 +104,10 @@ export const sfx = {
     osc.start(t);
     osc.stop(t + 0.09);
   },
-  /** "Ding-dong" del metro al llegar a una parada de la trayectoria */
-  chime() { blip(784, 0.28, 'sine', 0.045); setTimeout(() => blip(622, 0.4, 'sine', 0.045), 160); },
+  /** La mascota lanza una carta (trayectoria): un "fsh" corto de papel por el aire */
+  flick() { noise(0.14, 0.12, 2200, 5200); },
+  /** La carta cae en el tapete: un "tac" seco */
+  card() { noise(0.05, 0.22, 1600, 600); blip(190, 0.05, 'triangle', 0.05, 140); },
   /** Aparece un bocadillo */
   pop() { blip(520, 0.09, 'sine', 0.07, 880); },
   /** Muelle al soltar a la mascota */

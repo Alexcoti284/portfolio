@@ -18,7 +18,7 @@
 /* Móvil (como sebg.ch): la mascota vive ABAJO, se ve la cabeza y los hombros, y explica lo que hay encima.
    El contenido de cada sección se queda por encima de su franja, sin taparse:
    --guide-w = ancho de la figura (Guide.css) · --guide-zone = alto de la franja (de la coronilla al borde de
-   abajo). En el inicio y en el contacto la mascota es 1,22 veces más grande (SIZE en guide/useTour.ts). */
+   abajo). En el inicio, el contacto y la 404 la mascota es 1,4 veces más grande (SIZE_NARROW en guide/useTour.ts). */
 @media (max-width: 720px) {
   :root { --guide-w: min(36vw, 26svh); --guide-zone: calc(var(--guide-w) * 1.38 * .74 + 12px); }
 }
@@ -50,7 +50,7 @@
 .t-black { --ink: #4a4f57; --bg: #0b0b0c; --accent: #8fb8ff; --bubble-hl: #1d5fd1; }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { scroll-behavior: smooth; overflow-x: clip; }
+html { overflow-x: clip; } /* sin scroll suave: el botón "Hablemos" salta directo al contacto (como sebg.ch) */
 body {
   margin: 0;
   font-family: var(--font);
@@ -143,7 +143,6 @@ h1, h2, h3 { font-family: var(--display); font-weight: 600; letter-spacing: -.02
 .reveal.visible { opacity: 1; transform: none; }
 
 @media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
   .reveal { opacity: 1; transform: none; transition: none; }
   .pill { transition: none; }
 }

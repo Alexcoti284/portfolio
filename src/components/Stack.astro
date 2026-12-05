@@ -23,7 +23,7 @@ const CUSTOM: Record<string, string> = { csharp: '7c4dcc', sql: '2f6fb0' };
 ---
 <section class="screen t-sage no-cut" id="stack" style={`--lines:${lines}`}>
 <div class="stage stack">
-  <div class="inner">
+  <div class="inner" data-fit>
     <header class="head">
       <h2 class="rise-slot"><span>{s.title}</span></h2>
     </header>
@@ -122,13 +122,26 @@ const CUSTOM: Record<string, string> = { csharp: '7c4dcc', sql: '2f6fb0' };
   }
 
   @media (max-width: 1000px) { .cards { grid-template-columns: repeat(2, 1fr); } .card, .card.edu, .card.lang { grid-column: span 1; } .card.edu .list, .card.lang .list { grid-template-columns: 1fr; } }
-  /* móvil: las 4 de tecnologías en 2 columnas (más compacto); formación e idiomas, a todo el ancho */
-  @media (max-width: 560px) {
-    .cards { grid-template-columns: 1fr 1fr; gap: 12px; }
-    .card { padding: 14px; }
+  /* ── Móvil: todo tiene que caber en la pantalla, entre el borde de arriba y el avatar de la mascota (abajo a
+     la izquierda, 96 px + su bocadillo). Versión compacta: las tecnologías en filas (logo pequeño + nombre),
+     formación e idiomas a todo el ancho. Si aun así no cabe (pantallas bajitas), scripts/page.ts → fitContent()
+     lo encoge entero ([data-fit]) ── */
+  @media (max-width: 720px) {
+    .stack { padding-top: 14px; padding-bottom: 132px; }
+    .stack > .inner { padding-left: 0; }
+    .head { margin-bottom: 14px; }
+    h2 { font-size: clamp(1.9rem, 8vw, 3rem); }
+    .cards { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .card { padding: 10px 12px 12px; }
     .card.edu, .card.lang { grid-column: span 2; }
-    .techs { grid-template-columns: repeat(2, 1fr); }
-    .tech { padding: 8px 4px 7px; }
-    .stack { padding-bottom: 170px; } .stack > .inner { padding-left: 0; }
+    h3 { font-size: 1rem; margin-bottom: 6px; }
+    .techs { grid-template-columns: 1fr; gap: 2px; }
+    .tech { display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 8px; background: none; }
+    .tech svg { width: 16px; flex: none; }
+    .tech span { font-size: .8rem; text-align: left; }
+    .list { gap: 6px; font-size: .85rem; }
+    .list p { font-size: .78rem; }
+    .card.edu .list { grid-template-columns: 1fr; }
+    .card.lang .list { display: flex; flex-wrap: wrap; gap: 4px 18px; }
   }
 </style>

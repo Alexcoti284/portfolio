@@ -5,7 +5,7 @@
 //  ovalados con brillo un pelín por debajo del centro, cejas cortas, barba
 //  fina que sale de la cara (con piel alrededor de la boca), cuello alto
 //  de sudadera, cuerpo en cúpula de hombros redondos y manos de guante
-//  blanco con muñequera oscura. El pelo es el de Alex: "messy middle part"
+//  blanco (con su puño). El pelo es el de Alex: "messy middle part"
 //  (raya en medio, cortinillas a los lados de la frente, volumen arriba y
 //  mechones sueltos), y las patillas unen la barba con el pelo.
 //  La ropa (corbata, auriculares, gorro y las gafas de la 404) está en outfit.ts.
@@ -47,7 +47,7 @@ export interface ArmRig {
   fingers: THREE.Group[]; index: THREE.Group; middle: THREE.Group; thumb: THREE.Group;
   glove: THREE.Group;        // guante de boxeo (truco)
 }
-export interface EyeRig { d: 1 | -1; oval: THREE.Group; happy: THREE.Mesh; closed: THREE.Mesh }
+export interface EyeRig { d: 1 | -1; oval: THREE.Group; happy: THREE.Mesh; closed: THREE.Mesh; spiral: THREE.Mesh }
 export interface BrowRig { d: 1 | -1; bar: THREE.Mesh }
 export interface Rig {
   root: THREE.Group;         // todo el muñeco (se mueve, salta, gira…)
@@ -59,10 +59,12 @@ export interface Rig {
   mouth: { group: THREE.Group; smile: THREE.Group; o: THREE.Mesh; closed: THREE.Mesh; flat: THREE.Mesh };
   arms: { R: ArmRig; L: ArmRig };
   outfit: Outfit;            // la ropa de cada sección (se pone y se quita con wear en Mascot.ts)
+  hair: THREE.Group;         // los mechones, con el punto de giro sobre las orejas (el gorro los aplasta un poco)
 }
 
 type V3 = [number, number, number];
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+const HAIR_PIVOT = 0.25; // altura (en la cabeza) desde la que se aplasta el pelo: más o menos encima de las orejas
 const sm = (v: number, a: number, b: number) => { const k = clamp01((v - a) / (b - a)); return k * k * (3 - 2 * k); };
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 
@@ -220,6 +222,7 @@ export function buildModel(): Rig {
   // ── Pelo de Alex: "messy middle part". Raya en medio, cortinillas a los lados de la frente,
   //    volumen arriba, por encima de las orejas y por detrás hasta la nuca. Una base oscura pegada
   //    a la cabeza y, encima, mechones que siguen su forma (como hojas alargadas que acaban en punta). ──
+  const hairPivot = group(head, [0, HAIR_PIVOT, 0]);
   {
     const M = H.despeinado;
     const base = '#' + new THREE.Color(H.color).multiplyScalar(0.35).getHexString(); // entre mechón y mechón se ve oscuro
@@ -312,7 +315,7 @@ export function buildModel(): Rig {
     lock(part(1.15, 1), dirAE(0.28, 1.12), 0.11, 0.14, [0, 0.08, 0], 0.22);
     const hair = mergeGeometries(geos);
     hair.computeVertexNormals();
-    head.add(new THREE.Mesh(hair, new THREE.MeshStandardMaterial({ color: H.color, vertexColors: true, roughness: ROUGH.pelo })));
+    add(hairPivot, new THREE.Mesh(hair, new THREE.MeshStandardMaterial({ color: H.color, vertexColors: true, roughness: ROUGH.pelo })), [0, -HAIR_PIVOT, 0]);
   }
 
   // ── Orejas ──
@@ -325,8 +328,13 @@ export function buildModel(): Rig {
     mesh(ear, sphere(1), C.orejaDentro, [d * 0.12 * k, 0, 0.01], [0.04 * k, 0.13 * k, 0.08 * k]);
   }
 
-  // ── Ojos: óvalo negro con brillo · arcos para ojos felices (^ ^) y cerrados (‿ ‿) ──
+  // ── Ojos: óvalo negro con brillo · arcos para ojos felices (^ ^) y cerrados (‿ ‿) · espirales (mareada) ──
   const E = A.ojos;
+  const coil = Array.from({ length: 33 }, (_, i) => { // dos vueltas, de dentro afuera
+    const u = i / 32, a = u * Math.PI * 4, r = 0.012 + u * E.ancho * 1.05;
+    return new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, 0);
+  });
+  const spiralGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(coil), 48, 0.019, 5, false);
   const eyes: EyeRig[] = ([-1, 1] as const).map((d) => {
     const g = onFace(new THREE.Group(), d * E.separacion, E.altura, 0.01);
     const oval = group(g);
@@ -334,7 +342,9 @@ export function buildModel(): Rig {
     mesh(oval, sphere(1, 10, 8), '#ffffff', [E.ancho * 0.32, E.alto * 0.42, 0.02], [E.ancho * 0.3, E.ancho * 0.3, 0.01], undefined, true);
     const happy = ink(g, new THREE.TorusGeometry(E.ancho * 0.85, 0.027, 6, 20, Math.PI), [0, -E.alto * 0.15, 0.01], [1, 1, 0.4]);
     const closed = ink(g, new THREE.TorusGeometry(E.ancho * 0.85, 0.025, 6, 20, Math.PI), [0, E.alto * 0.1, 0.01], [1, 0.75, 0.4], [0, 0, Math.PI]);
-    return { d, oval, happy, closed };
+    const spiral = ink(g, spiralGeo, [0, 0, 0.012], [d, 1.2, 0.5]);
+    spiral.visible = false;
+    return { d, oval, happy, closed, spiral };
   });
 
   // ── Cejas: cortas y gruesas ──
@@ -386,26 +396,42 @@ export function buildModel(): Rig {
   };
   mesh(body, new THREE.LatheGeometry(torso, 64, Math.PI), A.cuerpo.sudadera, [0, 0, 0], [1, 1, 0.72], undefined, false, ROUGH.tela); // la costura, detrás
 
-  // ── Brazos: hombro → codo → muñeca, gruesos como el cuerpo, muñequera oscura y guante blanco de 4 dedos.
+  // ── Brazos: hombro → codo → muñeca, gruesos como el cuerpo. Brazo y antebrazo son del mismo grosor y sus
+  //    extremos redondos están centrados en el codo: al doblarlo es una sola pieza, sin corte. La mano es un
+  //    guante blanco con su puño (también blanco, tapa el final de la manga) y dedos de largos distintos
+  //    (corazón > anular > índice > meñique, y el pulgar corto y gordo): que se lea como una mano.
   //    El hombro sale del costado del óvalo; con el brazo bajado queda dentro del cuerpo (no se ve). ──
   const T = A.cuerpo.brazo;
+  const ARM_R = 0.24 * T;
   const makeArm = (d: 1 | -1): ArmRig => {
     const shoulder = group(body, [d * 0.8, -0.42, 0]);
-    mesh(shoulder, capsule(0.25 * T, 0.45), A.cuerpo.sudadera, [0, -0.4, 0], undefined, undefined, false, ROUGH.tela);
+    mesh(shoulder, capsule(ARM_R, 0.625), A.cuerpo.sudadera, [0, -0.4875, 0], undefined, undefined, false, ROUGH.tela); // de -0.175 al codo
     const elbow = group(shoulder, [0, -0.8, 0]);
-    mesh(elbow, capsule(0.22 * T, 0.4), A.cuerpo.sudadera, [0, -0.28, 0], undefined, undefined, false, ROUGH.tela);
-    mesh(elbow, new THREE.TorusGeometry(0.17 * T, 0.065 * T, 8, 24), C.muñequera, [0, -0.6, 0], [1, 1, 1], [Math.PI / 2, 0, 0], false, ROUGH.oscuro);
+    mesh(elbow, capsule(ARM_R * 0.97, 0.52), A.cuerpo.sudadera, [0, -0.26, 0], undefined, undefined, false, ROUGH.tela); // del codo a la muñeca
+    // puño del guante: un poco más ancho que la manga, abierto hacia el codo y con el borde enrollado
+    mesh(elbow, new THREE.CylinderGeometry(0.245 * T, 0.225 * T, 0.17 * T, 28), C.guante, [0, -0.6, 0], undefined, undefined, false, ROUGH.guante);
+    mesh(elbow, new THREE.TorusGeometry(0.243 * T, 0.028 * T, 8, 28), C.guante, [0, -0.6 + 0.085 * T, 0], [1, 1, 1], [Math.PI / 2, 0, 0], false, ROUGH.guante);
     const wrist = group(elbow, [0, -0.68, 0]);
     const hand = group(wrist);
     hand.scale.setScalar(T);
-    mesh(hand, sphere(0.21), C.guante, [0, -0.17, 0], [1.05, 1, 0.62], undefined, false, ROUGH.guante);
-    const fingers = [-0.13, -0.045, 0.045, 0.13].map((fx, i) => {
-      const f = group(hand, [fx, -0.32, 0]);
-      mesh(f, capsule(0.058, 0.15 - Math.abs(i - 1.5) * 0.03), C.guante, [0, -0.1, 0], undefined, undefined, false, ROUGH.guante);
+    mesh(hand, sphere(0.21), C.guante, [0, -0.16, 0], [1.05, 1.02, 0.62], undefined, false, ROUGH.guante);
+    mesh(hand, sphere(0.16), C.guante, [0, -0.02, 0], [1.05, 0.8, 0.85], undefined, false, ROUGH.guante); // la muñeca: une la palma con el puño
+    // de más cerca a más lejos del pulgar: índice, corazón, anular y meñique (x desde el centro hacia el pulgar,
+    // alto donde nace, largo y grosor). En el array van de izquierda a derecha de la pantalla (lo usa Mascot.ts)
+    const FINGERS = [
+      { x: 0.13, y: -0.31, l: 0.13, r: 0.058 },
+      { x: 0.045, y: -0.325, l: 0.16, r: 0.06 },
+      { x: -0.042, y: -0.32, l: 0.14, r: 0.057 },
+      { x: -0.12, y: -0.29, l: 0.095, r: 0.05 },
+    ];
+    const fingers = (d > 0 ? [0, 1, 2, 3] : [3, 2, 1, 0]).map((k) => {
+      const F = FINGERS[k];
+      const f = group(hand, [-d * F.x, F.y, 0]); // el pulgar está en -d
+      mesh(f, capsule(F.r, F.l), C.guante, [0, -(F.l / 2 + F.r * 0.6), 0], undefined, undefined, false, ROUGH.guante);
       return f;
     });
-    const thumb = group(hand, [-d * 0.19, -0.15, 0.05]);
-    mesh(thumb, capsule(0.065, 0.12), C.guante, [0, -0.08, 0], undefined, undefined, false, ROUGH.guante);
+    const thumb = group(hand, [-d * 0.18, -0.12, 0.05]);
+    mesh(thumb, capsule(0.07, 0.1), C.guante, [0, -0.085, 0], undefined, undefined, false, ROUGH.guante);
     // guante de boxeo (con puño a rayas), para el truco
     const glove = group(wrist);
     glove.visible = false;
@@ -421,5 +447,5 @@ export function buildModel(): Rig {
   // ── Ropa de cada sección (outfit.ts): gafas, gorro y auriculares, escondidos hasta que se los pone ──
   const outfit = buildOutfit({ head, body, hitHead, onFace, eyeY: E.altura, eyeX: E.separacion, bodyZ });
 
-  return { root, body, head, eyes, brows, nose, mouth, arms: { R: makeArm(1), L: makeArm(-1) }, outfit };
+  return { root, body, head, eyes, brows, nose, mouth, arms: { R: makeArm(1), L: makeArm(-1) }, outfit, hair: hairPivot };
 }

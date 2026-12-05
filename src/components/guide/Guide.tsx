@@ -9,11 +9,15 @@
 //  de la primera vez, despertarse, el menú de trucos (triple clic, clic derecho,
 //  Intro o el evento 'guide-tricks'), un truco al azar (evento 'guide-trick' del
 //  botón "Haz un truco"), hablar sin bocadillo (evento 'guide-talk': el párrafo
-//  de "Sobre mí" lo dice ella) y dar un saltito (evento 'guide-hop': al subir y
-//  bajar de la vagoneta de la trayectoria). Dormida le salen "Zzz"; si le pasas el ratón por la
-//  nariz, estornuda. Al cruzar los 720 px de ancho dice "Modo móvil" / "De vuelta a
-//  la pantalla grande". En la 404 (prop dressUp), el juego de lanzarle
-//  la ropa (dressUp.ts); sus frases se quedan puestas (sticky).
+//  de "Sobre mí" lo dice ella), las cartas de la trayectoria (evento 'guide-cards',
+//  de page.ts → cards(): por dónde va el reparto, con el scroll; contesta dónde tiene
+//  la carta en la mano, para que la de la página salga volando justo de ahí). Dormida le salen "Zzz"; si le pasas el ratón por la
+//  nariz, estornuda. El truco del saco de boxeo no tiene fin: el cursor es un
+//  guante de boxeo en 3D que apunta a la mascota (boxGlove.ts), cada clic en ella
+//  es un golpe y un clic fuera (o hacer scroll) lo termina. Al cruzar los 720 px
+//  de ancho dice "Modo móvil" / "De vuelta a la pantalla grande". En la 404 (prop
+//  dressUp), el juego de lanzarle la ropa (dressUp.ts); sus frases se quedan
+//  puestas (sticky) y, si estornuda vestida, se le vuela todo.
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useRef, useState } from 'react';
 import { sfx } from '../../lib/sound';
@@ -22,16 +26,19 @@ import { TRICK_NAMES, TRICK_TIME, type Trick } from '../mascot/tricks';
 import { useTour, type Section } from './useTour';
 import { carryIn } from './carryIn';
 import { Typed, length } from './Typed';
-import PixelHand, { handCursor } from './PixelHand';
+import PixelHand, { handCursor, PixelBurst } from './PixelHand';
 import './Guide.css';
 
 type Tricks = { title: string; open: string; hint: string; wake: string; mobile: string; desktop: string; names: Record<Trick, string>; lines: Record<Trick, string[]> };
 interface Props {
   sections: Section[]; lines: Record<string, string[]>; back: string; tricks: Tricks;
-  /** página 404: se le cae la ropa y hay que lanzársela (frases: se le ha volado / gracias) */
-  dressUp?: { lost: string; thanks: string };
+  /** página 404: se le cae la ropa y hay que lanzársela (frases: se le ha volado / gracias / estornuda vestida) */
+  dressUp?: { lost: string; thanks: string; sneeze: string };
 }
 type SayDetail = string | { text: string; sticky?: boolean };
+/** page.ts → cards(): q = la carta de arriba del tapete (con decimales) y total. Con want, la mascota contesta en "at"
+ *  dónde tiene la carta en la mano (o dónde la tendría al soltarla), para que la de la página salga de ahí */
+type CardsDetail = { q: number; total: number; want?: boolean; at?: { x: number; y: number; w: number; angle: number } | null };
 
 // cursor encima de la mascota: la mano en pixel art (abierta / agarrando)
 const CURSORS = { '--hand-open': handCursor(false), '--hand-closed': handCursor(true) } as React.CSSProperties;
@@ -60,7 +67,12 @@ export default function Guide({ sections, lines, back, tricks, dressUp }: Props)
   const [asleep, setAsleep] = useState(false); // dormida: "Zzz" encima de la cabeza
   const timers = useRef<number[]>([]);
   const sayTimer = useRef(0);
-  const flags = useRef({ menu: false, busy: false, hinted: false });
+  const flags = useRef({ menu: false, busy: false, hinted: false, box: false });
+  const [boxing, setBoxing] = useState(false); // saco de boxeo: el cursor es un guante
+  const [pows, setPows] = useState<{ id: number; x: number; y: number }[]>([]); // golpes (dónde)
+  const glove = useRef<{ hit(x: number, y: number): void; stop(): void } | null>(null); // el puño en 3D (boxGlove.ts)
+  const pointer = useRef<{ x: number; y: number } | null>(null); // dónde está el ratón (para sacar el puño ahí)
+  const dress = useRef<{ stop(): void; sneeze(line: string): boolean } | null>(null); // el juego de la 404
 
   const { bubbles, active, bind } = useTour({ sections, lines, root, mascot, onNewLine: () => setSaid(null), wardrobe: !dressUp });
 
@@ -77,6 +89,12 @@ export default function Guide({ sections, lines, back, tricks, dressUp }: Props)
   const closeMenu = () => { flags.current.menu = false; setMenu(false); setSaid(sticky.current); mascot.current?.thinking(false); };
   const stopTrick = (restore = true) => {
     timers.current.forEach(clearTimeout); timers.current = []; flags.current.busy = false; setBusy(false); setSaid(restore ? sticky.current : null);
+    if (flags.current.box) { // fin del saco de boxeo: se quita el guante
+      flags.current.box = false; setBoxing(false);
+      mascot.current?.box(false);
+      glove.current?.stop(); glove.current = null;
+      document.documentElement.classList.remove('boxing');
+    }
   };
   /** Hace un truco y dice sus frases en su momento (mascot/tricks.ts) */
   const runTrick = (name: Trick) => {
@@ -85,10 +103,28 @@ export default function Guide({ sections, lines, back, tricks, dressUp }: Props)
     clearTimeout(sayTimer.current);
     flags.current.busy = true;
     setBusy(true);
+    if (name === 'punch') { // saco de boxeo: sin fin, hasta que haces clic fuera de la mascota
+      flags.current.box = true; setBoxing(true);
+      mascot.current?.box(true);
+      document.documentElement.classList.add('boxing');
+      const m = mascot.current;
+      if (m) import('./boxGlove').then(({ boxGlove }) => {
+        if (!flags.current.box || glove.current) return;
+        glove.current = boxGlove({ mascot: m, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches, at: pointer.current });
+      });
+      sfx.ding();
+      setSaid(tricks.lines.punch[0]); mascot.current?.talk(0.8);
+      sayTimer.current = window.setTimeout(() => setSaid(null), 2800);
+      return;
+    }
     mascot.current?.trick(name);
     const { dur, lines: at } = TRICK_TIME[name];
     tricks.lines[name].forEach((line, i) => {
-      timers.current.push(window.setTimeout(() => { setSaid(line); sfx.pop(); mascot.current?.talk(0.8); }, (at[i] ?? 0) * 1000));
+      timers.current.push(window.setTimeout(() => {
+        // 404: si estornuda vestida, con el "¡achís!" se le vuela la ropa (y lo dice el juego)
+        if (name === 'sneeze' && i === at.length - 1 && dressUp && dress.current?.sneeze(dressUp.sneeze)) return;
+        setSaid(line); sfx.pop(); mascot.current?.talk(0.8);
+      }, (at[i] ?? 0) * 1000));
     });
     timers.current.push(window.setTimeout(stopTrick, dur * 1000 + 300));
   };
@@ -102,7 +138,7 @@ export default function Guide({ sections, lines, back, tricks, dressUp }: Props)
 
   // Carga la mascota y, si toca, hace la entrada con la mano
   useEffect(() => {
-    let alive = true, cancelCarry = () => {}, typing = 0, stopDress = () => {};
+    let alive = true, cancelCarry = () => {}, typing = 0;
     const html = document.documentElement;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     import('../mascot/Mascot').then(({ createMascot }) => {
@@ -125,7 +161,7 @@ export default function Guide({ sections, lines, back, tricks, dressUp }: Props)
         m.wear(['hat', 'glasses', 'phones', 'tie'], true);
         import('./dressUp').then(({ dressUp: play }) => {
           if (!alive) return;
-          stopDress = play({
+          dress.current = play({
             mascot: m, reduced, lost: dressUp.lost, thanks: dressUp.thanks,
             say: (text) => say(text, 0, true),
             cursor: { open: handCursor(false), closed: handCursor(true) },
@@ -171,7 +207,6 @@ export default function Guide({ sections, lines, back, tricks, dressUp }: Props)
       mascot.current?.poke();
     };
     const onTalk = (e: Event) => mascot.current?.talk((e as CustomEvent<number>).detail);
-    const onHop = () => mascot.current?.poke(); // un saltito (la vagoneta de la trayectoria: subir y bajar)
     const onTricks = () => openMenu();
     let lastTrick = '';
     const onTrick = () => { // uno al azar, que no repita el anterior
@@ -190,22 +225,32 @@ export default function Guide({ sections, lines, back, tricks, dressUp }: Props)
       mascot.current?.poke();
     };
     narrow.addEventListener('change', onMode);
+    const onPointer = (e: PointerEvent) => { pointer.current = { x: e.clientX, y: e.clientY }; };
+    addEventListener('pointermove', onPointer, { passive: true });
     addEventListener('guide-say', onSay);
     addEventListener('guide-talk', onTalk);
-    addEventListener('guide-hop', onHop);
+    const onCards = (e: Event) => {
+      const d = (e as CustomEvent<CardsDetail>).detail, m = mascot.current;
+      if (!m) return;
+      if (d.want) d.at = flags.current.busy ? null : m.handCard(); // antes de soltarla: la carta sale de ahí
+      m.cards(d.q, d.total);
+    };
+    addEventListener('guide-cards', onCards);
     addEventListener('guide-tricks', onTricks);
     addEventListener('guide-trick', onTrick);
     addEventListener('guide-scroll-away', onAway);
     return () => {
       alive = false;
       cancelCarry();
-      stopDress();
+      dress.current?.stop(); dress.current = null;
+      glove.current?.stop(); glove.current = null;
+      removeEventListener('pointermove', onPointer);
       clearInterval(typing);
       mascot.current?.destroy();
       mascot.current = null;
       removeEventListener('guide-say', onSay);
       removeEventListener('guide-talk', onTalk);
-      removeEventListener('guide-hop', onHop);
+      removeEventListener('guide-cards', onCards);
       removeEventListener('guide-tricks', onTricks);
       removeEventListener('guide-trick', onTrick);
       removeEventListener('guide-scroll-away', onAway);
@@ -229,8 +274,30 @@ export default function Guide({ sections, lines, back, tricks, dressUp }: Props)
     return () => { removeEventListener('keydown', onKey); removeEventListener('pointerdown', onDown); };
   }, [menu]);
 
+  // Saco de boxeo: cada clic IZQUIERDO en la mascota es un golpe (sale un "¡pum!" donde le das) y un clic fuera,
+  // o Escape, le quita el guante. El clic derecho y la rueda no hacen nada.
+  useEffect(() => {
+    if (!boxing) return;
+    let id = 0;
+    const onDown = (e: PointerEvent) => {
+      if (e.button !== 0) { if (figure.current?.contains(e.target as Node)) e.preventDefault(); return; }
+      if (!figure.current?.contains(e.target as Node)) { stopTrick(); return; }
+      e.preventDefault();
+      mascot.current?.punch(e.clientX, e.clientY);
+      glove.current?.hit(e.clientX, e.clientY);
+      const pow = { id: ++id, x: e.clientX, y: e.clientY };
+      setPows((l) => [...l.slice(-3), pow]);
+      window.setTimeout(() => setPows((l) => l.filter((p) => p !== pow)), 450);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') stopTrick(); };
+    addEventListener('pointerdown', onDown, true);
+    addEventListener('keydown', onKey);
+    return () => { removeEventListener('pointerdown', onDown, true); removeEventListener('keydown', onKey); };
+  }, [boxing]);
+
   // Clic: triple clic (o Intro) → menú de trucos · en la nariz → estornuda · en el resto → se ríe y salta
   const onClick = (e: React.MouseEvent) => {
+    if (flags.current.box) return; // saco de boxeo: los golpes van aparte
     if (e.detail === 0 || e.detail >= 3) { openMenu(); return; }
     const hit = mascot.current?.tap(e.clientX, e.clientY) ?? 'body';
     if (hit === 'nose') runTrick('sneeze');
@@ -238,6 +305,7 @@ export default function Guide({ sections, lines, back, tricks, dressUp }: Props)
   };
   // Ratón encima: sorpresa y, la primera vez de la visita, la pista (se puede arrastrar y hacer trucos)
   const onHover = () => {
+    if (flags.current.box) return;
     sfx.surprise();
     if (flags.current.hinted || menu || busy) return;
     flags.current.hinted = true;
@@ -279,7 +347,7 @@ export default function Guide({ sections, lines, back, tricks, dressUp }: Props)
         className="g-figure"
         onClick={onClick}
         onMouseEnter={onHover}
-        onContextMenu={(e) => { e.preventDefault(); openMenu(); }}
+        onContextMenu={(e) => { e.preventDefault(); if (!flags.current.box) openMenu(); }}
         aria-label={`Alex — ${tricks.open}`}
         aria-haspopup="menu"
         aria-expanded={menu}
@@ -287,6 +355,7 @@ export default function Guide({ sections, lines, back, tricks, dressUp }: Props)
         <canvas ref={canvas} className="g-canvas" aria-hidden="true" />
       </button>
       {asleep && <div className="g-zzz" aria-hidden="true"><span>z</span><span>z</span><span>Z</span></div>}
+      {pows.map((p) => <PixelBurst key={p.id} x={p.x} y={p.y} />)}
       <div ref={hand} className="g-hand" aria-hidden="true"><PixelHand closed={grab} /></div>
     </div>
   );

@@ -9,7 +9,7 @@ const lines = t[lang].guide.contact.length;
 ---
 <section class="screen t-black no-cut" id="contact" style={`--lines:${lines}`}>
 <div class="stage contact">
-  <div class="inner wrap">
+  <div class="inner wrap" data-fit>
     <div class="main">
       <h2 class="reveal">{c.title}</h2>
       <p class="text reveal">{c.text}</p>
@@ -59,7 +59,9 @@ const lines = t[lang].guide.contact.length;
     .main { max-width: 100%; }
     .bottom { column-gap: 22px; }
     .text { margin-bottom: 24px; }
-    /* todo arriba y, abajo, libre la franja de la mascota (aquí 1,22 veces más grande): no tapa los enlaces */
-    .wrap { justify-content: flex-start; gap: 36px; padding-block: 5vh calc(var(--guide-zone) * 1.22 + 12px); }
+    /* todo arriba y, abajo, libre la franja de la mascota (aquí 1,4 veces más grande y en el centro) y su
+       bocadillo, que va encima de la cabeza: no tapan los enlaces. Si no cabe, se encoge ([data-fit]) */
+    .contact { padding-top: 5vh; padding-bottom: calc(var(--guide-zone) * 1.4 + 96px); }
+    .wrap { justify-content: flex-start; gap: 30px; padding-block: 0; }
   }
 </style>

@@ -1,0 +1,234 @@
+---
+// Trayectoria: CARTAS DE PRESENTACIÓN (la pantalla azul marino). Cada sitio por el que ha pasado Alex es una
+// carta; la mascota las reparte una a una, con cada frase: tiene el abanico en una mano y la siguiente en la
+// otra, y la lanza (coge impulso, estira el brazo y la suelta: sale de su mano, vuela girando boca abajo, se da la
+// vuelta y cae en el tapete). Cuando llega la siguiente, la anterior "pasa": gira hacia la mascota y forma un
+// abanico con las que ya han salido (se ve el número de la esquina de cada una; en móvil, el abanico se abre a los
+// dos lados para caber). La última está por descubrir ("¿Tu equipo?").
+// Todo va con el scroll (scripts/page.ts → cards(), mismas cuentas que los bocadillos de guide/useTour.ts, y los
+// tiempos del lanzamiento en mascot/deal.ts): el script mueve cada carta y le pasa a la mascota por dónde va el
+// reparto (evento 'guide-cards'); al soltarla, ella contesta dónde tenía la carta y la de la página sale de ahí.
+// TODO CON DITHERING: la carta es la MISMA que la de la mano de la mascota, solo que más grande. Dos capas iguales:
+//  · .dith: el dibujo de la carta en grises (papel, filete, palos, emblema, sombra) que el filtro de puntos
+//    (DitherDefs → #dith-card) pasa a tinta y papel, como el render de la mascota. El dorso es el mismo dibujo
+//    que el de la carta 3D (mascot/cardBack.ts): papel, campo oscuro con un enrejado en rombos y el sello con las
+//    iniciales.
+//  · .txt: encima, el número, la etiqueta, el sitio y el papel, nítidos (sin puntos).
+// Diseño propio, entre carta de baraja y tarjeta de visita: número y palo en dos esquinas, la etiqueta arriba a
+// la derecha, el emblema en medio (birrete = formación, maletín = trabajo, destello = lo que viene; iconos
+// vectoriales dibujados aquí, con su sombra de puntos) y el sitio y el papel abajo, alineados a la izquierda.
+// Medidas: título centrado arriba; la carta (--cw × --ch, 5:7) arriba a la derecha, con el tamaño justo para
+// que el abanico abierto quepa entero (en móvil, centrado y encima de la mascota). Textos en content.ts → path
+// y guide.experience.
+import { t, profile, type Lang, type StopKind } from '../i18n/content';
+import { BACK, lattice } from './mascot/cardBack';
+import { ROPA } from './mascot/look';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const p = t[lang].path;
+const lines = t[lang].guide.experience.length;
+const TILT = [-2, 1.5, -1, 2, -1.5, 0.8]; // cada carta cae un pelín torcida (grados)
+const initials = profile.name.split(' ').map((w) => w[0]).join('');
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+// Los palos (dibujos propios, en 48 × 48): f = forma rellena con borde · s = solo trazo · k = macizo en tinta
+const ICONS: Record<StopKind, string> = {
+  study: // birrete: el tablero en rombo, la copa debajo y la borla colgando
+    `<path class="f" d="M13 23v8c0 3.2 5 6.2 11 6.2s11-3 11-6.2v-8"/>` +
+    `<path class="f" d="M24 10.5 43.5 19.5 24 28.5 4.5 19.5Z"/>` +
+    `<path class="s" d="M24 19.5 37.5 24v8.5"/><path class="k" d="M35.6 32.5h3.8l1 5.5h-5.8z"/><circle class="k" cx="24" cy="19.5" r="2"/>`,
+  work: // maletín: el asa, el cuerpo con la tapa y el cierre
+    `<path class="s" d="M18 14.5v-3.5a2.5 2.5 0 0 1 2.5-2.5h7a2.5 2.5 0 0 1 2.5 2.5v3.5"/>` +
+    `<rect class="f" x="6" y="14.5" width="36" height="24.5" rx="4"/>` +
+    `<path class="s" d="M6 25h36"/><rect class="k" x="20.5" y="21.5" width="7" height="7" rx="1.6"/>`,
+  next: // destello: lo que viene
+    `<path class="f" d="M24 7.5C25.4 18.4 29.6 22.6 40.5 24 29.6 25.4 25.4 29.6 24 40.5 22.6 29.6 18.4 25.4 7.5 24 18.4 22.6 22.6 18.4 24 7.5Z"/>` +
+    `<path class="f" d="M38 5.5c.5 3.4 1.6 4.5 5 5-3.4.5-4.5 1.6-5 5-.5-3.4-1.6-4.5-5-5 3.4-.5 4.5-1.6 5-5Z"/>`,
+};
+/** El palo pequeño de las esquinas */
+const suit = (kind: StopKind) => `<svg class="ico" viewBox="0 0 48 48" aria-hidden="true">${ICONS[kind]}</svg>`;
+/** El emblema del centro: el palo con su sombra (un gris al 50 %, que con los puntos sale como un tablero) */
+const emblem = (kind: StopKind) => {
+  const shadow = ICONS[kind].replace(/class="(f|k)"/g, 'class="sh"').replace(/class="s"/g, 'class="sh-s"');
+  return `<svg class="ico" viewBox="0 0 48 48" aria-hidden="true">` +
+    `<g transform="translate(24 24) scale(.66) translate(-24 -24)"><g transform="translate(2.6 2.6)">${shadow}</g>${ICONS[kind]}</g></svg>`;
+};
+/** La cara (igual en las dos capas: en la de puntos se ve el dibujo y en la de encima, los textos) */
+const front = (s: { name: string; role: string; kind: StopKind }, num: string) => {
+  const idx = `<b>${num}</b>${suit(s.kind)}`;
+  return `<span class="idx">${idx}</span><span class="idx flip">${idx}</span>` +
+    `<span class="tag">${esc(p.kinds[s.kind])}</span>` +
+    `<span class="emblem">${emblem(s.kind)}</span>` +
+    `<span class="body"><strong class="name">${esc(s.name)}</strong><span class="role">${esc(s.role)}</span></span>`;
+};
+// El dorso: el mismo dibujo que la carta 3D de la mano (cardBack.ts), en una carta de 100 de ancho
+const BW = 100, BH = BW * BACK.ratio, u = (v: number) => +(v * BW).toFixed(2);
+const lat = lattice(BW, BH).map(([a, b, c, d]) => `M${a.toFixed(1)} ${b.toFixed(1)}L${c.toFixed(1)} ${d.toFixed(1)}`).join('');
+const back = (k: number) => `<svg viewBox="0 0 ${BW} ${BH}" preserveAspectRatio="none" aria-hidden="true">` +
+  `<defs><clipPath id="cb-${k}"><rect x="${u(BACK.m)}" y="${u(BACK.m)}" width="${BW - 2 * u(BACK.m)}" height="${BH - 2 * u(BACK.m)}" rx="${u(BACK.rf)}"/></clipPath></defs>` +
+  `<rect class="lt" width="${BW}" height="${BH}" rx="${u(BACK.r)}"/>` +
+  `<g clip-path="url(#cb-${k})"><rect width="${BW}" height="${BH}" fill="${ROPA.dorso}"/><path d="${lat}" fill="none" stroke="${ROPA.rombos}" stroke-width="${u(BACK.line)}"/></g>` +
+  `<circle class="lt" cx="${BW / 2}" cy="${BH / 2}" r="${u(BACK.seal + BACK.rim)}"/>` +
+  `<circle class="dk-s" cx="${BW / 2}" cy="${BH / 2}" r="${u(BACK.seal)}" fill="none" stroke-width="${u(BACK.ring)}"/>` +
+  `<text class="dk" x="${BW / 2}" y="${BH / 2 + 1}" text-anchor="middle" dominant-baseline="central" font-size="${u(BACK.font)}">${esc(initials)}</text></svg>`;
+---
+<section class="screen t-navy mascot-left" id="experience" style={`--lines:${lines}`} data-line="0">
+<div class="stage table" data-cards data-lines={lines}>
+  <header class="head reveal">
+    <h2>{p.title}</h2>
+  </header>
+
+  <ol class="deck">
+    {p.stops.map((s, k) => {
+      const num = s.kind === 'next' ? '?' : String(k + 1).padStart(2, '0');
+      return (
+        <li class:list={['card', s.kind]} style={`--k:${k};--t0:${TILT[k % TILT.length]}`}>
+          <div class="dith" aria-hidden="true">
+            <div class="turn">
+              <span class="shade" />
+              <span class="face front art" set:html={front(s, num)} />
+              <span class="face back art" set:html={back(k)} />
+            </div>
+          </div>
+          <div class="turn txt">
+            <article class="face front" set:html={front(s, num)} />
+          </div>
+        </li>
+      );
+    })}
+  </ol>
+</div>
+<div class="runway"></div>
+</section>
+
+<style>
+  #experience {
+    --title: clamp(2.2rem, 5.2vw, 7.5rem);
+    --band-top: calc(var(--pad) + var(--title) * 1.15 + 3.5svh); /* las cartas, por debajo del título… */
+    --room: calc(100svh - var(--band-top) - 5svh);                 /* …y el hueco para el abanico entero */
+    --fan-h: 1.36;   /* alto del abanico abierto (× el de la carta): con --fan y --pivot, la de más a la izquierda baja */
+    --ch: min(clamp(300px, 31vw, 600px), var(--room) / var(--fan-h)); /* alto de la carta: el abanico cabe entero */
+    --cw: calc(var(--ch) / 1.4);
+    --c: 75vw;       /* dónde cae la carta (su centro): a la derecha; el abanico se abre hacia la mascota */
+    --lift: .5;      /* del hueco que sobra, cuánto queda por encima (0 = pegada al título · .5 = centrada) */
+    --fan: 8;        /* grados que gira cada carta al pasar (el abanico, hacia la mascota) */
+    --pivot: .95;    /* el abanico gira alrededor de un punto por debajo de la carta (× su alto, desde el centro) */
+    --shift: 0;      /* 0 = el abanico crece hacia la mascota · .5 = se abre a los dos lados, centrado (móvil) */
+    --shade: 6;      /* px de la sombra de puntos (abajo a la derecha; mientras vuela, se va separando) */
+    /* El dibujo de la carta va en grises: el filtro de puntos solo mira lo claro que es cada cosa (no son colores
+       de la página: #000 = tinta maciza y #fff = papel limpio, igual que en la carta 3D de la mascota) */
+    --d-ink: #000; --d-paper: #fff;
+    --d-line: #8a8a8a;  /* filete y aros finos: una línea de puntos */
+    --d-disc: #ececec;  /* el fondo del emblema: puntos sueltos */
+    --d-shadow: #808080; /* sombras: un tablero (mitad tinta, mitad papel) */
+  }
+  .table { height: 100vh; height: 100svh; padding: var(--pad); overflow: hidden; }
+  .head { position: relative; z-index: 1; display: flex; justify-content: center; text-align: center; }
+  h2 { font-size: var(--title); }
+
+  /* ── El mazo: cada carta en su sitio (en píxeles enteros: los puntos, nítidos); el script la mueve ── */
+  .deck { list-style: none; margin: 0; padding: 0; }
+  .card {
+    position: absolute; z-index: calc(2 + var(--k));
+    left: calc(var(--c) - var(--cw) / 2);
+    left: round(calc(var(--c) - var(--cw) / 2), 1px);
+    top: calc(var(--band-top) + max(0px, var(--room) - var(--ch) * var(--fan-h)) * var(--lift));
+    top: round(calc(var(--band-top) + max(0px, var(--room) - var(--ch) * var(--fan-h)) * var(--lift)), 1px);
+    width: var(--cw); height: var(--ch);
+    will-change: transform, opacity;
+  }
+  /* la capa de puntos: el filtro va aquí, que solo se traslada; el giro y el tamaño, por dentro (.turn) */
+  .dith { position: absolute; inset: 0; filter: url(#dith-card); }
+  .turn { position: absolute; inset: 0; container-type: inline-size; will-change: transform; } /* medidas en cqw = ancho de la carta */
+  .face { position: absolute; inset: 0; border-radius: 5.5cqw; overflow: hidden; }
+  .card[data-back] .front, .card:not([data-back]) .back { visibility: hidden; }
+  /* la sombra: la silueta en gris al 50 % (sale como un tablero); el script la separa abajo a la derecha */
+  .shade { position: absolute; inset: 0; border-radius: 5.5cqw; background: var(--d-ink); opacity: .5; }
+
+  /* ── Cara ── */
+  .front { --tone: #8c8c8c; } /* el relleno del palo, en gris: formación más oscuro… */
+  .work .front { --tone: #c8c8c8; } /* …trabajo más claro */
+  .next .front { --tone: var(--d-paper); }
+  .art.front { background: var(--d-paper); }
+  .art.front::before {
+    content: ''; position: absolute; inset: 4cqw; border-radius: 3cqw; pointer-events: none;
+    border: max(1px, .6cqw) solid var(--d-line);
+  }
+  /* la luz: como la de la mascota, de arriba a la izquierda (en la esquina de abajo a la derecha salen algunos
+     puntos; en la cara, solo en el borde, que los textos se lean limpios) */
+  .art::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(150deg, rgb(255 255 255 / 0) 62%, rgb(0 0 0 / .1));
+  }
+  .art.front::after { background: linear-gradient(150deg, rgb(255 255 255 / 0) 84%, rgb(0 0 0 / .09)); }
+  /* los palos: la forma rellena de gris, con borde de tinta */
+  .face :global(.ico) { display: block; overflow: visible; }
+  .face :global(.ico .f) { fill: var(--tone); stroke: var(--d-ink); stroke-width: 2.6; stroke-linejoin: round; }
+  .face :global(.ico .s) { fill: none; stroke: var(--d-ink); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .face :global(.ico .k) { fill: var(--d-ink); }
+  .face :global(.ico .sh) { fill: var(--d-shadow); }
+  .face :global(.ico .sh-s) { fill: none; stroke: var(--d-shadow); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* número y palo en la esquina de arriba (y, girados, en la de abajo) */
+  .face :global(.idx) { position: absolute; top: 8cqw; left: 8.5cqw; display: flex; flex-direction: column; align-items: center; gap: 2cqw; }
+  .face :global(.idx b) { font: 700 10cqw / .85 var(--display); letter-spacing: -.04em; }
+  .face :global(.idx .ico) { width: 8.5cqw; }
+  .face :global(.idx.flip) { top: auto; left: auto; bottom: 8cqw; right: 8.5cqw; rotate: 180deg; }
+  /* la etiqueta (Formación / Trabajo / Próximamente), arriba a la derecha */
+  .face :global(.tag) {
+    position: absolute; top: 9cqw; right: 8.5cqw; display: flex; align-items: center; gap: 2cqw;
+    font: 700 max(3.4cqw, 8px) / 1 var(--mono); letter-spacing: .16em; text-transform: uppercase;
+  }
+  .face :global(.tag)::before { content: ''; width: 2.6cqw; height: 2.6cqw; border-radius: 50%; background: var(--tone); box-shadow: 0 0 0 1px var(--d-ink); }
+  /* el emblema: el palo grande sobre un círculo con puntos sueltos y un aro de tinta */
+  .face :global(.emblem) {
+    position: absolute; left: 50%; top: 25cqw; translate: -50% 0; width: 46cqw; aspect-ratio: 1;
+    display: grid; place-items: center; border-radius: 50%; background: var(--d-disc);
+    box-shadow: 0 0 0 max(1.5px, .6cqw) var(--d-ink), 0 0 0 2.4cqw var(--d-paper), 0 0 0 calc(2.4cqw + max(1px, .5cqw)) var(--d-line);
+  }
+  .face :global(.emblem .ico) { width: 100%; }
+  /* el sitio y el papel, abajo a la izquierda (deja libre la esquina de abajo) */
+  .face :global(.body) { position: absolute; left: 9cqw; right: 21cqw; bottom: 10cqw; text-align: left; }
+  .face :global(.body)::before { content: ''; display: block; width: 9cqw; height: 2px; margin-bottom: 3.4cqw; background: var(--ink-dark); }
+  .face :global(.name) { display: block; font: 600 9.4cqw / 1.02 var(--display); letter-spacing: -.03em; text-wrap: balance; }
+  .face :global(.role) { display: block; margin-top: 2.6cqw; font: max(4.4cqw, 9.5px) / 1.25 var(--mono); }
+
+  /* La que falta ("¿Tu equipo?"): marco punteado y el destello en blanco */
+  .next .art.front::before { border-style: dashed; border-color: var(--d-ink); }
+  .next .face :global(.emblem) { background: var(--d-paper); box-shadow: 0 0 0 max(1.5px, .6cqw) var(--d-ink), 0 0 0 2.4cqw var(--d-paper); outline: max(1.5px, .6cqw) dashed var(--d-ink); outline-offset: 4.2cqw; }
+
+  /* Las dos capas: en la de puntos, solo el dibujo (los textos, invisibles pero en su sitio) · en la de encima,
+     solo los textos, nítidos */
+  .art :global(:is(.idx b, .tag, .body)) { color: transparent; }
+  .art :global(.body)::before { visibility: hidden; }
+  .txt .front { color: var(--ink-dark); --soft: color-mix(in srgb, var(--ink-dark) 62%, transparent); }
+  .txt .front :global(:is(.ico, .emblem)) { visibility: hidden; }
+  .txt .front :global(.tag) { color: var(--soft); }
+  .txt .front :global(.tag)::before { visibility: hidden; }
+  .txt .front :global(.role) { color: var(--soft); }
+
+  /* ── Dorso: el mismo dibujo que la carta de la mano de la mascota (cardBack.ts) ── */
+  .back :global(svg) { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .back :global(.lt) { fill: var(--d-paper); }
+  .back :global(.dk) { fill: var(--d-ink); font-family: var(--display); font-weight: 700; }
+  .back :global(.dk-s) { stroke: var(--d-ink); }
+
+  /* Sin JS: las cartas en fila, boca arriba */
+  :global(html:not(.js)) .table { height: auto; overflow: visible; }
+  :global(html:not(.js)) .deck { display: flex; flex-wrap: wrap; gap: 24px; margin-top: 4vh; }
+  :global(html:not(.js)) .card { position: relative; left: auto; top: auto; }
+
+  /* ── Móvil: el abanico centrado, abierto a los dos lados, en el hueco entre el título y la mascota.
+        Los puntos, de 1 px (como los de la mascota en móvil) ── */
+  @media (max-width: 720px) {
+    #experience {
+      --title: clamp(1.9rem, 8vw, 3rem);
+      --band-top: calc(var(--pad) + var(--title) * 1.15 + 14px);
+      --room: calc(100svh - var(--band-top) - var(--guide-zone) - 10px);
+      --fan-h: 1.13;
+      --ch: min(100vw * .6, 380px, var(--room) / var(--fan-h));
+      --c: 50vw; --lift: .5; --fan: 6; --pivot: .95; --shift: .5; --shade: 4;
+    }
+    .dith { filter: url(#dith-card-sm); }
+  }
+</style>

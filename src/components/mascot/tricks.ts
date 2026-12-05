@@ -12,13 +12,13 @@ export type Trick = (typeof TRICK_NAMES)[number];
 
 // dur: lo que dura (s) · lines: en qué segundo sale cada frase (tantas como frases tenga en content.ts)
 export const TRICK_TIME: Record<Trick, { dur: number; lines: number[] }> = {
-  dance: { dur: 4.2, lines: [0] },
+  dance: { dur: 5.2, lines: [0] },
   fly: { dur: 3.6, lines: [0] },
   peekaboo: { dur: 3.4, lines: [1.5] },
   sneeze: { dur: 3, lines: [0, 1.45] },
-  punch: { dur: 4.4, lines: [0] },
+  punch: { dur: 0, lines: [0] }, // saco de boxeo: sin fin, hasta que haces clic fuera de la mascota (Guide.tsx)
   vanish: { dur: 3.4, lines: [0] },
-  pose: { dur: 3.8, lines: [0] },
+  pose: { dur: 2.6, lines: [0] },
   sulk: { dur: 4.4, lines: [0] },
   panic: { dur: 3.2, lines: [0] },
   hiccup: { dur: 3.4, lines: [0] },

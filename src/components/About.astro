@@ -2,7 +2,7 @@
 // Párrafo que se va "rellenando" palabra a palabra al hacer scroll (scripts/page.ts: [data-fill]).
 // Aquí la mascota no tiene bocadillos: lo "dice" ella (mueve la boca y marca el ritmo con el dedo).
 // En escritorio el relleno espera a que la mascota haya llegado a su sitio (data-guide-arrived, lo pone
-// guide/useTour.ts); en móvil la sección no se queda fija y se rellena mientras pasa (como sebg.ch).
+// guide/useTour.ts); en móvil es una franja corta que no se queda fija y se rellena mientras pasa (como sebg.ch).
 import { t, highlight, type Lang } from '../i18n/content';
 interface Props { lang: Lang }
 const { lang } = Astro.props;
@@ -34,12 +34,14 @@ const words = highlight(a.paragraph).flatMap((p) =>
   .w { color: color-mix(in srgb, var(--text) 22%, transparent); transition: color .35s ease; }
   .w.on { color: var(--text); }
   .w.hl.on { color: var(--accent); }
-  /* Móvil (como sebg.ch): no se queda fija, lo cuenta rápido y sin pararse (scripts/page.ts → fillWords);
-     el párrafo, por encima de la franja de la mascota */
+  /* Móvil (como sebg.ch): una franja corta, solo el párrafo con un poco de aire, que no se queda fija; se rellena
+     mientras pasa por encima de la mascota (scripts/page.ts → fillWords), justo cuando ésta baja del inicio
+     encogiéndose: lo "dice" de camino. Al ser más baja que media pantalla, el guía pasa de largo por ella sin
+     pararse (guide/useTour.ts suma los cruces de cada sección) */
   @media (max-width: 720px) {
     .layout { grid-template-columns: 1fr; }
-    .fill { grid-column: 1; font-size: clamp(1.25rem, 5.6vw, 1.9rem); }
-    .about { position: relative; align-items: center; padding-bottom: calc(var(--guide-zone) + 12px); }
+    .fill { grid-column: 1; font-size: clamp(1.05rem, 4.8vw, 1.45rem); line-height: 1.2; }
+    .about { position: relative; align-items: center; min-height: 0; padding: max(68px, 9.5svh) max(28px, 7vw); } /* el párrafo en medio, con aire */
     .runway { display: none; }
   }
   @media (prefers-reduced-motion: reduce) { .w { transition: none; } }

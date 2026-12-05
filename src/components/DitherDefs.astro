@@ -10,7 +10,11 @@
 //    filter: url(#dither)           → dithering del canal alfa de cualquier elemento (mantiene su color)
 //    filter: url(#ds-ink)           → el elemento + su sombra en tablero de puntos (tinta oscura)
 //    filter: url(#ds-soft)          → igual, con tinta gris (para fondos negros)
+//    filter: url(#dith-card)        → las cartas de la trayectoria: CADA píxel pasa a tinta o papel según lo claro
+//                                     que sea (y el alfa, a puntos), con la tinta y el papel de la mascota: la misma
+//                                     carta que la de su mano. Puntos de 2 px (#dith-card-sm: de 1 px, en móvil)
 // ─────────────────────────────────────────────────────────────
+import { COLORES } from './mascot/look';
 const BAYER = [
   [0, 8, 2, 10],
   [12, 4, 14, 6],
@@ -18,13 +22,19 @@ const BAYER = [
   [15, 7, 13, 5],
 ];
 const PX = 2; // cada "píxel" del dithering mide 2×2 px de pantalla
+/** La matriz de umbrales en una imagen (el alfa de cada cuadro es su umbral), con cuadros de px × px */
+const bayerTile = (px: number) => {
+  const rects = BAYER.flatMap((row, y) =>
+    row.map((v, x) => `<rect x='${x * px}' y='${y * px}' width='${px}' height='${px}' fill-opacity='${((v + 0.5) / 16).toFixed(4)}'/>`),
+  ).join('');
+  return `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns='http://www.w3.org/2000/svg' width='${BAYER.length * px}' height='${BAYER.length * px}' shape-rendering='crispEdges'>${rects}</svg>`,
+  )}`;
+};
 const tile = BAYER.length * PX;
-const rects = BAYER.flatMap((row, y) =>
-  row.map((v, x) => `<rect x='${x * PX}' y='${y * PX}' width='${PX}' height='${PX}' fill-opacity='${((v + 0.5) / 16).toFixed(4)}'/>`),
-).join('');
-const bayer = `data:image/svg+xml,${encodeURIComponent(
-  `<svg xmlns='http://www.w3.org/2000/svg' width='${tile}' height='${tile}' shape-rendering='crispEdges'>${rects}</svg>`,
-)}`;
+const bayer = bayerTile(PX);
+// las cartas: como la mascota, puntos de 2 px en escritorio y de 1 px en móvil (Mascot.ts → PIX_WIDE / PIX_NARROW)
+const cardDither = [{ id: 'dith-card', px: 2 }, { id: 'dith-card-sm', px: 1 }];
 
 // Sombra (como sebg.ch): la silueta desplazada abajo-derecha, rellena con un tablero
 // de ajedrez de cuadros de 2 px (mitad puntos, mitad hueco). Bordes nítidos, sin degradado.
@@ -48,6 +58,25 @@ const checker = `data:image/svg+xml,${encodeURIComponent(
       <feComposite in="SourceGraphic" in2="m" operator="in" result="c" />
       <feComponentTransfer in="c"><feFuncA type="linear" slope="64" intercept="0" /></feComponentTransfer>
     </filter>
+
+    <!-- Dithering de la luz (las cartas de la trayectoria): luminancia → tinta o papel; alfa → puntos.
+         Margen grande: la carta gira y su sombra va por dentro (lo de fuera del filtro no se pinta) -->
+    {cardDither.map((d) => (
+      <filter id={d.id} x="-45%" y="-25%" width="190%" height="150%" color-interpolation-filters="sRGB">
+        <feImage href={bayerTile(d.px)} x="0" y="0" width={BAYER.length * d.px} height={BAYER.length * d.px} result="b" />
+        <feTile in="b" result="bt" />
+        <feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  .2126 .7152 .0722 0 0" result="lum" />
+        <feComposite in="lum" in2="bt" operator="arithmetic" k2="1" k3="-1" k4="0.5" result="ld" />
+        <feComponentTransfer in="ld" result="pm"><feFuncA type="discrete" tableValues="0 1" /></feComponentTransfer>
+        <feComposite in="SourceAlpha" in2="bt" operator="arithmetic" k2="1" k3="-1" k4="0.5" result="ad" />
+        <feComponentTransfer in="ad" result="am"><feFuncA type="discrete" tableValues="0 1" /></feComponentTransfer>
+        <feFlood flood-color={COLORES.tinta} result="ink" />
+        <feFlood flood-color={COLORES.papel} result="pap" />
+        <feComposite in="pap" in2="pm" operator="in" result="pd" />
+        <feMerge result="ip"><feMergeNode in="ink" /><feMergeNode in="pd" /></feMerge>
+        <feComposite in="ip" in2="am" operator="in" />
+      </filter>
+    ))}
 
     {shadows.map((s) => (
       <filter id={s.id} x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB">

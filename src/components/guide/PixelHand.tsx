@@ -5,6 +5,7 @@
 //   · cerrada: agarrando (se ven los nudillos) y el pulgar doblado
 //  Se usa en la entrada al cargar (trae a la mascota) y como cursor encima de
 //  ella (handCursor → CSS "cursor").
+//  Aquí también el "¡pum!" del saco de boxeo, que sale donde le das (PixelBurst).
 // ─────────────────────────────────────────────────────────────
 import { COLORES } from '../mascot/look';
 
@@ -83,3 +84,19 @@ export default function PixelHand({ closed }: { closed: boolean }) {
 
 /** Proporción de la mano (alto / ancho) */
 export const HAND_RATIO = H / W;
+
+// "¡Pum!" del saco de boxeo: 8 rayos de puntos alrededor del golpe (el puño en 3D es guide/boxGlove.ts)
+const BURST = 21, C = 10;
+const RAYS = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]]
+  .flatMap(([dx, dy]) => [6, 7, 8].map((d) => `M${C + dx * d} ${C + dy * d}h1v1h-1z`)).join('');
+
+/** Golpe del saco de boxeo en (x, y) */
+export function PixelBurst({ x, y }: { x: number; y: number }) {
+  return (
+    <span className="g-pow" style={{ left: x, top: y }} aria-hidden="true">
+      <svg viewBox={`0 0 ${BURST} ${BURST}`} shapeRendering="crispEdges">
+        <path fill="currentColor" d={RAYS} />
+      </svg>
+    </span>
+  );
+}

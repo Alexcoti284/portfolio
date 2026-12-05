@@ -20,6 +20,9 @@
 //    (y las de antes) llevan data-guide-arrived y se avisa con 'guide-reach'.
 //    Lo usa el párrafo de "Sobre mí" para no empezar a rellenarse antes.
 //
+//  · SALTOS: si el scroll da un salto de golpe (el botón "Hablemos" del inicio, Inicio / Fin…), la
+//    mascota y los bocadillos se colocan en el acto, sin recorrer todo el camino.
+//
 //  · ROPA: al llegar a una sección se pone la suya (WEAR) y al irse se la quita.
 //    Una sección puede cambiar la pose con data-pose (la 404, al acabar el juego).
 // ─────────────────────────────────────────────────────────────
@@ -34,12 +37,12 @@ export type TourBubble = { key: string; sec: number; line: number; typed: number
 type Life = { o: number; e: number; y: number }; // opacidad · cuánto está aún dentro de la mascota (1 → 0) · subida en px
 
 // Qué hace la mascota en cada sección (el resto: gestos de explicar, 'point') y su tamaño (1 = normal).
-// Solo saluda con la mano en el inicio (y en la 404, que es su propia página). En "Sobre mí" lo cuenta ella
-// En la trayectoria va en una vagoneta y señala los letreros ('ride')
-const ACT: Record<string, MascotPose> = { top: 'wave', about: 'tell', experience: 'ride', stack: 'idle', notfound: 'wave' };
+// Solo saluda con la mano en el inicio (y en la 404, que es su propia página). En "Sobre mí" lo cuenta ella y en
+// la trayectoria reparte las cartas ('deal': el abanico en una mano y la siguiente en la otra)
+const ACT: Record<string, MascotPose> = { top: 'wave', about: 'tell', experience: 'deal', stack: 'idle', notfound: 'wave' };
 const SIZE: Record<string, number> = { top: 1.22, contact: 1.22, notfound: 1.22 };
-// en móvil, bocadillos más altos (--lift): en la trayectoria, por encima de la vagoneta (Metro.astro)
-const LIFT: Record<string, number> = { experience: 1 };
+// en móvil, donde va en el centro (inicio, contacto y 404), un poco más grande
+const SIZE_NARROW: Record<string, number> = { top: 1.4, contact: 1.4, notfound: 1.4 };
 // Ropa de cada sección: corbata en la trayectoria, auriculares en la consola y gorro de pescador en la app de pesca
 const WEAR: Record<string, OutfitName[]> = { experience: ['tie'], console: ['phones'], fishing: ['hat'] };
 
@@ -113,13 +116,16 @@ export function useTour({ sections, lines, root, mascot, onNewLine, wardrobe = t
       if (!g) return;
       const from = Math.min(n - 1, Math.floor(p)), to = Math.min(n - 1, from + 1), m = p - from;
       const a = sections[from], b = sections[to];
-      if (pair !== `${from}>${to}`) { pair = `${from}>${to}`; g.dataset.from = a.side; g.dataset.to = b.side; }
+      if (pair !== `${from}>${to}`) { // de qué sección a cuál (en móvil, algunas la ponen en el centro: Guide.css)
+        pair = `${from}>${to}`;
+        Object.assign(g.dataset, { from: a.side, to: b.side, fromId: a.id, toId: b.id });
+      }
       const cm = (a.side === 'corner' ? 1 - m : 0) + (b.side === 'corner' ? m : 0); // dentro del círculo de tecnologías
-      const fs = (SIZE[a.id] ?? 1) + ((SIZE[b.id] ?? 1) - (SIZE[a.id] ?? 1)) * m;
+      const S = narrow.matches ? SIZE_NARROW : SIZE;
+      const fs = (S[a.id] ?? 1) + ((S[b.id] ?? 1) - (S[a.id] ?? 1)) * m;
       g.style.setProperty('--m', m.toFixed(4));
       g.style.setProperty('--cm', cm.toFixed(4));
       g.style.setProperty('--fs', fs.toFixed(4));
-      g.style.setProperty('--lift', ((LIFT[a.id] ?? 0) + ((LIFT[b.id] ?? 0) - (LIFT[a.id] ?? 0)) * m).toFixed(4));
       const now = m < 0.5 ? a : b, nowEl = els[m < 0.5 ? from : to];
       mascot.current?.set({ side: now.side, pose: (nowEl?.dataset.pose as MascotPose) || (ACT[now.id] ?? 'point') });
       mascot.current?.frame(cm);
@@ -170,14 +176,22 @@ export function useTour({ sections, lines, root, mascot, onNewLine, wardrobe = t
     const update = () => {
       ticking = false;
       const mid = innerHeight * 0.5;
+      const jump = jumped;
+      jumped = false;
+      if (jump) shown.current.clear(); // tras un salto, los bocadillos aparecen ya en su sitio
 
       // Sección activa (la última cuyo borde de arriba ya ha pasado la mitad) y avance hacia la siguiente
       let act = 0;
       els.forEach((el, i) => { if (el && el.getBoundingClientRect().top <= mid) act = i; });
       const next = els[act + 1];
       const m = next ? smooth((innerHeight - next.getBoundingClientRect().top) / mid) : 0;
-      pTo = reduced ? Math.round(act + m) : act + m;
-      if (pNow < 0) { pNow = pTo; place(pNow, 0); } // al cargar: ya en su sitio
+      // Posición: la suma de lo que ha subido cada sección (de abajo a la mitad de la pantalla). Con secciones
+      // altas es act + m; con una corta (en móvil, "Sobre mí") dos cruces se solapan y la mascota pasa de largo
+      // por ella sin dar ningún salto
+      let pos = 0;
+      for (let i = 1; i < n; i++) { const el = els[i]; if (el) pos += smooth((innerHeight - el.getBoundingClientRect().top) / mid); }
+      pTo = reduced ? Math.round(pos) : pos;
+      if (pNow < 0 || jump) { pNow = pTo; pVel = 0; place(pNow, 0); } // al cargar (o tras un salto): ya en su sitio
 
       // Bocadillos vivos: los de la sección activa y la anterior (su última frase aún se está yendo)
       const live: TourBubble[] = [];
@@ -232,7 +246,7 @@ export function useTour({ sections, lines, root, mascot, onNewLine, wardrobe = t
     };
 
     // Inclinación según la velocidad del scroll, con un muelle que la devuelve a 0
-    let lastY = scrollY, awayY = scrollY, push = 0, tilt = 0, tilting = 0, ticking = false;
+    let lastY = scrollY, awayY = scrollY, push = 0, tilt = 0, tilting = 0, ticking = false, jumped = false;
     const spring = () => {
       push *= 0.82;
       tilt += (push - tilt) * 0.2;
@@ -240,12 +254,16 @@ export function useTour({ sections, lines, root, mascot, onNewLine, wardrobe = t
       tilting = Math.abs(tilt) > 0.02 || Math.abs(push) > 0.02 ? requestAnimationFrame(spring) : 0;
     };
     const onScroll = () => {
+      const dy = scrollY - lastY;
+      lastY = scrollY;
+      // un salto de golpe (el botón "Hablemos", Inicio / Fin, la barra de scroll): la mascota y los bocadillos
+      // se colocan en el acto, sin recorrer todo el camino (como sebg.ch)
+      if (Math.abs(dy) > innerHeight * 1.2) jumped = true;
       if (!ticking) { ticking = true; requestAnimationFrame(update); }
       // si sigues bajando o subiendo con el menú de trucos abierto (o durante un truco), se cierra y sigue el recorrido
       if (Math.abs(scrollY - awayY) > 40) { awayY = scrollY; dispatchEvent(new Event('guide-scroll-away')); }
-      if (reduced) return;
-      push = Math.max(-TILT, Math.min(TILT, push - (scrollY - lastY) * 0.06)); // bajar → izquierda · subir → derecha
-      lastY = scrollY;
+      if (reduced || jumped) return;
+      push = Math.max(-TILT, Math.min(TILT, push - dy * 0.06)); // bajar → izquierda · subir → derecha
       if (!tilting) tilting = requestAnimationFrame(spring);
     };
     addEventListener('scroll', onScroll, { passive: true });

@@ -7,7 +7,8 @@
 //  que cogerla (arrastrar) y lanzársela (o dejársela) en la cabeza: se la
 //  vuelve a poner con un "pop". Con todo puesto da las gracias y señala el
 //  botón de volver al inicio. Si la agitas (la arrastras adelante y atrás
-//  rápido), se le vuelve a caer lo que lleve puesto.
+//  rápido), se le vuelve a caer lo que lleve puesto. Y si estornuda (clic en
+//  la nariz), con el "¡achís!" le sale todo volando: sneeze() desde Guide.tsx.
 //
 //  La ropa voladora se pinta en su propio lienzo, encima de todo y sin recibir
 //  el ratón (se coge mirando a qué distancia está el puntero), con el mismo
@@ -36,11 +37,17 @@ interface Opts {
   onLost: () => void;
 }
 
-const PIX = 2;          // cada punto del dithering: 2×2 px (como la mascota)
+// cada punto del dithering: 2×2 px en escritorio y 1×1 en móvil (como la mascota, Mascot.ts)
+const narrow = () => matchMedia('(max-width: 720px)').matches;
+const pix = () => (narrow() ? 1 : 2);
 const SHED_AT = 1900;   // ms desde que sale hasta que se le cae la ropa
+const SPEED = 950;      // px/s: con lo que sale volando (más un poco al azar)
+const DRAG = 1.1;       // lo que frena en el aire (por segundo): más bajo = vuela más lejos
 const DRIFT = 50;       // px/s: lo que flota cuando ya ha frenado
 const CATCH = 1.45;     // radio de acierto alrededor de la cabeza, en unidades del muñeco
-const MAX_THROW = 1800; // px/s: tope al lanzarla
+const MAX_THROW = 2400; // px/s: tope al lanzarla
+// en móvil, la ropa que vuela va un poco más pequeña (el gorro, sobre todo: se veía enorme)
+const FLY_NARROW: Partial<Record<OutfitName, number>> = { hat: 0.68 };
 const BOUNCE = 0.7;     // lo que conserva al rebotar en un borde
 // con "reducir movimiento": dónde se queda cada prenda (fracción de la pantalla), en escritorio y en móvil
 const STILL_WIDE = [[0.57, 0.66], [0.53, 0.2], [0.6, 0.42], [0.68, 0.17]];
@@ -48,6 +55,7 @@ const STILL_NARROW = [[0.3, 0.46], [0.76, 0.42], [0.7, 0.56], [0.22, 0.58]];
 
 type Piece = {
   name: OutfitName; obj: THREE.Group;
+  k: number;    // su tamaño en vuelo (1 = el que tiene puesta)
   r: number;    // radio para cogerla (px)
   m: number;    // lo que mide desde el centro hasta el borde (px): no se sale de la pantalla
   x: number; y: number; vx: number; vy: number;
@@ -91,12 +99,13 @@ export function dressUp({ mascot, reduced, say, lost, thanks, cursor, onDone, on
     const unit = mascot.anchor('head').unit;
     for (const p of pieces) {
       p.obj.position.set(p.x, -p.y, 0);
-      p.obj.scale.setScalar(unit * (p === held ? 1.08 : 1));
+      p.obj.scale.setScalar(unit * p.k * (p === held ? 1.08 : 1));
     }
     dither.render(scene, camera, fx, t0);
   };
   const resize = () => {
     W = innerWidth; H = innerHeight;
+    const PIX = pix();
     const w = Math.max(2, Math.round(W / PIX)), h = Math.max(2, Math.round(H / PIX));
     renderer.setSize(w, h, false);
     dither.setSize(w, h);
@@ -106,10 +115,11 @@ export function dressUp({ mascot, reduced, say, lost, thanks, cursor, onDone, on
     draw();
   };
 
-  // ── Se le cae la ropa: cada prenda sale de donde la lleva, hacia arriba y hacia fuera (o hacia donde la agitas) ──
-  const shed = (dx = 0, dy = 0) => {
-    if (!worn.length) return;
-    if (!dx && !dy) mascot.startle();
+  // ── Se le cae la ropa: cada prenda sale de donde la lleva, hacia arriba y hacia fuera (o hacia donde la agitas).
+  //    Con un estornudo (line), sin susto, más fuerte y diciendo esa frase en vez de la de siempre ──
+  const shed = ({ dx = 0, dy = 0, line = '' } = {}) => {
+    if (!worn.length) return false;
+    if (!dx && !dy && !line) mascot.startle();
     sfx.whoosh();
     const len = Math.hypot(dx, dy), push = len > 0 ? { x: dx / len, y: dy / len } : null;
     worn.forEach((name, i) => {
@@ -118,16 +128,17 @@ export function dressUp({ mascot, reduced, say, lost, thanks, cursor, onDone, on
       obj.visible = true;
       obj.scale.setScalar(1);
       const size = new THREE.Box3().setFromObject(obj).getSize(new THREE.Vector3());
-      const half = (Math.max(size.x, size.y, size.z) / 2) * a.unit;
+      const k = narrow() ? FLY_NARROW[name] ?? 0.9 : 1;
+      const half = (Math.max(size.x, size.y, size.z) / 2) * a.unit * k;
       obj.quaternion.copy(a.q);
       scene.add(obj);
       // en abanico hacia arriba; si la agitas, sobre todo hacia donde iba la mano
       const ang = -Math.PI / 2 + (i - (worn.length - 1) / 2) * 0.6 + (Math.random() - 0.5) * 0.3;
-      const sp = 600 + Math.random() * 250;
+      const sp = (SPEED + Math.random() * 350) * (line ? 1.25 : 1);
       let vx = Math.cos(ang) * sp - 180, vy = Math.sin(ang) * sp;
       if (push) { vx = vx * 0.5 + push.x * sp; vy = vy * 0.5 + push.y * sp - 200; }
       const p: Piece = {
-        name, obj, r: Math.max(34, half * 0.8), m: half * 0.85,
+        name, obj, k, r: Math.max(34, half * 0.8), m: half * 0.85,
         x: a.x, y: a.y, vx: reduced ? 0 : vx, vy: reduced ? 0 : vy,
         w: new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(reduced ? 0 : 3 + Math.random() * 2),
         age: 0, seed: Math.random() * 100, touched: false,
@@ -142,11 +153,13 @@ export function dressUp({ mascot, reduced, say, lost, thanks, cursor, onDone, on
     worn = [];
     mascot.wear([], true);
     if (done) { done = false; onLost(); }
-    setTimeout(() => { if (!dead && !worn.length) say(lost); }, reduced ? 0 : 600);
+    if (line) say(line);
+    else setTimeout(() => { if (!dead && !worn.length) say(lost); }, reduced ? 0 : 600);
     draw();
     loop();
+    return true;
   };
-  mascot.onShake((dx, dy) => { if (!dead) shed(dx, dy); });
+  mascot.onShake((dx, dy) => { if (!dead) shed({ dx, dy }); });
 
   // ── Coger y lanzar (el lienzo no recibe el ratón: se mira qué prenda hay debajo del puntero) ──
   const pick = (x: number, y: number) => {
@@ -239,7 +252,7 @@ export function dressUp({ mascot, reduced, say, lost, thanks, cursor, onDone, on
       p.age += dt;
       if (p !== held && !reduced) {
         const v = Math.hypot(p.vx, p.vy);
-        if (v > DRIFT) { const k = Math.exp(-dt * 1.6); p.vx *= k; p.vy *= k; } // frena hasta ir a la deriva
+        if (v > DRIFT) { const k = Math.exp(-dt * DRAG); p.vx *= k; p.vy *= k; } // frena hasta ir a la deriva
         // un poco de "corriente" para que nunca se quede quieta del todo
         p.vx += Math.sin(p.age * 0.7 + p.seed) * 22 * dt;
         p.vy += Math.cos(p.age * 0.53 + p.seed * 1.3) * 22 * dt;
@@ -278,7 +291,9 @@ export function dressUp({ mascot, reduced, say, lost, thanks, cursor, onDone, on
   resize();
   timer = window.setTimeout(() => shed(), reduced ? 600 : SHED_AT);
 
-  return () => {
+  /** estornuda: si lleva algo puesto, se le vuela y dice `line` (devuelve si se le ha volado algo) */
+  const sneeze = (line: string) => !dead && shed({ line });
+  const stop = () => {
     if (dead) return;
     dead = true;
     clearTimeout(timer);
@@ -299,4 +314,5 @@ export function dressUp({ mascot, reduced, say, lost, thanks, cursor, onDone, on
     dither.dispose();
     canvas.remove();
   };
+  return { stop, sneeze };
 }

@@ -8,6 +8,7 @@
 // ─────────────────────────────────────────────────────────────
 import { sfx } from '../../lib/sound';
 import type { Trick } from './tricks';
+import { THROW } from './deal';
 
 // ── Utilidades ──
 export const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
@@ -21,12 +22,12 @@ export const easeOutBack = (k: number) => { const c = 1.7; return 1 + (c + 1) * 
 
 // ── Tipos ──
 /** Brazo: giro del hombro (x adelante/atrás, y, z abrir hacia fuera), del codo (ex, ez) y de la muñeca
- *  (wy = girarla sobre sí misma · wz = doblarla de lado, como al decir adiós) */
-export interface Arm { x: number; y: number; z: number; ex: number; ez: number; wy?: number; wz?: number }
-export type Hand = 'open' | 'wave' | 'point' | 'peace' | 'fist' | 'glove'; // wave = abierta con los dedos separados
-export type Eyes = 'open' | 'happy' | 'closed' | 'winkL' | 'winkR';
+ *  (wx = doblarla hacia delante o atrás · wy = girarla sobre sí misma · wz = doblarla de lado, como al decir adiós) */
+export interface Arm { x: number; y: number; z: number; ex: number; ez: number; wx?: number; wy?: number; wz?: number }
+export type Hand = 'open' | 'wave' | 'point' | 'peace' | 'fist' | 'glove' | 'hold' | 'pinch'; // wave = abierta con los dedos separados · hold = sujeta el abanico · pinch = la carta entre los dedos
+export type Eyes = 'open' | 'happy' | 'closed' | 'winkL' | 'winkR' | 'dizzy'; // dizzy = espirales que giran
 export type Mouth = 'smile' | 'grin' | 'o' | 'closed' | 'flat';
-export type Pose = 'wave' | 'point' | 'tell' | 'ride' | 'idle';
+export type Pose = 'wave' | 'point' | 'tell' | 'idle' | 'deal';
 export type Gesture = 'present' | 'point' | 'explain';
 
 /** Postura objetivo de un fotograma */
@@ -64,6 +65,32 @@ export const GEST: Record<Gesture, (t: number) => Arm> = {
   point: (t) => ({ x: -0.25, y: 0, z: 1.42, ex: 0, ez: 0.12 + Math.sin(t * 2.2) * 0.04 }),          // señalar con el índice
   explain: (t) => ({ x: -0.35, y: 0, z: 0.75, ex: 0, ez: 1.45 + Math.sin(t * 3.2) * 0.2, wy: 0.3 }), // mano levantada que se mueve
 };
+/** Repartir las cartas (trayectoria, pose 'deal'), con los brazos abiertos y las cartas de cara (que se vea el
+ *  dorso, como el de la página): en la mano de fuera, el abanico con las que le quedan, en alto junto a la cara
+ *  (FAN_HOLD; recogido, para que no se salga por el borde de la pantalla); en la del lado del contenido, la
+ *  siguiente, a la altura del hombro (CARD_HOLD). Al lanzarla (avance p del lanzamiento, deal.ts → THROW): coge
+ *  impulso junto al hombro (COCK), estira el brazo de golpe hacia las cartas y la suelta (RELEASE), acompaña el
+ *  gesto hacia arriba con la mano abierta (FOLLOW) y vuelve. Va con el scroll: no hay tiempos, solo p. */
+export const FAN_HOLD = (t: number): Arm => ({ x: -0.95, y: -0.77, z: 0.13 + Math.sin(t * 1.6) * 0.03, ex: 0.35, ez: 2.28, wy: -0.3, wz: 0.35 });
+export const CARD_HOLD = (t: number): Arm => ({ x: 0.88, y: -0.57, z: 1.08 + Math.sin(t * 1.6 + 1) * 0.03, ex: 0.02, ez: 1.96, wx: 0.85, wy: 0.01, wz: -0.05 });
+const COCK: Arm = { x: 0.32, y: -1.23, z: 1.28, ex: 0.64, ez: 1.97, wx: 0.43, wy: -0.36, wz: 0.55 };
+/** Justo al soltarla: el brazo estirado hacia las cartas y la carta apuntando hacia ellas (Mascot.handCard la mide aquí) */
+export const RELEASE: Arm = { x: 0.12, y: -0.14, z: 1.3, ex: -0.85, ez: 0.74, wx: 0.5, wy: -0.37, wz: -0.23 };
+const FOLLOW: Arm = { x: -0.05, y: -0.37, z: 1.81, ex: -0.1, ez: 0.47, wx: 0.12, wy: -0.12, wz: -0.2 };
+export const mixArm = (a: Arm, b: Arm, k: number): Arm => ({
+  x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), z: lerp(a.z, b.z, k), ex: lerp(a.ex, b.ex, k), ez: lerp(a.ez, b.ez, k),
+  wx: lerp(a.wx ?? 0, b.wx ?? 0, k), wy: lerp(a.wy ?? 0, b.wy ?? 0, k), wz: lerp(a.wz ?? 0, b.wz ?? 0, k),
+});
+/** El brazo que lanza según el avance p (0 → 1): sale de "hold" y vuelve a "back" (la misma postura si le quedan
+ *  cartas; si era la última, a explicar con gestos) */
+export const throwArm = (p: number, hold: Arm, back: Arm): Arm => {
+  const { COCK: c, RELEASE: r, FOLLOW: f, BACK: b } = THROW;
+  if (p < c) return mixArm(hold, COCK, easeIO(seg(p, 0, c)));
+  if (p < r) return mixArm(COCK, RELEASE, seg(p, c, r) ** 2);             // acelera hasta soltarla
+  if (p < f) return mixArm(RELEASE, FOLLOW, 1 - (1 - seg(p, r, f)) ** 2); // y frena al acompañar el gesto
+  return mixArm(FOLLOW, back, easeIO(seg(p, f, b)));
+};
+
 /** Contarlo él mismo, sin bocadillo ("Sobre mí"): el índice levantado que marca el ritmo mientras habla.
  *  beat: 0 = quieto (solo un vaivén suave) → 1 = hablando */
 export const TELL = (t: number, beat: number): Arm => ({
@@ -71,10 +98,6 @@ export const TELL = (t: number, beat: number): Arm => ({
   ez: 1.7 + Math.sin(t * 7.5) * 0.12 * beat + Math.sin(t * 1.6) * 0.04,
   wy: 0.2 + Math.sin(t * 7.5 + 0.8) * 0.15 * beat,
 });
-
-/** En la vagoneta de la trayectoria: señala hacia delante, a los letreros, con el brazo por encima del borde
- *  (los gestos de explicar quedarían escondidos detrás de la vagoneta) */
-export const RIDE = (t: number): Arm => ({ x: -0.25, y: 0, z: 1.95, ex: 0, ez: 0.1 + Math.sin(t * 2.2) * 0.05 });
 
 export function neutral(t: number, reduced: boolean, R: Arm, L: Arm, hand: Hand): Target {
   return {
@@ -96,21 +119,30 @@ export interface TrickCtx {
   contentRight: boolean;
 }
 
-/** Cambia la postura P según el truco y el segundo s */
+/** Cambia la postura P según el truco y el segundo s (el saco de boxeo no va aquí: lo lleva Mascot.ts → box/punch) */
 export function choreograph(name: Trick, s: number, P: Target, ctx: TrickCtx) {
   const { once, rest } = ctx;
   const both = (a: Arm, h: Hand) => { P.R = { ...a }; P.L = { ...a }; P.handR = h; P.handL = h; };
   switch (name) {
-    case 'dance': {
+    case 'dance': { // baila sin prisa: un brazo arriba y otro abajo, en diagonal, cambiando al compás; al final, una vuelta
       once('m', 0, sfx.dance);
       P.eyes = 'happy'; P.mouth = 'grin';
-      P.py = Math.abs(Math.sin(s * Math.PI * 2.2)) * 0.14;
-      P.rz = Math.sin(s * Math.PI * 1.1) * 0.12;
-      P.hz = -P.rz * 0.8; P.hy = Math.sin(s * Math.PI * 1.1) * 0.25;
-      const up: Arm = { x: -0.2, y: 0, z: 2.75, ex: 0, ez: 0.25 }, down: Arm = { x: -0.7, y: 0, z: 0.5, ex: -0.4, ez: 0.6 };
-      const flip = Math.sin(s * Math.PI * 1.1) > 0;
-      P.R = flip ? up : down; P.L = flip ? down : up;
-      P.handR = 'point'; P.handL = 'point';
+      const BEAT = 0.8;                     // cambios de brazos por segundo / 2 (más bajo = más lento)
+      const groove = 1 - seg(s, 3.5, 3.8);  // se para para dar la vuelta
+      const sw = Math.sin(s * Math.PI * BEAT);
+      P.py = Math.abs(Math.sin(s * Math.PI * BEAT * 2)) * 0.12 * groove + 0.1 * bell(s, 3.7, 4.9);
+      P.rz = sw * 0.1 * groove;
+      P.hz = -P.rz * 0.8; P.hy = sw * 0.22 * groove;
+      if (s < 3.6) {
+        const up: Arm = { x: -0.25, y: 0, z: 2.1, ex: 0, ez: 0.2 }, down: Arm = { x: -0.45, y: 0, z: 0.85, ex: -0.25, ez: 0.35 };
+        P.R = sw > 0 ? up : down; P.L = sw > 0 ? down : up;
+        P.handR = 'point'; P.handL = 'point';
+      } else { // la vuelta sobre sí mismo, con los brazos un poco abiertos
+        once('spin', 3.7, sfx.whoosh);
+        both({ x: -0.1, y: 0, z: 0.75, ex: 0, ez: 0.25 }, 'open');
+        P.spin = Math.PI * 2 * easeIO(seg(s, 3.7, 4.9));
+        if (s > 4.9) { P.R = rest.R; P.L = rest.L; }
+      }
       break;
     }
     case 'fly': { // vuela "un poco": se agacha, despega con los brazos abiertos, flota y aterriza
@@ -152,22 +184,6 @@ export function choreograph(name: Trick, s: number, P: Target, ctx: TrickCtx) {
       } else { P.eyes = 'happy'; P.mouth = 'closed'; P.hz = 0.1; }
       break;
     }
-    case 'punch': {
-      once('ding', 0, sfx.ding);
-      P.gloves = s < 4.0 ? 1 : 0;
-      P.browA = -0.3; P.mouth = 'flat'; P.hz = Math.sin(s * 6) * 0.07; P.hy = Math.sin(s * 3) * 0.14;
-      const guard: Arm = { x: -1.35, y: 0, z: 0.5, ex: -2.0, ez: 0 };
-      both(guard, 'glove');
-      [0.9, 1.35, 1.8, 2.2, 2.6, 3.0, 3.35].forEach((tj, i) => {
-        const k = bell(s, tj, tj + 0.3);
-        if (k <= 0) return;
-        once('p' + i, tj + 0.13, sfx.punch);
-        const a = i % 2 ? P.L : P.R;
-        a.x = guard.x - 0.25 * k; a.ex = guard.ex * (1 - k * 0.92); a.z = guard.z - 0.35 * k;
-        P.rz = (i % 2 ? 0.06 : -0.06) * k; P.mouth = 'grin';
-      });
-      break;
-    }
     case 'vanish': {
       P.eyes = s > 2.4 ? 'happy' : 'open'; P.mouth = s > 2.4 ? 'grin' : 'smile';
       P.sil = s < 1.9 ? seg(s, 0, 0.35) : 0;
@@ -176,27 +192,19 @@ export function choreograph(name: Trick, s: number, P: Target, ctx: TrickCtx) {
       once('v', 0.35, sfx.vanish); once('a', 1.9, sfx.appear);
       break;
     }
-    case 'pose': { // posa para la foto: la V junto a la cara (guiño) y luego con las dos manos
+    case 'pose': { // posa para UNA foto: la V junto a la cara, los ojos abiertos y sonriendo
       // mano junto a la cabeza, dedos hacia arriba y la palma hacia delante
       const vSign = (k: number): Arm => ({ x: -0.35, y: 0, z: 2.6, ex: 0, ez: 0.8 + Math.sin(s * 9) * 0.04 * k });
       const outer = ctx.contentRight ? 'L' : 'R'; // la mano del lado de fuera (no tapa el contenido)
       const d = outer === 'R' ? 1 : -1;
-      P.look = 0; P.mouth = 'grin';
-      if (s < 1.75) { // una mano: se ladea hacia ella y guiña el ojo de ese lado
+      P.look = 0; P.eyes = 'open'; P.eye = 1.05; P.mouth = 'grin'; P.mouthS = 1.1; // ojos abiertos aunque estuviera saludando
+      if (s < 2.1) {
         const k = seg(s, 0.15, 0.5);
         if (k > 0) { P[outer] = vSign(k); P[outer === 'R' ? 'handR' : 'handL'] = 'peace'; }
-        P.hz = -d * 0.16 * easeIO(k);
-        if (s > 0.55) P.eyes = d > 0 ? 'winkR' : 'winkL';
-        P.flash = bell(s, 1.0, 1.3);
-        once('c1', 1.0, sfx.shutter);
-      } else if (s < 3.3) { // las dos manos, saltito y ojos contentos
-        both(vSign(1), 'peace');
-        P.eyes = 'happy'; P.mouthS = 1.15;
-        P.py = 0.1 * bell(s, 1.75, 2.1);
-        P.hz = Math.sin(seg(s, 1.75, 2.2) * Math.PI) * d * 0.08;
-        P.flash = bell(s, 2.4, 2.7);
-        once('c2', 2.4, sfx.shutter);
-      } else { P.R = rest.R; P.L = rest.L; P.eyes = 'happy'; }
+        P.hz = -d * 0.14 * easeIO(k) * (1 - seg(s, 1.8, 2.1)); // se ladea un poco hacia la mano
+        P.flash = bell(s, 1.05, 1.35);
+        once('c1', 1.05, sfx.shutter);
+      } else { P.R = rest.R; P.L = rest.L; }
       break;
     }
     case 'sulk': { // se da la vuelta y mira por encima del hombro
@@ -231,7 +239,7 @@ export function choreograph(name: Trick, s: number, P: Target, ctx: TrickCtx) {
       if (s < 2.9) {
         const w = s * 5.5;
         P.hz = Math.sin(w) * 0.22; P.hx = Math.cos(w) * 0.14; P.rz = Math.sin(w + 1) * 0.07;
-        P.open = 0.45; P.browA = 0.3; P.mouth = 'o'; P.mouthS = 0.6; P.look = 0;
+        P.eyes = 'dizzy'; P.browA = 0.3; P.mouth = 'o'; P.mouthS = 0.6; P.look = 0;
       } else { P.hy = Math.sin(s * 32) * 0.3 * (1 - seg(s, 2.9, 3.7)); P.eye = 1.15; P.mouth = 'smile'; }
       break;
     }
