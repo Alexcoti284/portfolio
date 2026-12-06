@@ -4,16 +4,7 @@
 
 <br>
 
-# Alex Correa
-
-**Desarrollador full stack · Barcelona**
-
-<br>
-
-Un portfolio que no se lee: se recorre.
-
-Una versión 3D de mí, hecha en código y pintada a puntos, te acompaña pantalla a pantalla<br>
-y te cuenta quién soy mientras bajas con la rueda.
+# Un portfolio que no se lee: se recorre.
 
 <br>
 
@@ -30,10 +21,6 @@ y te cuenta quién soy mientras bajas con la rueda.
 ![Idiomas](https://img.shields.io/badge/es_·_ca_·_en-0b0b0c?style=flat-square)
 
 </div>
-
-<br>
-
----
 
 <br>
 
@@ -57,7 +44,9 @@ Siete pantallas a todo el ancho, cada una de un color. La mascota cambia de lado
 
 ## La mascota
 
-<img src=".github/readme/about.png" alt="La mascota cuenta el párrafo de Sobre mí mientras se rellena" width="100%">
+<div align="center">
+  <img src=".github/readme/looks.png" alt="La mascota con cuatro looks: saludando en el inicio, con corbata en la trayectoria, con auriculares en la consola y con gorro de pescador en la app de pesca">
+</div>
 
 <br>
 
@@ -69,7 +58,7 @@ Siete pantallas a todo el ancho, cada una de un color. La mascota cambia de lado
 
 - **Se puede arrastrar.** Cuelga de la cabeza como un péndulo y, al soltarla, rebota hasta volver a su sitio.
 
-- **11 trucos.** Con triple clic, clic derecho o Intro: bailar, volar, peekaboo, desaparecer en puntos, pánico, hipo… y el **saco de boxeo**, en el que el cursor se convierte en un guante de boxeo en 3D y ella hace de saco.
+- **11 trucos.** Bailar, volar, peekaboo, desaparecer en puntos, pánico, hipo… y un **saco de boxeo** en el que ella hace de saco. Están en un menú secreto; cómo se abre, te toca descubrirlo.
 
 - **Todo va con el scroll, nada con temporizadores.** Una única posición del recorrido, que sigue a la rueda con un muelle amortiguado, decide el lado, el tamaño, la ropa, el gesto y cada bocadillo. Si saltas de golpe (por ejemplo, con "Hablemos ↓"), se coloca al momento.
 
@@ -90,17 +79,21 @@ Siete pantallas a todo el ancho, cada una de un color. La mascota cambia de lado
 
 <br>
 
-## En el móvil
+## En cualquier pantalla
 
 <div align="center">
-  <img src=".github/readme/mobile.png" alt="Tres pantallas en el móvil: inicio, trayectoria y app de pesca, con la mascota abajo" width="85%">
+  <img src=".github/readme/devices.png" alt="La trayectoria en un monitor, una tablet y un móvil" width="100%">
 </div>
 
 <br>
 
-No es la versión de escritorio encogida. La mascota baja a una franja inferior y explica lo que hay encima, sin tapar nunca el contenido; los bocadillos salen a su lado, y lo que no cabe se escala entero en vez de cortarse.
+Ordenador, tablet o móvil: la web se adapta a todos los formatos. Y en el móvil no es la versión de escritorio encogida: la mascota baja a una franja inferior y explica lo que hay encima sin tapar nunca el contenido, y lo que no cabe se escala entero en vez de cortarse.
 
-Si estrechas la ventana del ordenador hasta el tamaño de móvil, te avisa: *"Modo móvil, activado."*
+<br>
+
+<div align="center">
+  <img src=".github/readme/mobile.png" alt="Tres pantallas en el móvil: inicio, trayectoria y app de pesca, con la mascota abajo" width="85%">
+</div>
 
 <br>
 
@@ -110,11 +103,11 @@ Si estrechas la ventana del ordenador hasta el tamaño de móvil, te avisa: *"Mo
 
 <br>
 
-- **"Vísteme", la página 404.** La mascota sale con toda la ropa, se asusta y todo sale volando por la pantalla. Hay que cogerlo y lanzárselo a la cabeza. Si la agitas o estornuda, vuelta a empezar.
+- **"Vísteme", la página 404.** La mascota ha perdido la ropa y te toca a ti devolvérsela: cógela y lánzasela a la cabeza.
 
-- **Sonido sintetizado.** Cada efecto (las teclas de los bocadillos, el "fsh" de una carta, el "pum" del saco…) se genera con Web Audio en el código, sin un solo archivo de audio. Empieza en silencio.
+- **Sonido sintetizado.** Todos los efectos se generan con Web Audio en el código, sin un solo archivo de audio. Empieza en silencio: actívalo y escucha.
 
-- **Y detalles pequeños.** La pestaña te dice "Te espero aquí" cuando te vas, el cursor es una mano pixelada encima de la mascota y todo respeta `prefers-reduced-motion`.
+- **Y el resto, búscalo tú.** La mascota reacciona a más cosas de las que parece, la web se da cuenta de algunas cosas que haces y hay detalles escondidos por todas partes. No te digo dónde: si los encuentras, sabrás cuánto tiempo le he dedicado.
 
 <br>
 
@@ -128,6 +121,7 @@ Si estrechas la ventana del ordenador hasta el tamaño de móvil, te avisa: *"Mo
 | **Estilos** | CSS propio, sin frameworks: un tema de color por sección y tipografías autoalojadas |
 | **Sonido** | Web Audio API, todo sintetizado |
 | **Idiomas** | Español, catalán e inglés (`/es/`, `/ca/`, `/en/`), con todos los textos en un solo archivo |
+| **Accesibilidad** | Respeta `prefers-reduced-motion`: sin movimiento, todo aparece directamente en su sitio |
 | **Despliegue** | Imagen Docker: Node 22 compila la web y nginx la sirve |
 
 <br>
@@ -157,22 +151,6 @@ Si estrechas la ventana del ordenador hasta el tamaño de móvil, te avisa: *"Mo
 - Las capturas reales de los proyectos, que aparecerán con un fundido de puntos.
 
 - **El fondo del mar.** Al final de la página, una zona personal escondida: la mascota se tira al agua y abajo hay peces que huyen del ratón y un minijuego de pesca en el que cada pez cuenta algo de mí.
-
-<br>
-
----
-
-<br>
-
-<div align="center">
-
-Hecho por **Alex Correa**.
-
-Si buscas a alguien para tu equipo, [pásate por la web][web] y hablamos.
-
-<br>
-
-</div>
 
 <!-- La dirección de la web: cámbiala solo aquí -->
 [web]: https://alexcorrea.is-a.dev
