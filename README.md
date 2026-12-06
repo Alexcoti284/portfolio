@@ -54,11 +54,7 @@ Siete pantallas a todo el ancho, cada una de un color. La mascota cambia de lado
 
 - **Pintada a puntos.** La escena se renderiza a una textura y un shader la pasa a 1 bit con una matriz de Bayer 4×4: solo tinta y papel. La página usa filtros SVG con la misma matriz, así que las cartas y las sombras tienen exactamente los mismos puntos.
 
-- **Viva.** Respira, parpadea, te sigue con los ojos y se sorprende si le pasas el ratón por encima. Si haces clic, se ríe; si le tocas la nariz, estornuda. Si dejas la página quieta un rato, bosteza y se duerme… y se despierta de un susto en cuanto mueves el ratón.
-
-- **Se puede arrastrar.** Cuelga de la cabeza como un péndulo y, al soltarla, rebota hasta volver a su sitio.
-
-- **11 trucos.** Bailar, volar, peekaboo, desaparecer en puntos, pánico, hipo… y un **saco de boxeo** en el que ella hace de saco. Están en un menú secreto; cómo se abre, te toca descubrirlo.
+- **Viva e interactiva.** No está ahí solo de adorno: reacciona a lo que haces, al ratón, al teclado, a los clics y a lo que no haces. Tiene más gestos, reacciones y trucos de los que parece. Juega con ella y descúbrelos.
 
 - **Todo va con el scroll, nada con temporizadores.** Una única posición del recorrido, que sigue a la rueda con un muelle amortiguado, decide el lado, el tamaño, la ropa, el gesto y cada bocadillo. Si saltas de golpe (por ejemplo, con "Hablemos ↓"), se coloca al momento.
 
@@ -116,7 +112,7 @@ Ordenador, tablet o móvil: la web se adapta a todos los formatos. Y en el móvi
 | | |
 |---|---|
 | **Framework** | [Astro](https://astro.build/) 7, con islas de React 19 solo donde hay interacción (la mascota, el sonido y el email) |
-| **3D** | three.js: la mascota, su ropa, las cartas que tiene en la mano y el guante de boxeo |
+| **3D** | three.js: la mascota, su ropa, las cartas que tiene en la mano… y alguna cosa más |
 | **Dithering** | Shader propio de 1 bit (Bayer 4×4) para el 3D y filtros SVG con la misma matriz para la página |
 | **Estilos** | CSS propio, sin frameworks: un tema de color por sección y tipografías autoalojadas |
 | **Sonido** | Web Audio API, todo sintetizado |
