@@ -95,6 +95,9 @@ src/
                              variables de la mascota en móvil
 public/                   ← favicon.ico, favicon-16/32.png, apple-touch-icon.png, icon-192/512.png, site.webmanifest
 Dockerfile + nginx.conf    ← build con Node 22 y servido con nginx:alpine (puerto 80)
+README.md + .github/readme/ ← la presentación del repo (sin mencionar sebg.ch): capturas y el GIF de la entrada (sacados con puppeteer del
+                             `npm run preview`). Si la web cambia mucho, se rehacen. El enlace "Ver la web" está en
+                             UNA línea al final (`[web]: …`): cámbialo ahí cuando haya dominio
 ```
 
 ## 6. Cómo funciona
@@ -288,7 +291,7 @@ Descartada como referencia: s0animation.com.
 - **v1** (web oscura sencilla): hecha y sustituida por la v2.
 - **v2, al estilo de sebg.ch (en curso)**: está hecho todo lo de §6. Falta:
   - El visto bueno de Alex a la mascota, a las cartas de la trayectoria (con dithering y el lanzamiento nuevo) y al favicon (rehecho).
-  - Las capturas reales de los proyectos (aparecerán con un fundido de dithering).
+  - Las capturas reales de los proyectos (aparecerán con un fundido de dithering). Cuando estén, rehacer también las imágenes del README (`.github/readme/`: consola, pesca y la tira del móvil).
   - Textos con personalidad: profesionales para reclutadores, pero que suenen a Alex (guiños a la pesca y a sumergirse).
 - **v3, después**:
   - **Fondo del mar** al final de la página: una zona personal escondida, separada de lo profesional, con peces interactivos (huyen o siguen al ratón). La mascota "se tira al agua" para llegar.
