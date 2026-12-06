@@ -4,3 +4,7 @@ dist/
 
 # vídeos de referencia (sebg.ch, animaciones): no se suben
 *.mp4
+
+# notas internas para Claude Code: solo en local
+CLAUDE.md
+.claude/
