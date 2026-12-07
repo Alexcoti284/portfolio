@@ -86,9 +86,9 @@ type Dict = {
   // mobile / desktop: lo que dice al estrechar la ventana hasta el modo móvil y al volver a ensancharla
   tricks: { title: string; open: string; hint: string; wake: string; mobile: string; desktop: string; names: Record<Trick, string>; lines: Record<Trick, string[]> };
   sound: { on: string; off: string };
-  /** reducir movimiento (lib/motion.ts), en el saludo del inicio: con la calma puesta (calm + calmBtn) o con la web
-   *  completa pedida por el visitante (full + fullBtn) */
-  motion: { calm: string; calmBtn: string; full: string; fullBtn: string };
+  /** reducir movimiento (lib/motion.ts): la píldora del inicio junto al botón de sonido (note + btn) y su explicación
+   *  al pasar el ratón (title) */
+  motion: { note: string; btn: string; title: string };
 };
 
 export const t: Record<Lang, Dict> = {
@@ -194,7 +194,7 @@ export const t: Record<Lang, Dict> = {
       },
     },
     sound: { on: 'Activar sonido', off: 'Silenciar' },
-    motion: { calm: 'Tienes las animaciones reducidas.', calmBtn: 'Activarlas', full: 'Animaciones activadas en esta web.', fullBtn: 'Volver a reducirlas' },
+    motion: { note: 'Animaciones reducidas', btn: 'Activar', title: 'Tu sistema pide reducir las animaciones. Actívalas solo en esta web.' },
   },
 
   ca: {
@@ -298,7 +298,7 @@ export const t: Record<Lang, Dict> = {
       },
     },
     sound: { on: 'Activar el so', off: 'Silenciar' },
-    motion: { calm: 'Tens les animacions reduïdes.', calmBtn: 'Activa-les', full: 'Animacions activades en aquesta web.', fullBtn: 'Torna a reduir-les' },
+    motion: { note: 'Animacions reduïdes', btn: 'Activa-les', title: 'El teu sistema demana reduir les animacions. Activa-les només en aquesta web.' },
   },
 
   en: {
@@ -402,7 +402,7 @@ export const t: Record<Lang, Dict> = {
       },
     },
     sound: { on: 'Turn sound on', off: 'Mute' },
-    motion: { calm: 'Your system has animations reduced.', calmBtn: 'Turn them on', full: 'Animations on for this site.', fullBtn: 'Reduce them again' },
+    motion: { note: 'Animations reduced', btn: 'Turn on', title: 'Your system asks for fewer animations. Turn them on for this site only.' },
   },
 };
 

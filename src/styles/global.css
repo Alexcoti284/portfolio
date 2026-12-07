@@ -127,6 +127,20 @@ h1, h2, h3 { font-family: var(--display); font-weight: 600; letter-spacing: -.02
 .sound-toggle[aria-pressed='true'] { background: #f5cf4b; }
 @media (max-width: 720px) { .sound-toggle { right: 12px; bottom: 12px; width: 42px; height: 42px; } }
 
+/* Modo calma (lib/motion.ts): a la izquierda del botón de sonido y centrada con él, la píldora para activar las
+   animaciones. Pequeña y apagada; sale después del saludo y se va al bajar del inicio */
+.motion-offer {
+  position: fixed; right: 80px; bottom: 26px; z-index: 50; height: 36px;
+  gap: 8px; padding: 0 5px 0 14px; font-size: .8rem; white-space: nowrap;
+  animation: offer-in .6s ease 1.2s backwards; /* solo antes de empezar: luego manda .away */
+  transition: transform .2s ease, opacity .35s ease, visibility .35s;
+}
+@keyframes offer-in { from { opacity: 0; } }
+.motion-offer.away { opacity: 0; visibility: hidden; pointer-events: none; }
+.motion-offer .m-note { color: color-mix(in srgb, var(--ink-dark) 62%, transparent); }
+.motion-offer .m-go { padding: 5px 11px; border-radius: 999px; background: var(--ink-dark); color: var(--paper); font-weight: 600; }
+@media (max-width: 720px) { .motion-offer { right: 62px; bottom: 16px; height: 34px; font-size: .75rem; } }
+
 /* ── Etiquetas ── */
 .tags { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0; }
 .tag {

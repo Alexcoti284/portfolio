@@ -57,10 +57,9 @@ const guideLines = nf ? { notfound: [] } : d.guide;
       lines={guideLines}
       back={nf ? '' : d.guideBack}
       tricks={d.tricks}
-      motion={d.motion}
       dressUp={nf ? { lost: d.notfound.lost, thanks: d.notfound.thanks, sneeze: d.notfound.sneeze } : undefined}
     />
-    <SoundToggle client:load on={d.sound.on} off={d.sound.off} />
+    <SoundToggle client:load on={d.sound.on} off={d.sound.off} motion={nf ? undefined : d.motion} />
 
     <script>import '../scripts/page.ts';</script>
   </body>

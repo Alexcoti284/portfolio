@@ -107,7 +107,6 @@ export function useTour({ sections, lines, root, mascot, onNewLine, wardrobe = t
     el.style.setProperty('--o', p.o.toFixed(3));
     el.style.setProperty('--e', p.e.toFixed(3));
     el.style.setProperty('--y', `${p.y.toFixed(2)}px`);
-    el.toggleAttribute('data-faded', p.o < 0.4); // casi transparente: lo que tenga dentro ya no se puede pulsar
   };
   /** ref de cada bocadillo */
   const bind = (key: string) => (el: HTMLElement | null) => {

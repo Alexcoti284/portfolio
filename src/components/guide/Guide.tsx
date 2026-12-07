@@ -21,7 +21,7 @@
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useRef, useState } from 'react';
 import { sfx } from '../../lib/sound';
-import { calm, setFullMotion, systemReduced } from '../../lib/motion';
+import { calm } from '../../lib/motion';
 import type { Mascot } from '../mascot/Mascot';
 import { TRICK_NAMES, TRICK_TIME, type Trick } from '../mascot/tricks';
 import { useTour, type Section } from './useTour';
@@ -33,8 +33,6 @@ import './Guide.css';
 type Tricks = { title: string; open: string; hint: string; wake: string; mobile: string; desktop: string; names: Record<Trick, string>; lines: Record<Trick, string[]> };
 interface Props {
   sections: Section[]; lines: Record<string, string[]>; back: string; tricks: Tricks;
-  /** reducir movimiento: aviso y botón en el saludo del inicio (lib/motion.ts) */
-  motion: { calm: string; calmBtn: string; full: string; fullBtn: string };
   /** página 404: se le cae la ropa y hay que lanzársela (frases: se le ha volado / gracias / estornuda vestida) */
   dressUp?: { lost: string; thanks: string; sneeze: string };
 }
@@ -46,7 +44,7 @@ type CardsDetail = { q: number; total: number; want?: boolean; at?: { x: number;
 // cursor encima de la mascota: la mano en pixel art (abierta / agarrando)
 const CURSORS = { '--hand-open': handCursor(false), '--hand-closed': handCursor(true) } as React.CSSProperties;
 
-export default function Guide({ sections, lines, back, tricks, motion, dressUp }: Props) {
+export default function Guide({ sections, lines, back, tricks, dressUp }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const figure = useRef<HTMLButtonElement>(null);
@@ -131,11 +129,6 @@ export default function Guide({ sections, lines, back, tricks, motion, dressUp }
     });
     timers.current.push(window.setTimeout(stopTrick, dur * 1000 + 300));
   };
-
-  // Si el sistema pide reducir movimiento, el saludo lo dice y ofrece la web completa (o volver a la calma).
-  // Solo en el inicio: se va con el saludo en cuanto bajas, sin molestar
-  const [motionOffer, setMotionOffer] = useState<'calm' | 'full' | null>(null);
-  useEffect(() => { if (!dressUp && systemReduced()) setMotionOffer(calm() ? 'calm' : 'full'); }, [dressUp]);
 
   useEffect(() => {
     try {
@@ -345,14 +338,6 @@ export default function Guide({ sections, lines, back, tricks, motion, dressUp }
               aria-live={b.sec === active ? 'polite' : undefined}
             >
               <Typed text={isHello ? hello : lines[s.id][b.line]} typed={isHello ? helloTyped : b.typed} />
-              {isHello && motionOffer && (
-                <span className="g-motion">
-                  <span>{motionOffer === 'calm' ? motion.calm : motion.full}</span>
-                  <button type="button" onClick={() => setFullMotion(motionOffer === 'calm')}>
-                    {motionOffer === 'calm' ? motion.calmBtn : motion.fullBtn}
-                  </button>
-                </span>
-              )}
             </p>
           );
         })

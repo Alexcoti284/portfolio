@@ -132,22 +132,6 @@
   .side-right > .g-bubble.said::after { left: auto; right: calc(var(--fw) / 2 - 12px); }
 }
 
-/* Reducir movimiento (lib/motion.ts): en el saludo, una línea pequeña con el aviso y el botón para pedir la web
-   completa (o volver a la calma). Discreto: texto pequeño y apagado, debajo de la frase */
-.g-motion {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: .7em;
-  font: 500 clamp(.78rem, .8vw, .95rem) / 1.3 var(--font); letter-spacing: 0;
-  color: color-mix(in srgb, var(--ink-dark) 60%, transparent);
-}
-.g-motion button {
-  pointer-events: auto; /* el bocadillo deja pasar los clics; el botón no */
-  margin: 0; padding: 5px 12px; border: 0; border-radius: 999px; cursor: pointer;
-  background: var(--ink-dark); color: var(--paper); font: inherit; font-weight: 600;
-  transition: background-color .2s;
-}
-.g-motion button:hover, .g-motion button:focus-visible { background: var(--bubble-hl, var(--ink-dark)); outline: none; }
-.g-bubble[data-faded] .g-motion button { pointer-events: none; visibility: hidden; } /* el saludo ya se ha ido */
-
 /* Menú de trucos: 3 columnas; la opción señalada, en píldora oscura */
 .g-bubble.menu { max-width: min(600px, 42vw); }
 .g-menu-title { margin: 0 0 10px; }
