@@ -284,11 +284,11 @@ function cards() {
   kick();
 }
 
-/** En móvil, lo que no cabe en su cuadrado se encoge (zoom) en vez de cortarse ([data-fit]: Stack y formación).
+/** Ajusta el contenido a su cuadrado. En móvil, lo que no cabe se encoge (zoom) en vez de cortarse ([data-fit]: Stack y
+ *  Contacto); en escritorio, las tarjetas de Stack crecen para llenar el hueco ([data-grow]).
  *  El hueco: la pantalla (la más pequeña, con las barras del navegador) menos el relleno del cuadrado */
 function fitContent() {
   const els = [...document.querySelectorAll<HTMLElement>('[data-fit]')];
-  if (!els.length) return;
   const narrow = matchMedia('(max-width: 720px)');
   const probe = document.createElement('div');
   probe.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:100svh;visibility:hidden;pointer-events:none';
@@ -301,9 +301,30 @@ function fitContent() {
     const room = probe.offsetHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
     if (el.offsetHeight > room) el.style.zoom = String(Math.max(0.6, room / el.offsetHeight).toFixed(3));
   });
-  addEventListener('resize', fit);
-  document.fonts?.ready.then(fit);
-  fit();
+  // En escritorio, al revés ([data-grow]: las tarjetas de Stack): en pantallas muy anchas los tamaños (en vw) llegan a
+  // su tope y sobraba media pantalla. Crecen (zoom) hasta llenar el hueco que queda bajo el título, sin pasar de
+  // GROW_MAX ni quedarse más estrechas que GROW_W px (con menos, "Raspberry Pi" ya salta de línea). En 1440 no
+  // crecen (ahí ya se ven bien). Si al crecer algún texto salta de línea y no cabe, se mide y se corrige
+  const GROW_MAX = 1.6, GROW_W = 1550;
+  const grow = () => document.querySelectorAll<HTMLElement>('[data-grow]').forEach((el) => {
+    el.style.zoom = '';
+    if (narrow.matches) return;
+    const st = el.closest<HTMLElement>('.stage') ?? el.parentElement!;
+    const top = el.getBoundingClientRect().top - st.getBoundingClientRect().top;
+    const room = probe.offsetHeight - parseFloat(getComputedStyle(st).paddingBottom) - top;
+    let z = Math.min(GROW_MAX, room / el.offsetHeight, el.offsetWidth / GROW_W);
+    for (let i = 0; i < 4 && z > 1.02; i++) {
+      el.style.zoom = z.toFixed(3);
+      const h = el.getBoundingClientRect().height;
+      if (h <= room + 1) return;
+      z *= room / h;
+    }
+    el.style.zoom = '';
+  });
+  const all = () => { fit(); grow(); };
+  addEventListener('resize', all);
+  document.fonts?.ready.then(all);
+  all();
 }
 
 awayTitle();

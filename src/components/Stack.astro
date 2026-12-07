@@ -28,7 +28,7 @@ const CUSTOM: Record<string, string> = { csharp: '7c4dcc', sql: '2f6fb0' };
       <h2 class="rise-slot"><span>{s.title}</span></h2>
     </header>
 
-    <div class="cards">
+    <div class="cards" data-grow>
       {stack.map((g, k) => (
         <article class="card dots-shadow pop" style={`--k:${k};--cols:${g.items.length === 4 ? 2 : 3}`}>
           <h3>{s.groups[g.group]}</h3>
