@@ -23,9 +23,15 @@ const guideLines = nf ? { notfound: [] } : d.guide;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    {nf
-      ? <script is:inline>document.documentElement.classList.add('js', 'intro')</script>
-      : <script is:inline>document.documentElement.classList.add('js', 'intro'); if (!matchMedia('(prefers-reduced-motion: reduce)').matches && !location.hash) document.documentElement.classList.add('carry')</script>}
+    {/* .calm = reducir movimiento (lib/motion.ts): lo pide el sistema y el visitante no ha pedido la web completa.
+        .carry = la entrada con la mano (solo en el inicio, sin calma y cargando arriba del todo) */}
+    <script is:inline define:vars={{ carry: !nf }}>
+      var h = document.documentElement, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      try { if (localStorage.getItem('alex-motion') === 'on') calm = false; } catch (e) {}
+      h.classList.add('js', 'intro');
+      if (calm) h.classList.add('calm');
+      else if (carry && !location.hash) h.classList.add('carry');
+    </script>
     <title>{title}</title>
     {nf && <meta name="robots" content="noindex" />}
     <meta name="description" content={d.meta.description} />
@@ -51,6 +57,7 @@ const guideLines = nf ? { notfound: [] } : d.guide;
       lines={guideLines}
       back={nf ? '' : d.guideBack}
       tricks={d.tricks}
+      motion={d.motion}
       dressUp={nf ? { lost: d.notfound.lost, thanks: d.notfound.thanks, sneeze: d.notfound.sneeze } : undefined}
     />
     <SoundToggle client:load on={d.sound.on} off={d.sound.off} />

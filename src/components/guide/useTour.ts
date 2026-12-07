@@ -29,6 +29,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { GuideSide, Theme } from '../../i18n/content';
 import { sfx } from '../../lib/sound';
+import { calm } from '../../lib/motion';
 import type { Mascot, Pose as MascotPose, OutfitName } from '../mascot/Mascot';
 import { length } from './Typed';
 
@@ -69,6 +70,16 @@ function life(t: number, keep: boolean, away: number): Life {
   return { o: 1 - k, e: 0, y: rest - k * away };
 }
 
+/** Lo mismo en modo calma: sin moverse de su sitio. Como ahí se pisarían, se turnan: la que se va se funde
+ *  del todo (1 → 1 + CALM_OUT) antes de que aparezca la siguiente (CALM_OUT → CALM_IN; dentro de una sección,
+ *  la t de la siguiente es la de la anterior menos 1) */
+const CALM_OUT = 0.15, CALM_IN = 0.35;
+function lifeCalm(t: number, keep: boolean): Life {
+  const o = t < CALM_IN ? smooth((t - CALM_OUT) / (CALM_IN - CALM_OUT))
+    : t <= 1 || keep ? 1 : 1 - smooth((t - 1) / CALM_OUT);
+  return { o, e: 0, y: 0 };
+}
+
 interface TourOpts {
   sections: Section[];
   lines: Record<string, string[]>;
@@ -96,6 +107,7 @@ export function useTour({ sections, lines, root, mascot, onNewLine, wardrobe = t
     el.style.setProperty('--o', p.o.toFixed(3));
     el.style.setProperty('--e', p.e.toFixed(3));
     el.style.setProperty('--y', `${p.y.toFixed(2)}px`);
+    el.toggleAttribute('data-faded', p.o < 0.4); // casi transparente: lo que tenga dentro ya no se puede pulsar
   };
   /** ref de cada bocadillo */
   const bind = (key: string) => (el: HTMLElement | null) => {
@@ -105,7 +117,7 @@ export function useTour({ sections, lines, root, mascot, onNewLine, wardrobe = t
   useEffect(() => {
     const els = sections.map((s) => document.getElementById(s.id));
     const n = sections.length;
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduced = calm(); // modo calma (lib/motion.ts): se coloca al momento y los bocadillos solo se funden
     const narrow = matchMedia('(max-width: 720px)');
     let pTo = 0, pNow = -1, pVel = 0, pair = '', reached = -1, wearing: string | null = null;
     let prev = { list: '', top: '0-0', active: 0 };
@@ -216,8 +228,7 @@ export function useTour({ sections, lines, root, mascot, onNewLine, wardrobe = t
             const keep = i === sections.length - 1 && n2 === list.length - 1; // la última frase de la página no se va
             if (t < -MARGIN || (!keep && t > 1 + LEAVE + MARGIN)) return;
             b.typed = Math.round(Math.min(1, t / TYPE_SHARE) * b.typed);
-            const p = life(t, keep, narrow.matches ? AWAY_NARROW : AWAY);
-            goal = reduced ? { o: p.o, e: 0, y: 0 } : p;
+            goal = reduced ? lifeCalm(t, keep) : life(t, keep, narrow.matches ? AWAY_NARROW : AWAY);
           }
           target.current.set(b.key, goal);
           if (!shown.current.has(b.key)) shown.current.set(b.key, { ...goal, o: 0 }); // nuevo: aparece desde transparente

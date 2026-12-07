@@ -115,11 +115,12 @@ const CUSTOM: Record<string, string> = { csharp: '7c4dcc', sql: '2f6fb0' };
   :global(.in) .rise-slot span { transform: none; }
   .pop { opacity: 0; transform: translateY(36px) scale(.96); transition: opacity .5s ease, transform .7s cubic-bezier(.34, 1.5, .5, 1); transition-delay: calc(250ms + var(--k) * 80ms); }
   :global(.in) .pop { opacity: 1; transform: none; }
-  @media (prefers-reduced-motion: reduce) {
-    .rise-slot span, .pop { transform: none; opacity: 1; transition: none; }
-    .tech, .tech svg { transition: none; }
-    .tech:hover { transform: none; }
-  }
+  /* calma (lib/motion.ts): el título y las tarjetas aparecen con un fundido, sin subir ni saltar */
+  :global(.calm) .rise-slot span { transform: none; opacity: 0; transition: opacity .8s ease; }
+  :global(.calm .in) .rise-slot span { opacity: 1; }
+  :global(.calm) .pop { transform: none; transition: opacity .6s ease calc(250ms + var(--k) * 80ms); }
+  :global(.calm) .tech { transition: background-color .25s; }
+  :global(.calm) .tech:hover { transform: none; }
 
   @media (max-width: 1000px) { .cards { grid-template-columns: repeat(2, 1fr); } .card, .card.edu, .card.lang { grid-column: span 1; } .card.edu .list, .card.lang .list { grid-template-columns: 1fr; } }
   /* ── Móvil: todo tiene que caber en la pantalla, entre el borde de arriba y el avatar de la mascota (abajo a

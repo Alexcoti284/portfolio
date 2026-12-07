@@ -132,6 +132,22 @@
   .side-right > .g-bubble.said::after { left: auto; right: calc(var(--fw) / 2 - 12px); }
 }
 
+/* Reducir movimiento (lib/motion.ts): en el saludo, una línea pequeña con el aviso y el botón para pedir la web
+   completa (o volver a la calma). Discreto: texto pequeño y apagado, debajo de la frase */
+.g-motion {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: .7em;
+  font: 500 clamp(.78rem, .8vw, .95rem) / 1.3 var(--font); letter-spacing: 0;
+  color: color-mix(in srgb, var(--ink-dark) 60%, transparent);
+}
+.g-motion button {
+  pointer-events: auto; /* el bocadillo deja pasar los clics; el botón no */
+  margin: 0; padding: 5px 12px; border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--ink-dark); color: var(--paper); font: inherit; font-weight: 600;
+  transition: background-color .2s;
+}
+.g-motion button:hover, .g-motion button:focus-visible { background: var(--bubble-hl, var(--ink-dark)); outline: none; }
+.g-bubble[data-faded] .g-motion button { pointer-events: none; visibility: hidden; } /* el saludo ya se ha ido */
+
 /* Menú de trucos: 3 columnas; la opción señalada, en píldora oscura */
 .g-bubble.menu { max-width: min(600px, 42vw); }
 .g-menu-title { margin: 0 0 10px; }
@@ -208,11 +224,8 @@ html.boxing, html.boxing * { cursor: none !important; }
   .guide .g-bubble.side-corner, .side-corner > .g-bubble.said { left: calc(var(--circle) + 24px); right: auto; max-width: calc(100% - var(--circle) - 24px - 64px); bottom: calc(12px + var(--circle) * .25); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .g-figure, .g-bubble { transition: none; animation: none; }
-  .g-zzz span { animation: none; opacity: .8; }
-  .g-zzz span:nth-child(2) { translate: .7em -.9em; }
-  .g-zzz span:nth-child(3) { translate: 1.4em -1.9em; }
-  .g-pow { animation: none; opacity: .9; }
-  .js:not(.risen) .g-bubble { opacity: 1; }
-}
+/* calma (reducir movimiento, lib/motion.ts): la mascota cambia de sitio sin hundirse y los bocadillos salen con
+   un fundido, sin el saltito. Los "Zzz" y el "pum" se quedan: son pequeños */
+.calm .g-figure { transition: none; }
+.calm.intro .g-bubble, .calm .guide > .g-bubble.said { animation-name: g-fade; animation-timing-function: ease; }
+@keyframes g-fade { from { opacity: 0; } }

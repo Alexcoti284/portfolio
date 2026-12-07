@@ -86,6 +86,8 @@ export interface Mascot {
   destroy(): void;
 }
 interface Opts {
+  /** reducir movimiento (modo calma, lib/motion.ts): sin caminar, sin rebotes ni vaivenes grandes; respira,
+   *  parpadea y mira igual */
   reduced: boolean;
   /** la entrada la hace Guide (una mano la trae colgando): sin la subida desde abajo */
   intro?: boolean;
@@ -374,7 +376,7 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
 
     // 1. Postura base: la de la sección (saludar, explicar con gestos, contarlo ella o quieta)
     const role: Pose = sleep > 0.5 || yawnT > 0 || think > 0.5 || bag.on ? 'idle' : pose;
-    tellBeat = lerp(tellBeat, talkT > 0 && !reduced ? 1 : 0, ease(dt, 5));
+    tellBeat = lerp(tellBeat, talkT > 0 ? 1 : 0, ease(dt, 5));
     // repartiendo cartas: mientras le queden (o esté lanzando la última); luego explica con gestos, como en 'point'.
     // Todo sale de q (deal.ts): j = la carta de la mano (o la que lanza) y p = por dónde va el lanzamiento
     const D = dealAt(deck.q, deck.total);
@@ -390,7 +392,7 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
     // la otra mano: con el abanico en alto mientras queden cartas en él; al quedarse sin ninguna, la baja
     const other = dealing ? mixArm(REST, FAN_HOLD(t), clamp01(fanN)) : REST;
     const rest = { R: armR ? arm : other, L: armR ? other : arm };
-    const P = neutral(t, reduced, rest.R, rest.L, role === 'tell' || (gesturing && gest === 'point') ? 'point' : 'open');
+    const P = neutral(t, false, rest.R, rest.L, role === 'tell' || (gesturing && gest === 'point') ? 'point' : 'open');
     if (dealing) {
       // con carta en la mano (hasta soltarla y desde que le crece la siguiente): pinza; al soltarla, la mano abierta
       if (D.p < THROW.RELEASE || (more && D.p >= THROW.GROW[0])) P[armR ? 'handR' : 'handL'] = 'pinch';
@@ -429,9 +431,9 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
       if (s < 1.5) P.open = lerp(1, 0.3, easeIO(seg(s, 0.2, 1.5))); else P.eyes = 'closed';
       P.hx = NOD * easeIO(seg(s, 0.5, YAWN));
     } else if (sleep > 0.5) { // dormida: la cabeza un poco caída que se balancea despacio de lado a lado y respira hondo
-      const br = reduced ? 0 : Math.sin(t * 1.3);
+      const br = Math.sin(t * 1.3);
       P.eyes = 'closed'; P.look = 0; P.mouth = 'closed'; P.browY = -0.02;
-      P.hx = NOD + br * 0.03; P.hz = reduced ? 0 : Math.sin(t * 0.55) * 0.09; P.sy = 1 + br * 0.02;
+      P.hx = NOD + br * 0.03; P.hz = Math.sin(t * 0.55) * 0.09; P.sy = 1 + br * 0.02;
     }
 
     // 2b. Saco de boxeo: cada golpe la empuja (un muelle la devuelve, pasándose un poco) con cara de "¡ay!";
@@ -464,7 +466,7 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
     if (talkT > 0 && !act && sleep < 0.5 && (P.mouth === 'smile' || P.mouth === 'grin')) {
       const o = Math.abs(Math.sin(t * 15)) * (0.6 + 0.4 * Math.abs(Math.sin(t * 4.3)));
       if (o < 0.2) P.mouth = 'closed'; else talkOpen = 0.35 + 0.65 * o;
-      if (!reduced) P.hx += Math.sin(t * 7) * 0.02;
+      P.hx += Math.sin(t * 7) * 0.02;
     }
     talkT = Math.max(0, talkT - dt);
 
@@ -557,9 +559,9 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
       turn * (0.55 + 0.4 * wAmt) + look.x * 0.5 * (1 - wAmt) + cur.hy,
       -look.x * 0.05 + cur.hz,
     );
-    rig.head.position.y = HEAD_Y + (reduced ? 0 : Math.sin(t * 1.7) * 0.02);
+    rig.head.position.y = HEAD_Y + Math.sin(t * 1.7) * 0.02;
 
-    if (!reduced && !act) { nextBlink -= dt; if (nextBlink < 0) { blink = 1; nextBlink = 2 + Math.random() * 3.5; } }
+    if (!act) { nextBlink -= dt; if (nextBlink < 0) { blink = 1; nextBlink = 2 + Math.random() * 3.5; } }
     blink = Math.max(0, blink - dt * 7);
     const open = Math.max(0.08, cur.open - Math.sin(blink * Math.PI));
     for (const e of rig.eyes) {

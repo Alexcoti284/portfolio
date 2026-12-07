@@ -10,9 +10,6 @@ let enabled = false;
 let lastTick = 0;
 let lastWord = 0;
 
-const reducedMotion = () =>
-  typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-
 function audio() {
   if (!ctx) ctx = new AudioContext();
   if (ctx.state === 'suspended') ctx.resume();
@@ -77,7 +74,7 @@ function noise(dur: number, vol: number, from: number, to: number) {
 export const sfx = {
   /** Tecleo suave al escribirse una letra del bocadillo */
   tick() {
-    if (silent() || reducedMotion()) return;
+    if (silent()) return;
     const now = performance.now();
     if (now - lastTick < 35) return; // como mucho ~28 tics por segundo
     lastTick = now;
@@ -85,7 +82,7 @@ export const sfx = {
   },
   /** "Bum" suave por cada palabra que se rellena (o se vacía, al subir) en "Sobre mí": nota grave y redonda, como mucho ~7 por segundo */
   word() {
-    if (silent() || reducedMotion()) return;
+    if (silent()) return;
     const now = performance.now();
     if (now - lastWord < 135) return;
     lastWord = now;

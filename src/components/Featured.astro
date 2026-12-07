@@ -127,5 +127,5 @@ const lines = t[lang].guide[id].length;
     :global([data-line='1']) .phone, :global([data-line='3']) .phone { opacity: 1; transform: none; }
     :global([data-line='1']) .browser, :global([data-line='3']) .browser { opacity: 0; transform: translateY(12px); }
   }
-  @media (prefers-reduced-motion: reduce) { .browser, .phone { transition: none; } }
+  :global(.calm) .browser, :global(.calm) .phone { transition-property: opacity; } /* calma: solo el fundido */
 </style>

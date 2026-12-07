@@ -4,9 +4,10 @@
 // ─────────────────────────────────────────────────────────────
 import { sfx } from '../lib/sound';
 import { THROW } from '../components/mascot/deal';
+import { calm } from '../lib/motion';
 
 const root = document.documentElement;
-const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduced = calm(); // reducir movimiento (modo calma): sin vuelos ni saltos; los fundidos se quedan
 
 /** Si te vas a otra pestaña, la nuestra dice "Te espero aquí" (en su idioma) */
 function awayTitle() {
@@ -90,7 +91,6 @@ function fillWords() {
   let tour = false; // el guía está en marcha (si no llega a cargar, el párrafo va solo con el scroll)
   let raf = 0, last = 0, talked = 0;
   const goal = (f: (typeof fills)[number]) => {
-    if (reduced) return f.words.length;
     if (narrow.matches) { // de cuando asoma por encima de la mascota (85 % de la pantalla) a cuando acaba al 55 %
       const r = f.el.getBoundingClientRect(), vh = innerHeight;
       return Math.round(Math.min(1, Math.max(0, (vh * 0.85 - r.top) / (r.height + vh * 0.3))) * f.words.length);
@@ -115,7 +115,7 @@ function fillWords() {
         continue;
       }
       f.acc += dt * RATE;
-      const step = reduced ? Math.abs(to - f.shown) : Math.min(Math.abs(to - f.shown), Math.floor(f.acc));
+      const step = Math.min(Math.abs(to - f.shown), Math.floor(f.acc));
       busy = true;
       if (step < 1) continue;
       f.acc -= step;

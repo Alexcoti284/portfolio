@@ -117,7 +117,7 @@ Ordenador, tablet o móvil: la web se adapta a todos los formatos. Y en el móvi
 | **Estilos** | CSS propio, sin frameworks: un tema de color por sección y tipografías autoalojadas |
 | **Sonido** | Web Audio API, todo sintetizado |
 | **Idiomas** | Español, catalán e inglés (`/es/`, `/ca/`, `/en/`), con todos los textos en un solo archivo |
-| **Accesibilidad** | Respeta `prefers-reduced-motion`: sin movimiento, todo aparece directamente en su sitio |
+| **Accesibilidad** | Respeta `prefers-reduced-motion` con un modo calma: fuera lo que se mueve mucho, se queda lo suave (y quien quiera puede activar la versión completa) |
 | **Despliegue** | Imagen Docker: Node 22 compila la web y nginx la sirve |
 
 <br>
