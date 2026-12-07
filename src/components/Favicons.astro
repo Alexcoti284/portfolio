@@ -1,0 +1,17 @@
+---
+// Los favicons de la pestaña: .ico sin tamaño, 16 y 32 (el de 16 manda en la pestaña; en pantallas con escala, el
+// navegador coge el de 32). Al irte a otra pestaña, page.ts (awayTitle) los cambia por los "-zz" (ojos cerrados).
+// Llevan ?v=<huella de todos los public/favicon*>: Chrome guarda los favicons mucho tiempo (y recuerda los que no pudo
+// descargar), así que si cambia algún icono, cambia la dirección y lo vuelve a pedir. Se calcula sola al compilar.
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const dir = join(process.cwd(), 'public');
+const hash = createHash('md5');
+for (const f of readdirSync(dir).filter((f) => f.startsWith('favicon')).sort()) hash.update(f).update(readFileSync(join(dir, f)));
+const v = `?v=${hash.digest('hex').slice(0, 8)}`;
+---
+<link rel="icon" href={`/favicon.ico${v}`} />
+<link rel="icon" href={`/favicon-16.png${v}`} type="image/png" sizes="16x16" />
+<link rel="icon" href={`/favicon-32.png${v}`} type="image/png" sizes="32x32" />

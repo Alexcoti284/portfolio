@@ -9,11 +9,19 @@ import { calm } from '../lib/motion';
 const root = document.documentElement;
 const reduced = calm(); // reducir movimiento (modo calma): sin vuelos ni saltos; los fundidos se quedan
 
-/** Si te vas a otra pestaña, la nuestra dice "Te espero aquí" (en su idioma) */
+/** Si te vas a otra pestaña, la nuestra dice "Te espero aquí" (en su idioma) y su icono se duerme: cada favicon
+ *  pasa a su versión "-zz" (los mismos píxeles con los ojos cerrados). Al volver, los abre */
 function awayTitle() {
   const title = document.title;
+  const icons = [...document.querySelectorAll<HTMLLinkElement>('link[rel="icon"]')];
+  const awake = icons.map((l) => l.getAttribute('href')!);
+  // /favicon-16.png?v=1a2b → /favicon-16-zz.png?v=1a2b (la huella ?v= la pone Favicons.astro)
+  const asleep = awake.map((h) => h.replace(/(\.\w+)(?=\?|$)/, '-zz$1'));
+  // que ya estén en la caché cuando te vayas: así cierra los ojos al momento
+  addEventListener('load', () => asleep.forEach((h) => { new Image().src = h; }), { once: true });
   document.addEventListener('visibilitychange', () => {
     document.title = document.hidden ? root.dataset.away! : title;
+    icons.forEach((l, i) => l.setAttribute('href', document.hidden ? asleep[i] : awake[i]));
   });
 }
 
@@ -327,8 +335,25 @@ function fitContent() {
   all();
 }
 
+/** "Hablemos ↓" (enlaces a #contact): el contacto es la última pantalla y su última frase ("Si te gusta lo que hago,
+ *  escríbeme…") sale al final de su pista. El ancla normal deja arriba de la sección, con la mascota en la primera
+ *  ("Hasta aquí el recorrido"), como a medias: se salta al final de la página. Sin scroll suave (decidido por Alex);
+ *  useTour lo ve como un salto y coloca la mascota y el bocadillo al momento */
+function toEnd() {
+  const end = () => scrollTo(0, document.documentElement.scrollHeight);
+  document.querySelectorAll<HTMLAnchorElement>('a[href="#contact"]').forEach((a) => a.addEventListener('click', (e) => {
+    e.preventDefault();
+    if (location.hash !== '#contact') history.pushState(null, '', '#contact');
+    end();
+  }));
+  // entrando con el enlace ya puesto (…/es/#contact), cuando la página ya tiene su alto, o cambiándolo a mano en la barra
+  if (location.hash === '#contact') addEventListener('load', () => requestAnimationFrame(end), { once: true });
+  addEventListener('hashchange', () => { if (location.hash === '#contact') end(); });
+}
+
 awayTitle();
 trickButtons();
+toEnd();
 riseIn();
 reveals();
 fitStages();

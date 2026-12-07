@@ -66,7 +66,8 @@ export type StopKind = 'study' | 'work' | 'next';
 type Stop = { name: string; role: string; kind: StopKind };
 
 type Dict = {
-  meta: { title: string; description: string; away: string }; // away = título de la pestaña cuando te vas a otra
+  // away = título de la pestaña cuando te vas a otra · ogAlt = descripción de la imagen al compartir (SocialMeta.astro)
+  meta: { title: string; description: string; away: string; ogAlt: string };
   hero: { role: string; title: string; cta: string };
   about: { title: string; paragraph: string };
   path: { title: string; stops: Stop[]; kinds: Record<StopKind, string> }; // kinds = etiqueta de cada tipo de carta
@@ -97,6 +98,7 @@ export const t: Record<Lang, Dict> = {
       title: 'Alex Correa - Desarrollador Full Stack',
       away: 'Te espero aquí',
       description: 'Portfolio de Alex Correa, desarrollador full stack y técnico IT en Granollers (Barcelona).',
+      ogAlt: 'Alex Correa, desarrollador full stack: «Construyo apps de principio a fin.», junto a su mascota de puntos saludando.',
     },
     hero: {
       role: 'Desarrollador Full Stack',
@@ -202,6 +204,7 @@ export const t: Record<Lang, Dict> = {
       title: 'Alex Correa - Desenvolupador Full Stack',
       away: "T'espero aquí",
       description: "Portfolio de l'Alex Correa, desenvolupador full stack i tècnic IT a Granollers (Barcelona).",
+      ogAlt: "L'Alex Correa, desenvolupador full stack: «Construeixo apps de principi a fi.», al costat de la seva mascota de punts saludant.",
     },
     hero: {
       role: 'Desenvolupador Full Stack',
@@ -306,6 +309,7 @@ export const t: Record<Lang, Dict> = {
       title: 'Alex Correa - Full Stack Developer',
       away: "I'll wait here",
       description: 'Portfolio of Alex Correa, full stack developer and IT technician based in Granollers (Barcelona).',
+      ogAlt: 'Alex Correa, full stack developer: “I build apps from end to end.”, next to a waving dotted mascot.',
     },
     hero: {
       role: 'Full Stack Developer',

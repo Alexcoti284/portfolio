@@ -1,0 +1,25 @@
+---
+// Vista previa al compartir el enlace (LinkedIn, WhatsApp, Discord, X, Telegram…): Open Graph + tarjeta grande de X.
+// La imagen es una por idioma (public/og/og-<idioma>.png, 1200 × 630): el azul del inicio con la rejilla, el nombre,
+// la frase del inicio y la mascota saludando con sus puntos a 4 px (para que no se emborronen al encogerla).
+// Las direcciones tienen que ser absolutas: salen de `site` (astro.config.mjs).
+import { t, profile, type Lang } from '../i18n/content';
+interface Props { lang: Lang; path?: string }
+const { lang, path = `/${lang}/` } = Astro.props;
+const d = t[lang];
+const abs = (p: string) => new URL(p, Astro.site).href;
+const LOCALE: Record<Lang, string> = { es: 'es_ES', ca: 'ca_ES', en: 'en_US' };
+---
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content={profile.name} />
+<meta property="og:title" content={d.meta.title} />
+<meta property="og:description" content={d.meta.description} />
+<meta property="og:url" content={abs(path)} />
+<meta property="og:locale" content={LOCALE[lang]} />
+{(Object.keys(LOCALE) as Lang[]).filter((l) => l !== lang).map((l) => <meta property="og:locale:alternate" content={LOCALE[l]} />)}
+<meta property="og:image" content={abs(`/og/og-${lang}.png`)} />
+<meta property="og:image:type" content="image/png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content={d.meta.ogAlt} />
+<meta name="twitter:card" content="summary_large_image" />

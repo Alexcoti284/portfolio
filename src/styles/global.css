@@ -126,16 +126,23 @@ h1, h2, h3 { font-family: var(--display); font-weight: 600; letter-spacing: -.02
 }
 .sound-toggle[aria-pressed='true'] { background: #f5cf4b; }
 @media (max-width: 720px) { .sound-toggle { right: 12px; bottom: 12px; width: 42px; height: 42px; } }
+/* Entra con la interfaz (cuando page.ts pone .risen): justo después de los botones de arriba, subiendo un poco;
+   en calma, solo con un fundido. Fill "backwards": al acabar no pisa el transform del hover */
+.js:not(.risen) .sound-toggle { opacity: 0; }
+.risen .sound-toggle { animation: ui-in .6s cubic-bezier(.2, .9, .3, 1.15) .6s backwards; }
+.calm.risen .sound-toggle { animation: ui-fade .6s ease .6s backwards; }
+@keyframes ui-in { from { opacity: 0; transform: translateY(16px); } }
+@keyframes ui-fade { from { opacity: 0; } }
 
 /* Modo calma (lib/motion.ts): a la izquierda del botón de sonido y centrada con él, la píldora para activar las
-   animaciones. Pequeña y apagada; sale después del saludo y se va al bajar del inicio */
+   animaciones. Pequeña y apagada; sale a la vez que el botón de sonido y se va al bajar del inicio */
 .motion-offer {
   position: fixed; right: 80px; bottom: 26px; z-index: 50; height: 36px;
   gap: 8px; padding: 0 5px 0 14px; font-size: .8rem; white-space: nowrap;
-  animation: offer-in .6s ease 1.2s backwards; /* solo antes de empezar: luego manda .away */
   transition: transform .2s ease, opacity .35s ease, visibility .35s;
 }
-@keyframes offer-in { from { opacity: 0; } }
+.js:not(.risen) .motion-offer { opacity: 0; }
+.risen .motion-offer { animation: ui-fade .6s ease .6s backwards; } /* a la vez que el sonido; luego manda .away */
 .motion-offer.away { opacity: 0; visibility: hidden; pointer-events: none; }
 .motion-offer .m-note { color: color-mix(in srgb, var(--ink-dark) 62%, transparent); }
 .motion-offer .m-go { padding: 5px 11px; border-radius: 999px; background: var(--ink-dark); color: var(--paper); font-weight: 600; }

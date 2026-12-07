@@ -1,15 +1,21 @@
 ---
 // Raíz: redirige al idioma del navegador (es / ca / en), por defecto español.
+// Lleva su propia vista previa (la de español): al compartir la dirección sin idioma, LinkedIn, WhatsApp y
+// compañía leen esta página y no siempre siguen la redirección
+import SocialMeta from '../components/SocialMeta.astro';
+import Favicons from '../components/Favicons.astro';
+import { t } from '../i18n/content';
 ---
 <!doctype html>
 <html lang="es">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Alex Correa</title>
-    <link rel="icon" href="/favicon.ico" sizes="32x32" />
-    <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
-    <link rel="icon" href="/favicon-16.png" type="image/png" sizes="16x16" />
+    <title>{t.es.meta.title}</title>
+    <meta name="description" content={t.es.meta.description} />
+    <meta name="theme-color" content="#2261e9" />
+    <SocialMeta lang="es" path="/" />
+    <Favicons />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
     <meta http-equiv="refresh" content="0; url=es/" />
