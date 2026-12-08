@@ -48,18 +48,20 @@
 .t-blue  { --bg: #2261e9; --accent: #f5cf4b; --bubble-hl: #2261e9; --ink: var(--ink-dark); --muted: rgba(243, 246, 248, .78); --grid: rgba(243, 246, 248, .12); }
 .t-navy  { --bg: #0e2a47; --accent: #f5cf4b; --bubble-hl: #1f6fb2; }
 .t-black { --ink: #4a4f57; --bg: #0b0b0c; --accent: #8fb8ff; --bubble-hl: #1d5fd1; }
-/* La playa (v3, zona personal; se llega con el corcho escondido del contacto; por dentro aún se llama "river"). Sus
-   colores van en :root porque también los usa el salto al agua del contacto (scripts/dive.ts): --river-sky y
-   --river-haze = el cielo (arriba y en el horizonte) · --river-sun = el sol · --river-deep = el mar a lo lejos (lo más
-   oscuro) · --river-sea = el mar · --river-light = el agua turquesa de la orilla · --river-dark = sombras · --river-sand
-   y --river-wet = la arena, seca y mojada · --river-float = el corcho. El lienzo de la playa (river/river.ts) los lee
-   de aquí */
+/* La playa (v3, zona personal; se llega con el corcho escondido del contacto; por dentro aún se llama "river"), AL
+   ATARDECER. Sus colores van en :root porque también los usa el salto al agua del contacto (scripts/dive.ts):
+   --river-sky = el cielo de arriba (casi de noche) · --river-dusk = el rosa de en medio · --river-haze = el naranja
+   del horizonte · --river-sun = el sol · --river-deep = el mar a lo lejos · --river-sea = el mar · --river-light = el
+   agua de la orilla · --river-dark = sombras · --river-sand y --river-wet = la arena, seca y mojada · --river-wood =
+   el muelle · --river-float = el corcho · --river-zone = la barra verde del minijuego · --river-parch y
+   --river-parch2 = el pergamino de las casillas del cuaderno. El lienzo de la playa (river/river.ts) los lee de aquí */
 :root {
-  --river-sky: #3a78e6; --river-haze: #a9d8f2; --river-sun: #ffe9a8; --river-deep: #1b4f9a; --river-sea: #1f7fc0;
-  --river-light: #2fb5b0; --river-dark: #0c2c52; --river-sand: #f0d6a0; --river-wet: #c9a66a; --river-float: #ef5a3c;
+  --river-sky: #24306e; --river-dusk: #c4618f; --river-haze: #f39a62; --river-sun: #ffe2a0; --river-deep: #2c3780;
+  --river-sea: #2f5ea8; --river-light: #2a8aa6; --river-dark: #141a3f; --river-sand: #eab88a; --river-wet: #b8876a;
+  --river-wood: #7a4a2e; --river-float: #ef5a3c; --river-zone: #5fd35a; --river-parch: #f1e4c3; --river-parch2: #d6bf8e;
 }
 .t-river {
-  --bg: var(--river-sky); --accent: #f5cf4b; --bubble-hl: #1673b5;
+  --bg: var(--river-sky); --accent: #ffc46b; --bubble-hl: #c0472e;
   --text: var(--ink-light); --muted: rgba(243, 246, 248, .74); --line: rgba(243, 246, 248, .18);
   --ink: var(--river-dark); --grid: transparent; --on-accent: var(--ink-dark);
 }

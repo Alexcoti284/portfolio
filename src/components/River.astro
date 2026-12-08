@@ -1,10 +1,10 @@
 ---
 // La playa (v3, la zona personal; se llega con el corcho escondido del contacto; por dentro aún se llama "river"): el
-// minijuego de pesca. Una sola pantalla: la playa en un lienzo (river/river.ts) con la mascota pescando desde la arena
-// (useTour: 'fish'),
-// el título, el botón de volver y el cuaderno (river/journal.ts): un bestiario de lo que vas sacando del agua, que se
-// guarda en este navegador. Cada cosa cuenta algo de Alex (sus videojuegos, animes y animales favoritos, y la pesca);
-// con todo, un dato secreto.
+// minijuego de pesca. Una sola pantalla: la playa al atardecer en un lienzo (river/river.ts) con la mascota pescando
+// desde el muelle (useTour: 'fish'), el botón de volver, la barra del minijuego (como la de Stardew Valley: la coloca y
+// la mueve river.ts) y el cuaderno (river/journal.ts): un bestiario que se abre como un librito, con lo que vas sacando
+// del agua (se guarda en este navegador). Cada cosa cuenta algo de Alex (sus videojuegos, animes y animales favoritos,
+// y la pesca); con todo, un dato secreto. Sin título a la vista (pedido por Alex): solo para lectores de pantalla.
 import { t, type Lang } from '../i18n/content';
 import { CATCH_IDS, CATCHES } from './river/catalog';
 import { THUMB } from './river/thumbs';
@@ -14,22 +14,25 @@ const r = t[lang].river;
 const fish = CATCH_IDS.filter((id) => CATCHES[id].kind === 'fish');
 const treasures = CATCH_IDS.filter((id) => CATCHES[id].kind === 'treasure');
 const total = CATCH_IDS.length;
+const tile = THUMB.wide * 2; // las casillas en escritorio: 2 px por punto
 // lo que necesita el script (el resto ya está en el HTML)
 const texts = {
-  lines: r.lines, catches: r.catches, fish: r.fish, treasure: r.treasure,
+  lines: r.lines, catches: r.catches, kinds: r.kinds, levels: r.levels,
   journal: {
     count: r.count, unknown: r.unknown, hint: r.hint, secret: r.secret, secretTitle: r.secretTitle,
     secretLocked: r.secretLocked, reset: r.reset, resetSure: r.resetSure, catches: r.catches,
+    kinds: r.kinds, notYet: r.notYet, levels: r.levels,
   },
 };
+// el libro del botón (y de la tapa del cuaderno), en pixel art
+const BOOK = 'M1 0h5v1H1zM8 0h5v1H8zM0 1h1v8H0zM13 1h1v8h-1zM6 1h2v9H6zM1 9h5v1H1zM8 9h5v1H8zM2 3h3v1H2zM2 5h3v1H2zM9 3h3v1H9zM9 5h3v1H9z';
 ---
 <section class="screen t-river no-cut" id="river">
 <div class="stage river" data-texts={JSON.stringify(texts)}>
   <canvas class="water" aria-hidden="true"></canvas>
 
   <div class="inner body">
-    <p class="kicker" data-rise>{r.kicker}</p>
-    <h1 data-rise>{r.title}</h1>
+    <h1 class="sr-only">{r.title}</h1>
     <a class="pill dots-shadow back rise-fade" href={`/${lang}/#contact`} data-surface><span aria-hidden="true">↑</span> {r.back}</a>
     <p class="sr-only">{r.help}</p>
   </div>
@@ -37,18 +40,43 @@ const texts = {
   <!-- el cuaderno: arriba a la derecha. Lo que pescas vuela hasta aquí -->
   <div class="corner rise-fade" data-river-ui>
     <button type="button" class="book pill dots-shadow" data-book aria-haspopup="dialog">
-      <svg class="ico" viewBox="0 0 14 10" aria-hidden="true" shape-rendering="crispEdges">
-        <path d="M1 0h5v1H1zM8 0h5v1H8zM0 1h1v8H0zM13 1h1v8h-1zM6 1h2v9H6zM1 9h5v1H1zM8 9h5v1H8zM2 3h3v1H2zM2 5h3v1H2zM9 3h3v1H9zM9 5h3v1H9z" />
-      </svg>
+      <svg class="ico" viewBox="0 0 14 10" aria-hidden="true" shape-rendering="crispEdges"><path d={BOOK} /></svg>
       <span class="lbl">{r.book}</span>
       <span class="n" data-count>0/{total}</span>
     </button>
     <span class="toast" aria-hidden="true" data-toast></span>
   </div>
 
-  <!-- cuando pica: "!" encima del corcho · cuando se cansa: "¡Tira!" (river.ts los coloca) -->
+  <!-- cuando pica: "!" encima del corcho (river.ts lo coloca) -->
   <div class="bang" aria-hidden="true"><span>!</span></div>
-  <div class="cue" aria-hidden="true"><span>{r.pull}</span></div>
+
+  <!-- La barra del minijuego (river.ts la pone junto a la mascota y mueve lo de dentro con variables: --bar y --bh, la
+       barra verde · --fy, lo enganchado · --prog, la línea · --puff, --ink, --ink-y: los especiales) -->
+  <div class="gauge" data-gauge aria-hidden="true">
+    <span class="lvl" data-lvl></span>
+    <div class="box">
+      <div class="track" data-track>
+        <div class="lane">
+          <div class="zone" data-zone></div>
+          <div class="icon" data-icon>
+            <svg class="fish" viewBox="0 0 12 7" shape-rendering="crispEdges">
+              <path d="M4 0h4v1H4zM2 1h7v1H2zM11 1h1v1h-1zM1 2h11v1H1zM0 3h11v1H0zM1 4h11v1H1zM2 5h7v1H2zM11 5h1v1h-1zM4 6h4v1H4z" />
+              <path class="eye" d="M3 2h1v1H3z" />
+            </svg>
+            <svg class="gem" viewBox="0 0 8 6" shape-rendering="crispEdges">
+              <path d="M2 0h4v1H2zM1 1h6v1H1zM0 2h8v1H0zM1 3h6v1H1zM2 4h4v1H2zM3 5h2v1H3z" />
+              <path class="eye" d="M2 1h1v1H2zM1 2h1v1H1z" />
+            </svg>
+            <span class="note">♪</span>
+          </div>
+          <div class="ink" data-ink></div>
+        </div>
+        <div class="night"></div>
+      </div>
+      <div class="meter"><i data-fill></i></div>
+    </div>
+    <span class="gogo">ゴゴゴ</span>
+  </div>
 
   <!-- algo nuevo: su ficha. En el marco (vacío) gira lo que has pescado, en 3D (lo pinta el lienzo de debajo) -->
   <div class="found" data-river-ui data-found>
@@ -62,46 +90,53 @@ const texts = {
   </div>
 </div>
 
-<!-- El cuaderno de pesca (un bestiario): una casilla por cosa y, al lado, su ficha -->
+<!-- El cuaderno de pesca (un bestiario), como un librito: a la izquierda, una casilla por cosa; a la derecha, la que
+     elijas en 3D (se gira arrastrando) y lo que cuenta. Todo en una pantalla, sin scroll -->
 <dialog class="journal" aria-labelledby="journal-title" data-river-ui>
-  <div class="sheet">
-    <header class="head">
-      <h2 id="journal-title">{r.bookTitle}</h2>
-      <span class="have" data-have>0/{total}</span>
-      <form method="dialog"><button class="close" aria-label={r.close} title={r.close}><span aria-hidden="true">×</span></button></form>
-    </header>
-    <div class="cols">
-      <div class="index">
-        <h3>{r.fish}</h3>
-        <div class="slots">
-          {fish.map((id) => (
-            <button type="button" class="slot" data-slot={id} aria-pressed="false">
-              <img alt="" width={THUMB.small} height={THUMB.small} /><span class="nm">{r.unknown}</span>
-            </button>
-          ))}
-        </div>
-        <h3>{r.treasure}</h3>
-        <div class="slots">
-          {treasures.map((id) => (
-            <button type="button" class="slot" data-slot={id} aria-pressed="false">
-              <img alt="" width={THUMB.small} height={THUMB.small} /><span class="nm">{r.unknown}</span>
-            </button>
-          ))}
-        </div>
+  <div class="tome">
+    <div class="pg left">
+      <header class="head">
+        <h2 id="journal-title">{r.bookTitle}</h2>
+        <span class="have" data-have>0/{total}</span>
+      </header>
+      <h3>{r.fish}</h3>
+      <div class="slots">
+        {fish.map((id) => (
+          <button type="button" class="slot" data-slot={id} aria-pressed="false">
+            <img alt="" width={tile} height={tile} /><span class="nm">{r.unknown}</span>
+          </button>
+        ))}
+      </div>
+      <h3>{r.treasure}</h3>
+      <div class="slots">
+        {treasures.map((id) => (
+          <button type="button" class="slot" data-slot={id} aria-pressed="false">
+            <img alt="" width={tile} height={tile} /><span class="nm">{r.unknown}</span>
+          </button>
+        ))}
         <button type="button" class="slot secret" data-slot="secret" aria-pressed="false">
           <span class="star" aria-hidden="true">★</span><span class="nm">{r.secretTitle}</span>
         </button>
       </div>
-      <article class="page" data-page aria-live="polite">
-        <div class="pic"><img alt="" width={THUMB.big} height={THUMB.big} /></div>
-        <div class="words">
-          <h3 class="name"></h3>
-          <p class="text"></p>
-          <p class="count"></p>
-        </div>
-      </article>
+      <button type="button" class="reset" data-reset>{r.reset}</button>
     </div>
-    <footer class="foot"><button type="button" class="reset" data-reset>{r.reset}</button></footer>
+    <article class="pg right" data-page aria-live="polite">
+      <div class="view">
+        <canvas data-view aria-hidden="true"></canvas>
+        <span class="spin" aria-hidden="true"><span>↻</span> {r.spin}</span>
+      </div>
+      <div class="info">
+        <p class="tags"><span class="kind" data-kind></span><span class="lv" data-level></span></p>
+        <h3 class="name"></h3>
+        <p class="text"></p>
+        <p class="count"></p>
+      </div>
+    </article>
+    <!-- la tapa: al abrirlo, gira hacia la izquierda (en calma, un fundido) -->
+    <div class="flap" aria-hidden="true">
+      <svg viewBox="0 0 14 10" shape-rendering="crispEdges"><path d={BOOK} /></svg>
+    </div>
+    <form method="dialog" class="shut"><button class="close" aria-label={r.close} title={r.close}><span aria-hidden="true">×</span></button></form>
   </div>
 </dialog>
 </section>
@@ -111,13 +146,9 @@ const texts = {
   /* la playa, detrás de todo (los puntos, nítidos: sin suavizar al ampliar) */
   .water { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
 
-  /* ── Arriba a la izquierda: el título y volver ── */
+  /* ── Arriba a la izquierda: volver ── */
   .body { position: relative; z-index: 2; pointer-events: none; padding-top: clamp(8px, 4vh, 48px); transition: opacity .3s ease; }
   .body a { pointer-events: auto; }
-  .kicker { margin: 0 0 6px; font: 500 .85rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--text); }
-  h1 { margin: 0 0 clamp(14px, 2.4vh, 26px); font-size: clamp(2.6rem, 6vw, 6.5rem); line-height: .95; }
-  /* encima del cielo (y del cabo, a lo lejos): con una sombra oscura, que se lea */
-  .kicker, h1 { text-shadow: 0 2px 0 var(--river-dark), 0 0 14px var(--river-dark); }
   .back { padding: 11px 20px; }
 
   /* ── Arriba a la derecha: el cuaderno ── */
@@ -128,7 +159,7 @@ const texts = {
   .book.done .n::after { content: ' ★'; color: var(--bubble-hl); }
   .book.bump { animation: book-bump .45s cubic-bezier(.2, .9, .3, 1.5); }
   @keyframes book-bump { 40% { scale: 1.14; } }
-  /* lo que acaba de entrar en el cuaderno (o "+1"): en una pastilla, que se lea encima del cielo y del sol */
+  /* lo que acaba de entrar en el cuaderno (o "+1"): en una pastilla, que se lea encima del cielo */
   .toast {
     position: absolute; right: 12px; top: calc(100% + 10px); opacity: 0; pointer-events: none;
     padding: 5px 12px; border-radius: 99px; background: var(--paper); filter: url(#ds-ink-sm);
@@ -137,9 +168,9 @@ const texts = {
   .toast.go { animation: toast .9s ease-out; }
   @keyframes toast { 0% { opacity: 0; translate: 0 -6px; } 20% { opacity: 1; translate: 0 0; } 70% { opacity: 1; } 100% { opacity: 0; translate: 0 10px; } }
 
-  /* ── "!" y "¡Tira!": los coloca river.ts (translate al punto: aquí, centrados encima de él) ── */
-  .bang, .cue { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; opacity: 0; transition: opacity .12s ease; }
-  .bang.on, .cue.on { opacity: 1; }
+  /* ── "!": lo coloca river.ts (translate al punto: aquí, centrado encima de él) ── */
+  .bang { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; opacity: 0; transition: opacity .12s ease; }
+  .bang.on { opacity: 1; }
   .bang span {
     display: grid; place-items: center; width: 36px; height: 36px; translate: -50% -100%;
     border-radius: 50%; background: var(--paper); color: var(--ink-dark); font: 700 1.45rem/1 var(--display);
@@ -147,13 +178,92 @@ const texts = {
   }
   .bang.on span { animation: bang .32s cubic-bezier(.2, .9, .3, 1.6); }
   @keyframes bang { 0% { scale: .2; } }
-  .cue span {
-    display: block; translate: -50% -100%; padding: 6px 14px; border-radius: 99px; white-space: nowrap;
-    background: var(--paper); color: var(--ink-dark); font: 700 1.05rem/1 var(--display); filter: url(#ds-ink-sm);
+
+  /* ── La barra del minijuego (como la de Stardew Valley): la caja de madera con el agua, la barra verde, lo
+        enganchado y, al lado, la línea que se llena. Todo con las variables que pone river.ts ── */
+  .gauge {
+    --gh: clamp(220px, 40vh, 340px); --tw: 44px; --is: 28px; --lane: 8px;
+    --bar: 0; --bh: .3; --fy: .5; --prog: .3; --puff: 0; --ink: 0; --ink-y: .5;
+    position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none;
+    display: flex; flex-direction: column; align-items: center; gap: 7px;
+    visibility: hidden; opacity: 0; transition: opacity .2s ease, visibility 0s linear .2s;
   }
-  .cue.on span { animation: cue-in .3s cubic-bezier(.2, .9, .3, 1.6), cue .5s ease-in-out .3s infinite alternate; }
-  @keyframes cue-in { 0% { scale: .3; } }
-  @keyframes cue { to { scale: 1.1; } }
+  .gauge.on { visibility: visible; opacity: 1; transition: opacity .2s ease; }
+  .gauge.on .box { animation: gauge-in .38s cubic-bezier(.2, .9, .3, 1.4); }
+  @keyframes gauge-in { 0% { scale: .7 .2; opacity: 0; } }
+  .lvl {
+    padding: 4px 10px; border-radius: 99px; background: var(--accent); color: var(--ink-dark);
+    font: 600 .7rem/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap;
+    box-shadow: 0 0 0 2px var(--river-dark);
+  }
+  .gauge[data-level='easy'] .lvl { background: var(--river-zone); }
+  .gauge[data-level='hard'] .lvl { background: var(--river-float); color: var(--paper); }
+  .box {
+    display: flex; gap: 5px; padding: 5px; border-radius: 10px; background: var(--river-wood);
+    box-shadow: 0 0 0 2px var(--river-dark), 5px 5px 0 var(--river-dark);
+  }
+  .gauge.hit .box { animation: hit .35s ease-out; }
+  @keyframes hit { 20% { translate: -6px 3px; } 45% { translate: 5px -2px; } 70% { translate: -2px 1px; } }
+  .track {
+    position: relative; width: var(--tw); height: var(--gh); border-radius: 6px; overflow: hidden;
+    background: linear-gradient(var(--river-sea), var(--river-deep));
+  }
+  .gauge.rewind .track { animation: rewind .7s ease-out; }
+  @keyframes rewind { 0% { filter: sepia(1) brightness(1.8); } }
+  /* las alturas de dentro, con un margen arriba y abajo: así lo enganchado nunca se corta */
+  .lane { position: absolute; inset: var(--lane) 0; }
+  .zone {
+    position: absolute; left: 3px; right: 3px; bottom: calc(var(--bar) * 100%); height: calc(var(--bh) * 100%);
+    border-radius: 4px; background: color-mix(in srgb, var(--river-zone) 50%, transparent);
+    box-shadow: inset 0 0 0 2px var(--river-zone); transition: background .12s ease;
+  }
+  .gauge.in .zone { background: color-mix(in srgb, var(--river-zone) 85%, transparent); }
+  .gauge.held .zone { box-shadow: inset 0 0 0 2px var(--river-zone), inset 0 3px 0 2px color-mix(in srgb, var(--paper) 55%, transparent); }
+  .icon {
+    position: absolute; left: 50%; bottom: calc(var(--fy) * 100%); z-index: 3; width: var(--is);
+    translate: -50% 50%; scale: calc(1 + var(--puff) * .7); transition: opacity .25s ease;
+  }
+  .icon svg { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 2px 0 var(--river-dark)); }
+  .fish { fill: var(--river-haze); }
+  .gem { fill: var(--accent); }
+  .icon .eye { fill: var(--river-dark); }
+  .gem .eye { fill: var(--paper); }
+  .gauge[data-kind='fish'] .gem, .gauge[data-kind='treasure'] .fish { display: none; }
+  .gauge.warn .icon svg { animation: shake .07s linear infinite alternate; }
+  @keyframes shake { from { translate: -2px 0; } to { translate: 2px 0; } }
+  .gauge.pop .icon svg { animation: pop .22s ease-out; }
+  @keyframes pop { 50% { scale: 1.35; } }
+  .gauge.hidden .icon { opacity: .06; }
+  /* el rape: la caja a oscuras, salvo alrededor de su luz */
+  .night {
+    position: absolute; inset: 0; z-index: 2; display: none; pointer-events: none;
+    background: radial-gradient(circle at 50% calc(100% - var(--lane) - var(--fy) * (100% - 2 * var(--lane))),
+      transparent 16px, color-mix(in srgb, var(--river-dark) 95%, transparent) 46px);
+  }
+  .gauge[data-special='dark'] .night { display: block; }
+  .gauge[data-special='dark'] .icon svg { filter: drop-shadow(0 0 4px var(--river-sun)) drop-shadow(0 0 2px var(--river-sun)); }
+  /* el pulpo: su tinta tapa un trozo de la caja (y se va aclarando) */
+  .ink {
+    position: absolute; left: -35%; right: -35%; bottom: calc(var(--ink-y) * 100%); height: 44%; translate: 0 50%; z-index: 4;
+    border-radius: 50%; opacity: var(--ink); pointer-events: none;
+    background: radial-gradient(closest-side, var(--river-dark) 62%, transparent);
+  }
+  /* el silbato: una nota */
+  .note { position: absolute; left: 75%; bottom: 70%; font: 700 1.05rem/1 var(--display); color: var(--paper); opacity: 0; text-shadow: 0 2px 0 var(--river-dark); }
+  .gauge.note .note { opacity: 1; animation: note .5s ease-out; }
+  @keyframes note { 0% { translate: 0 6px; opacity: 0; } }
+  /* la máscara: ゴゴゴ (quieta, amenazando) */
+  .gogo {
+    position: absolute; left: calc(100% + 8px); top: 22%; writing-mode: vertical-rl; letter-spacing: -.1em;
+    font: 700 1.2rem/1 var(--display); color: var(--river-dusk); text-shadow: 2px 2px 0 var(--river-dark); opacity: 0; transition: opacity .2s;
+  }
+  .gauge.menace .gogo { opacity: 1; animation: gogo .36s steps(2) infinite; }
+  @keyframes gogo { 50% { translate: 2px -2px; } }
+  .gauge.menace .icon svg { animation: shake .05s linear infinite alternate; }
+  .meter { position: relative; width: 10px; height: var(--gh); border-radius: 4px; overflow: hidden; background: var(--river-dark); }
+  .meter i { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--prog) * 100%); background: var(--river-zone); }
+  .gauge.low .meter i { background: var(--river-float); animation: low .4s steps(2) infinite; }
+  @keyframes low { 50% { opacity: .45; } }
 
   /* ── La ficha de lo nuevo: el marco (con esquinas, como un visor) y el papel con lo que cuenta ── */
   .found {
@@ -163,9 +273,8 @@ const texts = {
     visibility: hidden; opacity: 0; transition: opacity .3s ease, visibility 0s linear .3s;
   }
   .found.on { visibility: visible; opacity: 1; transition: opacity .3s ease; }
-  .frame {
+  .frame, .view::after {
     --c: var(--paper); --l: 22px; --w: 3px;
-    flex: none; width: var(--fr); height: var(--fr);
     background:
       linear-gradient(var(--c), var(--c)) top left / var(--l) var(--w), linear-gradient(var(--c), var(--c)) top left / var(--w) var(--l),
       linear-gradient(var(--c), var(--c)) top right / var(--l) var(--w), linear-gradient(var(--c), var(--c)) top right / var(--w) var(--l),
@@ -173,6 +282,7 @@ const texts = {
       linear-gradient(var(--c), var(--c)) bottom right / var(--l) var(--w), linear-gradient(var(--c), var(--c)) bottom right / var(--w) var(--l);
     background-repeat: no-repeat;
   }
+  .frame { flex: none; width: var(--fr); height: var(--fr); }
   .found.on .frame { animation: frame-in .45s cubic-bezier(.2, .9, .3, 1.3); }
   @keyframes frame-in { 0% { scale: 1.25; opacity: 0; } }
   .panel {
@@ -183,114 +293,148 @@ const texts = {
   @keyframes panel-in { 0% { opacity: 0; translate: 0 14px; } }
   .meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 8px; }
   .tag { padding: 3px 10px; border-radius: 99px; background: var(--bubble-hl); color: var(--paper); font: 600 .78rem var(--font); }
-  .kind { font: 500 .72rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: color-mix(in srgb, var(--ink-dark) 60%, transparent); }
+  .found .kind { font: 500 .72rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: color-mix(in srgb, var(--ink-dark) 60%, transparent); }
   .found .name { margin: 0 0 8px; font: 600 clamp(1.5rem, 2.2vw, 2rem)/1.05 var(--display); }
   .found .text { margin: 0 0 16px; font-size: .98rem; line-height: 1.45; }
   .keep { padding: 10px 18px; background: var(--ink-dark); color: var(--paper); }
 
-  /* ── El cuaderno ── */
+  /* ── El cuaderno: un librito de tapas de madera, dos páginas de pergamino ── */
   .journal {
-    width: min(1000px, calc(100vw - 32px)); max-width: none; max-height: none; padding: 0; margin: auto;
-    border: 0; background: none; color: var(--ink-dark); overflow: visible;
+    width: min(1080px, calc(100vw - 48px)); height: min(660px, calc(100svh - 40px)); max-width: none; max-height: none;
+    padding: 0; margin: auto; border: 0; background: none; color: var(--ink-dark); overflow: visible;
   }
-  .journal::backdrop { background: color-mix(in srgb, var(--river-dark) 72%, transparent); }
-  .sheet {
-    max-height: calc(100svh - 32px); overflow: auto; overscroll-behavior: contain;
-    padding: 22px 28px 18px; border-radius: var(--radius); background: var(--paper);
-    --hair: color-mix(in srgb, var(--ink-dark) 14%, transparent);
-    --soft: color-mix(in srgb, var(--ink-dark) 60%, transparent);
+  .journal::backdrop { background: color-mix(in srgb, var(--river-dark) 78%, transparent); }
+  .tome {
+    --hair: color-mix(in srgb, var(--ink-dark) 18%, transparent);
+    --soft: color-mix(in srgb, var(--ink-dark) 64%, transparent);
+    --hl: color-mix(in srgb, var(--bubble-hl) 82%, var(--ink-dark)); /* que se lea sobre el pergamino */
+    --edge: color-mix(in srgb, var(--river-wood) 55%, transparent);
+    position: relative; height: 100%; display: grid; grid-template-columns: 1fr 1fr; padding: 10px;
+    border-radius: 14px; background: var(--river-wood); box-shadow: 0 0 0 2px var(--river-dark), 8px 8px 0 var(--river-dark);
+    perspective: 2200px;
   }
-  .journal[open] .sheet { animation: sheet-in .4s cubic-bezier(.2, .9, .3, 1.15); }
-  @keyframes sheet-in { 0% { opacity: 0; translate: 0 24px; scale: .97; } }
-  .head { display: flex; align-items: center; gap: 14px; padding-bottom: 14px; margin-bottom: 18px; border-bottom: 2px solid var(--hair); }
-  .head h2 { margin: 0; font: 600 clamp(1.5rem, 2.4vw, 2.2rem)/1 var(--display); }
-  .have { font: 500 .9rem var(--mono); color: var(--soft); }
-  .head form { margin-left: auto; }
-  .close {
-    display: grid; place-items: center; width: 42px; height: 42px; padding: 0; border: 2px solid var(--hair); border-radius: 50%;
-    background: none; color: inherit; font: 400 1.6rem/1 var(--font); cursor: pointer; transition: background .2s;
-  }
-  .close:hover { background: var(--hair); }
-  .cols { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: start; }
-  .index h3 { margin: 0 0 8px; font: 500 .75rem var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--soft); }
-  .slots { display: grid; grid-template-columns: repeat(5, auto); justify-content: start; gap: 8px; margin-bottom: 18px; }
-  .slot {
-    position: relative; display: grid; place-items: center; width: 108px; height: 108px; padding: 0;
-    border: 2px solid var(--hair); border-radius: 12px; background: none; color: inherit; cursor: pointer;
-    transition: border-color .2s, background .2s, translate .2s;
-  }
-  .slot:hover { translate: 0 -2px; }
-  .slot img { width: calc(2px * 48); height: calc(2px * 48); image-rendering: pixelated; }
-  .slot img:not([src]) { visibility: hidden; }
-  .slot:not(.got) img { opacity: .2; }
-  .slot .nm { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* solo para lectores de pantalla */
-  .slot.sel { border-color: var(--bubble-hl); background: color-mix(in srgb, var(--bubble-hl) 9%, transparent); }
-  .slot:focus-visible { outline: 2px solid var(--bubble-hl); outline-offset: 2px; }
-  .secret { display: flex; gap: 10px; justify-content: flex-start; width: 100%; height: auto; padding: 12px 16px; font: 500 1rem var(--font); }
-  .secret .nm { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
-  .secret .star { font-size: 1.2rem; color: var(--soft); }
-  .secret.got { border-color: var(--bubble-hl); }
-  .secret.got .star { color: var(--bubble-hl); animation: star 2.4s ease-in-out infinite; }
-  @keyframes star { 50% { scale: 1.25; rotate: 12deg; } }
+  /* el lomo, en medio */
+  .tome::after { content: ''; position: absolute; left: 50%; top: 10px; bottom: 10px; width: 2px; translate: -1px 0; background: var(--edge); pointer-events: none; }
+  .pg { position: relative; min-height: 0; min-width: 0; display: flex; flex-direction: column; background: var(--river-parch); }
+  .left { padding: 22px 26px 14px; border-radius: 8px 3px 3px 8px; box-shadow: inset -24px 0 22px -20px var(--edge); }
+  .right { padding: 22px 26px 18px; border-radius: 3px 8px 8px 3px; box-shadow: inset 24px 0 22px -20px var(--edge); }
 
-  .page { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 12px; padding: 10px 6px 0; }
-  .pic { display: grid; place-items: center; width: 176px; height: 176px; border-radius: 50%; background: color-mix(in srgb, var(--bubble-hl) 8%, transparent); }
-  .pic img { width: calc(2px * 80); height: calc(2px * 80); image-rendering: pixelated; }
-  .pic img:not([src]) { display: none; }
-  .page:not(.got) .pic img { opacity: .2; }
-  .page.secret .pic::before { content: '?'; font: 600 4rem/1 var(--display); color: var(--soft); }
-  .page.secret.got .pic::before { content: '★'; color: var(--bubble-hl); }
-  .page .name { margin: 0; font: 600 1.7rem/1.05 var(--display); }
-  .page .text { margin: 0; max-width: 36ch; line-height: 1.5; }
-  .page .text:empty, .page .count:empty { display: none; }
-  .page .count { margin: 0; font: 500 .8rem var(--mono); color: var(--soft); }
-  .page :global(em) { font-style: normal; color: var(--bubble-hl); font-weight: 600; }
-  .foot { display: flex; justify-content: flex-end; margin-top: 4px; padding-top: 12px; border-top: 2px solid var(--hair); }
-  .reset { padding: 6px 4px; border: 0; background: none; color: var(--soft); font: 500 .82rem var(--font); cursor: pointer; transition: color .2s; }
+  .head { display: flex; align-items: baseline; gap: 12px; padding-bottom: 10px; margin-bottom: 14px; border-bottom: 2px dashed var(--hair); }
+  .head h2 { margin: 0; font: 600 clamp(1.4rem, 2.1vw, 2rem)/1 var(--display); }
+  .have { font: 500 .9rem var(--mono); color: var(--soft); }
+  .left h3 { margin: 0 0 8px; font: 500 .72rem var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--soft); }
+  .slots { display: grid; grid-template-columns: repeat(auto-fill, var(--tile)); gap: 8px; margin-bottom: 16px; --tile: 72px; }
+  .slot {
+    position: relative; width: var(--tile); height: var(--tile); padding: 0; border: 0; border-radius: 6px; overflow: hidden;
+    background: var(--river-parch2); color: inherit; cursor: pointer;
+    box-shadow: 0 0 0 2px var(--river-wood); transition: translate .15s ease, box-shadow .15s ease;
+  }
+  .slot img { display: block; width: var(--tile); height: var(--tile); image-rendering: pixelated; }
+  .slot img:not([src]) { visibility: hidden; }
+  .slot:not(.got) img { opacity: .55; }
+  .slot:hover { translate: 0 -2px; }
+  .slot.sel { box-shadow: 0 0 0 2px var(--river-wood), 0 0 0 5px var(--hl); }
+  .slot:focus-visible { outline: 3px solid var(--hl); outline-offset: 5px; }
+  .slot .nm { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* solo para lectores de pantalla */
+  .secret { display: grid; place-items: center; background: var(--river-dark); }
+  .secret .star { font-size: 1.9rem; line-height: 1; color: color-mix(in srgb, var(--paper) 30%, transparent); }
+  .secret.got .star { color: var(--accent); animation: star 2.4s ease-in-out infinite; }
+  @keyframes star { 50% { scale: 1.2; rotate: 12deg; } }
+  .reset { margin-top: auto; align-self: flex-start; padding: 6px 0; border: 0; background: none; color: var(--soft); font: 500 .82rem var(--font); cursor: pointer; transition: color .2s; }
   .reset:hover { color: var(--ink-dark); }
   .reset.sure { color: var(--ink-dark); font-weight: 700; }
 
-  /* calma: sin rebotes ni saltos, solo fundidos */
+  /* la página de la derecha: lo elegido en 3D (con esquinas, como el visor de lo nuevo) y lo que cuenta */
+  .view { position: relative; flex: 1 1 auto; min-height: 0; margin-bottom: 14px; border-radius: 6px; background: radial-gradient(closest-side, color-mix(in srgb, var(--paper) 60%, transparent), transparent); }
+  .view::after { content: ''; position: absolute; inset: 0; --c: var(--river-wood); pointer-events: none; }
+  .view canvas { position: absolute; left: 0; top: 0; display: block; image-rendering: pixelated; cursor: grab; touch-action: none; }
+  .view canvas:global(.dragging) { cursor: grabbing; }
+  .spin { position: absolute; left: 50%; bottom: 8px; translate: -50% 0; font: 500 .72rem var(--mono); letter-spacing: .04em; color: var(--soft); white-space: nowrap; pointer-events: none; }
+  .spin span { display: inline-block; font-size: .9rem; }
+  .right.secret canvas, .right.secret .spin { visibility: hidden; }
+  .right:not(.got) canvas { opacity: .78; } /* lo que aún no tienes: su silueta, algo más suave */
+  .right.secret .view::before { content: '?'; position: absolute; inset: 0; display: grid; place-items: center; font: 600 5rem/1 var(--display); color: var(--soft); }
+  .right.secret.got .view::before { content: '★'; color: var(--hl); }
+  .info { flex: none; }
+  .tags { display: flex; gap: 8px; margin: 0 0 10px; min-height: 18px; }
+  .tags span { padding: 4px 10px; border-radius: 99px; font: 600 .68rem/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+  .tags span:empty { display: none; }
+  .tags .kind { background: var(--river-wood); color: var(--river-parch); }
+  .tags .lv { background: var(--accent); color: var(--ink-dark); }
+  .tags .lv[data-l='easy'] { background: var(--river-zone); }
+  .tags .lv[data-l='hard'] { background: var(--river-float); color: var(--paper); }
+  .info .name { margin: 0 0 8px; font: 600 clamp(1.4rem, 2vw, 1.9rem)/1.05 var(--display); }
+  .info .text { margin: 0 0 8px; font-size: .98rem; line-height: 1.45; min-height: 4.35em; }
+  .info .count { margin: 0; font: 500 .8rem var(--mono); color: var(--soft); }
+  .info .count:empty { display: none; }
+  .right :global(em) { font-style: normal; color: var(--hl); font-weight: 600; }
+
+  /* la tapa (solo mientras se abre) y el botón de cerrar */
+  .flap {
+    position: absolute; top: 0; bottom: 0; left: 50%; right: 0; z-index: 5; display: grid; place-items: center;
+    border-radius: 3px 14px 14px 3px; background: var(--river-wood); box-shadow: inset 0 0 0 2px var(--river-dark), inset 0 0 0 12px var(--river-wood), inset 0 0 0 14px var(--edge);
+    transform-origin: left center; backface-visibility: hidden; visibility: hidden; pointer-events: none;
+  }
+  .flap svg { width: 30%; fill: var(--river-parch); opacity: .85; }
+  .journal:global(.opening) .flap { visibility: visible; animation: flap .85s cubic-bezier(.55, 0, .3, 1) forwards; }
+  @keyframes flap { to { transform: rotateY(-180deg); } }
+  .journal:global(.opening) .tome { animation: tome-in .4s cubic-bezier(.2, .9, .3, 1.15); }
+  @keyframes tome-in { 0% { opacity: 0; translate: 0 26px; scale: .96; } }
+  .journal:global(.opening) .left { animation: page-in .85s ease backwards; }
+  @keyframes page-in { 0%, 45% { opacity: 0; } }
+  .shut { position: absolute; top: -14px; right: -14px; z-index: 6; margin: 0; }
+  .close {
+    display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+    background: var(--paper); color: var(--ink-dark); font: 400 1.6rem/1 var(--font);
+    box-shadow: 0 0 0 2px var(--river-dark), 3px 3px 0 var(--river-dark); transition: translate .15s ease;
+  }
+  .close:hover { translate: 0 -2px; }
+  .close:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+  /* calma: sin rebotes, sacudidas ni la tapa girando; solo fundidos */
   :global(.calm) .book.bump, :global(.calm) .found.on .frame, :global(.calm) .found.on .panel,
-  :global(.calm) .journal[open] .sheet, :global(.calm) .bang.on span, :global(.calm) .slot:hover { animation: none; translate: none; }
-  :global(.calm) .cue.on span { animation: none; }
-  :global(.calm) .secret.got .star { animation: none; }
+  :global(.calm) .bang.on span, :global(.calm) .gauge.on .box, :global(.calm) .gauge.hit .box,
+  :global(.calm) .gauge .icon svg, :global(.calm) .gauge .gogo, :global(.calm) .gauge.low .meter i,
+  :global(.calm) .secret.got .star, :global(.calm) .journal .left { animation: none; }
+  :global(.calm) .slot:hover, :global(.calm) .close:hover { translate: none; }
+  :global(.calm) .journal .flap { display: none; }
+  :global(.calm) .journal:global(.opening) .tome { animation: fade-in .3s ease; }
+  @keyframes fade-in { 0% { opacity: 0; } }
   :global(.calm) .toast.go { animation: toast-calm .9s ease-out; }
   @keyframes toast-calm { 0%, 100% { opacity: 0; } 25%, 70% { opacity: 1; } }
 
-  /* entre tablet y escritorio estrecho: el cuaderno en una columna (la ficha, arriba) */
-  @media (max-width: 1000px) {
-    .cols { grid-template-columns: 1fr; gap: 18px; }
-    .page { order: -1; flex-direction: row; align-items: center; text-align: left; padding: 0; }
-    .page .text { max-width: none; }
-  }
   @media (max-width: 720px) {
     .body { padding-top: 2vh; }
-    h1 { font-size: clamp(2rem, 8.8vw, 3.6rem); } /* que quepa al lado del botón del cuaderno */
     .back { padding: 9px 16px; font-size: .92rem; }
     .corner { top: calc(var(--pad) + 2vh); }
     .book { padding: 9px 13px; gap: 8px; }
     .book .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-    /* lo nuevo: arriba (el título se aparta), el marco encima del papel; la mascota y su bocadillo, abajo */
+    .gauge { --gh: min(34svh, 250px); --tw: 34px; --is: 22px; --lane: 7px; }
+    .gogo { font-size: 1rem; }
+    /* lo nuevo: arriba (volver se aparta), el marco encima del papel; la mascota y su bocadillo, abajo */
     .found { --fr: min(44vw, 22svh); left: 50%; top: calc(var(--pad) + 1vh); translate: -50% 0; flex-direction: column; gap: 10px; width: calc(100% - 2 * var(--pad)); }
     .panel { width: 100%; max-width: 380px; padding: 16px 18px 18px; }
     .found .text { font-size: .93rem; margin-bottom: 12px; }
     .river.revealing .body { opacity: 0; }
-    /* el cuaderno: casi toda la pantalla, puntos de 1 px (como la mascota en móvil) */
-    .journal { width: calc(100vw - 20px); }
-    .sheet { max-height: calc(100svh - 20px); padding: 16px 14px 12px; }
-    .head { gap: 10px; margin-bottom: 14px; padding-bottom: 10px; }
-    .close { width: 38px; height: 38px; }
-    .slots { gap: 6px; margin-bottom: 14px; }
-    .slot { width: 60px; height: 60px; border-radius: 10px; }
-    .slot img { width: 48px; height: 48px; }
-    .secret { width: 100%; height: auto; padding: 10px 14px; }
-    .pic { width: 92px; height: 92px; flex: none; }
-    .pic img { width: 80px; height: 80px; }
-    .page.secret .pic::before { font-size: 2.6rem; }
-    .page { gap: 14px; align-items: flex-start; }
-    .page .name { font-size: 1.35rem; }
-    .page .text { font-size: .93rem; }
+    /* el cuaderno: casi toda la pantalla, una sola columna (lo elegido arriba, las casillas abajo), puntos de 1 px */
+    .journal { width: calc(100vw - 12px); height: calc(100svh - 12px); }
+    .tome { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; padding: 6px; box-shadow: 0 0 0 2px var(--river-dark); }
+    .tome::after { display: none; }
+    .right { order: -1; padding: 14px 14px 10px; border-radius: 8px 8px 3px 3px; box-shadow: none; }
+    .left { padding: 10px 12px 6px; border-radius: 3px 3px 8px 8px; box-shadow: inset 0 14px 14px -14px var(--edge); }
+    .head { margin-bottom: 8px; padding-bottom: 6px; }
+    .head h2 { font-size: 1.2rem; }
+    .left h3 { margin-bottom: 5px; font-size: .66rem; }
+    .slots { --tile: 48px; grid-template-columns: repeat(6, var(--tile)); justify-content: space-between; gap: 7px 0; margin-bottom: 10px; }
+    .secret .star { font-size: 1.4rem; }
+    .view { margin-bottom: 8px; }
+    .right.secret .view::before { font-size: 3.6rem; }
+    .tags { margin-bottom: 6px; }
+    .info .name { font-size: 1.3rem; margin-bottom: 4px; }
+    .info .text { font-size: .9rem; line-height: 1.4; min-height: 0; margin-bottom: 4px; }
+    .flap { left: 0; border-radius: 14px; }
+    .shut { top: 12px; right: 12px; }
+    .close { width: 38px; height: 38px; font-size: 1.4rem; }
   }
 </style>
 
@@ -303,18 +447,19 @@ const texts = {
   import { calm } from '../lib/motion';
   import { sfx } from '../lib/sound';
   import { load, persist, have, TOTAL, journal, type JournalTexts } from './river/journal';
-  import { CATCHES, type CatchId } from './river/catalog';
+  import { CATCHES, type CatchId, type Level } from './river/catalog';
   import type { LineKey } from './river/river';
 
   type Texts = {
     lines: Record<LineKey | 'hello' | 'complete', string>;
     catches: Record<CatchId, { name: string; text: string; say: string }>;
-    fish: string; treasure: string; journal: JournalTexts;
+    kinds: { fish: string; treasure: string }; levels: Record<Level, string>; journal: JournalTexts;
   };
   const stage = document.querySelector<HTMLElement>('.stage.river');
   const canvas = stage?.querySelector<HTMLCanvasElement>('canvas.water');
   const dialog = document.querySelector<HTMLDialogElement>('dialog.journal');
-  if (stage && canvas && dialog) {
+  const gauge = stage?.querySelector<HTMLElement>('[data-gauge]');
+  if (stage && canvas && dialog && gauge) {
     const T = JSON.parse(stage.dataset.texts ?? '{}') as Texts;
     const root = document.documentElement;
     const reduced = calm();
@@ -341,7 +486,7 @@ const texts = {
     showCount();
     const restart = (el: HTMLElement, cls: string) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
     const J = journal({
-      dialog, texts: T.journal, save: () => save,
+      dialog, texts: T.journal, save: () => save, reduced,
       onReset: () => { save = { got: {}, done: false }; last = null; persist(save); showCount(); },
     });
 
@@ -350,7 +495,7 @@ const texts = {
     const frame = found.querySelector<HTMLElement>('.frame')!;
     const keep = found.querySelector<HTMLButtonElement>('[data-keep]')!;
     const fill = (id: CatchId) => {
-      found.querySelector('[data-kind]')!.textContent = CATCHES[id].kind === 'fish' ? T.fish : T.treasure;
+      found.querySelector('[data-kind]')!.textContent = T.kinds[CATCHES[id].kind];
       found.querySelector('[data-name]')!.textContent = T.catches[id].name;
       found.querySelector('[data-text]')!.textContent = T.catches[id].text;
     };
@@ -360,9 +505,10 @@ const texts = {
     import('./river/river').then(({ startRiver }) => {
       try {
         river = startRiver({
-          canvas, reduced,
+          canvas, reduced, gauge,
           got: () => save.got,
           line: (k) => say(T.lines[k]),
+          level: (l) => T.levels[l],
           onCatch: (id) => { // se apunta ya (aunque te vayas antes de que llegue al cuaderno)
             const isNew = !(save.got[id] ?? 0);
             save.got[id] = (save.got[id] ?? 0) + 1;
@@ -398,7 +544,6 @@ const texts = {
           onFirstCast: () => dispatchEvent(new Event('guide-hush')),
           book: () => book.getBoundingClientRect(),
           bang: stage.querySelector<HTMLElement>('.bang')!,
-          cue: stage.querySelector<HTMLElement>('.cue')!,
         });
         // las miniaturas del cuaderno, cuando no haya nada que hacer (así se abre al momento)
         window.setTimeout(() => { if ('requestIdleCallback' in window) requestIdleCallback(() => J.preload(), { timeout: 3000 }); else J.preload(); }, 3500);

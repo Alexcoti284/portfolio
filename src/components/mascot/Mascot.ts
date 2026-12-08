@@ -528,11 +528,12 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
       const ph = fishing.phase;
       if (ph === 'catch') { P[armR ? 'handL' : 'handR'] = 'thumb'; P.eyes = 'happy'; P.mouth = 'grin'; P.mouthS = 1.15; }
       else if (ph === 'bite') { P.eye = 1.28; P.mouth = 'o'; P.mouthS = 0.8; P.browY = 0.07; }
-      else if (ph === 'fight') { // ¡cómo tira!: el ceño fruncido y los dientes apretados (y tiembla)
-        P.browA = 0.32; P.browY = 0.01; P.mouth = 'flat';
-        if (!reduced) P.hz += Math.sin(t * 31) * 0.012;
-      } else if (ph === 'tired' || ph === 'reel') { P.browA = 0.12; P.browY = 0.01; P.mouth = 'closed'; } // concentrada, lista
-      else if (ph === 'pull') { P.browA = 0.25; P.eyes = (fishing.p ?? 1) < 0.35 ? 'closed' : 'open'; P.mouth = 'flat'; } // ¡aúpa!
+      else if (ph === 'reel') { // recogiendo: SONRIENDO (pedido por Alex: antes se quedaba seria); con el pez dentro de la
+        // barra, más (enseña los dientes); fuera, la sonrisa normal y las cejas arriba (¡que no se escape!)
+        P.mouth = fishing.good ? 'grin' : 'smile'; P.mouthS = fishing.good ? 1.1 : 1;
+        P.browY = fishing.good ? 0.03 : 0.05; P.browA = fishing.good ? -0.06 : 0.06;
+        if (!reduced && !fishing.good) P.hz += Math.sin(t * 31) * 0.006 * Math.min(1, Math.abs(fishing.tug ?? 0));
+      } else if (ph === 'retrieve') { P.mouth = 'smile'; }
       else if (ph === 'lost') { P.browA = -0.2; P.browY = 0.02; P.mouth = 'flat'; P.hx += 0.08; }
     }
     if (gesturing && leave < 0.5) { // la mano y la cara del gesto
@@ -687,7 +688,7 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
       lerpArm(cur.R, P.R, fArm); lerpArm(cur.L, P.L, fArm);
       Object.assign(vel.R, ZERO); Object.assign(vel.L, ZERO);
     } else { // muelles: el gesto arranca y frena con suavidad. Repartiendo, el brazo sigue al scroll casi sin retraso
-      const w = fp && (fishing.phase === 'cast' || fishing.phase === 'pull') ? ARM_DEAL : lerp(ARM_W, ARM_DEAL, dealing ? deck.v : 0); // el lanzamiento y el tirón, de golpe
+      const w = fp && (fishing.phase === 'cast' || fishing.phase === 'reel') ? ARM_DEAL : lerp(ARM_W, ARM_DEAL, dealing ? deck.v : 0); // el lanzamiento, de golpe; recogiendo, con la barra
       springArm(cur.R, vel.R, P.R, w, dt); springArm(cur.L, vel.L, P.L, w, dt);
     }
     hover = lerp(hover, hoverTo, ease(dt, 8));
@@ -835,7 +836,7 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
       if (rod.root.visible) {
         const a = rig.arms[contentRight ? 'R' : 'L'];
         if (rod.root.parent !== a.hand) a.hand.add(rod.root);
-        const g = fp ?? rodPose({ phase: 'idle' }, t, reduced), f = fishing.phase === 'cast' || fishing.phase === 'pull' ? 1 : ease(dt, 12);
+        const g = fp ?? rodPose({ phase: 'idle' }, t, reduced), f = fishing.phase === 'cast' ? 1 : ease(dt, fishing.phase === 'reel' ? 18 : 12);
         rodNow.lean = lerp(rodNow.lean, g.lean, f); rodNow.rx = lerp(rodNow.rx, g.rx, f);
         rodNow.bend = lerp(rodNow.bend, g.bend, ease(dt, 10));
         rod.root.rotation.set(rodNow.rx, 0, a.d * rodNow.lean);

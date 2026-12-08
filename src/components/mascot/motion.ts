@@ -139,12 +139,13 @@ export const throwArm = (p: number, hold: Arm, back: Arm): Arm => {
 };
 
 // ── Pescar (la playa, pose 'fish'): la caña (rod.ts) en el puño del brazo del lado del agua ──
-/** Lo que pasa en la playa (river/river.ts → evento 'guide-fish'): phase = qué hace · p = avance del lanzamiento o del
- *  tirón (0 → 1; el corcho sale de la punta en CAST_RELEASE) · reeling = recogiendo (gira la manivela) · at = dónde
- *  está el corcho en la pantalla (lo mira). Al recoger, el pez se pelea (fight: la caña muy doblada, temblando), se
- *  cansa (tired: la caña quieta, lista) y, si haces clic, ella tira (pull: levanta la caña de golpe y recoge) */
-export type FishPhase = 'idle' | 'cast' | 'wait' | 'bite' | 'fight' | 'tired' | 'pull' | 'reel' | 'catch' | 'lost';
-export interface FishState { phase: FishPhase; p?: number; reeling?: boolean; at?: { x: number; y: number } | null }
+/** Lo que pasa en la playa (river/river.ts → evento 'guide-fish'): phase = qué hace · p = avance del lanzamiento (0 → 1;
+ *  el corcho sale de la punta en CAST_RELEASE) o, al recoger (reel: el minijuego de la barra), lo alta que va la barra
+ *  verde (0 → 1: levanta la caña con ella) · reeling = gira la manivela · tug = lo lejos que tira el pez de la barra (-1
+ *  → 1: la caña se dobla) · good = el pez está dentro de la barra (sonríe más) · at = dónde está el corcho en la pantalla
+ *  (lo mira). retrieve = el corcho vuelve a la caña */
+export type FishPhase = 'idle' | 'cast' | 'wait' | 'bite' | 'reel' | 'retrieve' | 'catch' | 'lost';
+export interface FishState { phase: FishPhase; p?: number; reeling?: boolean; tug?: number; good?: boolean; at?: { x: number; y: number } | null }
 /** En qué punto del lanzamiento sale el corcho de la punta de la caña (la playa lo lanza desde ahí) */
 export const CAST_RELEASE = 0.5;
 // el brazo de la caña: sujetándola delante, a la altura del pecho · echada atrás, junto a la cabeza · estirado al
@@ -169,16 +170,11 @@ export function rodPose(s: FishState, t: number, calm: boolean): { arm: Arm; rx:
     }
     case 'wait': return { arm: { ...ROD_WAIT, z: ROD_WAIT.z + Math.sin(t * 1.4) * 0.02 * sway }, rx: R, lean: 0.9 + Math.sin(t * 0.9) * 0.02 * sway, bend: 0.05 };
     case 'bite': return { arm: { ...ROD_WAIT, z: ROD_WAIT.z + 0.05 }, rx: R, lean: 0.95 + Math.sin(t * 34) * 0.05 * sway, bend: 0.6 };
-    case 'fight': { // el pez se pelea: la caña muy doblada hacia el agua, dando tirones (y temblando)
-      const jerk = Math.sin(t * 9) * 0.07 * sway, shake = Math.sin(t * 38) * 0.025 * sway;
-      return { arm: { ...ROD_REEL, z: ROD_REEL.z - 0.06 + shake, ez: ROD_REEL.ez - 0.2 }, rx: R, lean: 0.72 + jerk + shake, bend: 1.0 + 0.15 * Math.sin(t * 11) * sway };
+    case 'reel': { // recogiendo (el minijuego): la caña sube con la barra verde y se dobla según lo que tira el pez
+      const p = s.p ?? 0, tug = Math.min(1, Math.abs(s.tug ?? 0)), shake = Math.sin(t * 34) * 0.02 * tug * sway;
+      return { arm: { ...mixArm(ROD_REEL, ROD_PULL, p * 0.75), z: lerp(ROD_REEL.z, ROD_PULL.z, p * 0.75) + shake }, rx: R, lean: lerp(0.62, 0.2, p) + shake, bend: 0.35 + 0.7 * tug };
     }
-    case 'tired': return { arm: { ...ROD_REEL, z: ROD_REEL.z + Math.sin(t * 2) * 0.01 * sway }, rx: R, lean: 0.5, bend: 0.4 };
-    case 'pull': { // ¡el tirón!: la levanta de golpe (se dobla más) y la baja recogiendo
-      const p = s.p ?? 0, k = easeIO(seg(p, 0, 0.3)) * (1 - easeIO(seg(p, 0.35, 1)));
-      return { arm: mixArm(ROD_REEL, ROD_PULL, k), rx: R, lean: lerp(0.5, 0.12, k), bend: 0.4 + 0.55 * k };
-    }
-    case 'reel': return { arm: ROD_REEL, rx: R, lean: 0.45, bend: 0.2 };
+    case 'retrieve': return { arm: ROD_REEL, rx: R, lean: 0.45, bend: 0.2 };
     case 'catch': return { arm: { ...ROD_HOLD, z: 1.05, ez: 1.25 }, rx: R, lean: 0.3, bend: 0 };
     case 'lost': return { arm: ROD_HOLD, rx: R, lean: 0.75, bend: 0 };
     default: return { arm: { ...ROD_HOLD, z: ROD_HOLD.z + Math.sin(t * 1.7) * 0.015 * sway }, rx: R, lean: 0.5 + Math.sin(t * 0.8) * 0.02 * sway, bend: 0 };

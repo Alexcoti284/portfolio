@@ -1,52 +1,78 @@
 // ─────────────────────────────────────────────────────────────
 //  Lo que se puede pescar en la playa (la zona personal; por dentro aún se
-//  llama "river"): 7 peces —de los de la playa (dorada, lubina, sargo, raya,
-//  pulpo y cangrejo, aunque no sean todos peces) y el siluro, el favorito de
-//  Alex, que es de río pero aparece mar adentro— y 9 "tesoros" que cuentan algo
-//  de Alex (sus videojuegos, animes y animales favoritos, y la pesca). Cada cosa
-//  tiene su ficha en el cuaderno (textos: content.ts → river.catches, en los 3
-//  idiomas) y su modelo 3D (models.ts).
-//  Aquí, sin three.js: el orden del cuaderno y cómo se porta cada uno al picar.
+//  llama "river"): 8 peces —los "épicos" (pez espada, tiburón martillo, pez
+//  globo y rape abisal), los de la orilla (raya, pulpo y cangrejo, aunque no
+//  sean todos peces) y el siluro, el favorito de Alex, que es de río pero
+//  aparece mar adentro— y 9 "tesoros" que cuentan algo de Alex (sus
+//  videojuegos, animes y animales favoritos, y la pesca). Cada cosa tiene su
+//  ficha en el cuaderno (textos: content.ts → river.catches, en los 3 idiomas)
+//  y su modelo 3D (models.ts).
+//  Aquí, sin three.js: el orden del cuaderno, lo difícil que es cada uno y cómo
+//  se mueve en la barra al recogerlo (el minijuego, river.ts).
 // ─────────────────────────────────────────────────────────────
 
 /** El orden del cuaderno: primero los peces (el siluro, el último) y luego los tesoros */
-export const CATCH_IDS = ['bream', 'seabass', 'sargo', 'ray', 'octopus', 'crab', 'wels', 'tire', 'pickaxe', 'brimstone', 'mask', 'whistle', 'hourglass', 'yarn', 'cheese', 'boot'] as const;
+export const CATCH_IDS = ['swordfish', 'hammerhead', 'puffer', 'angler', 'ray', 'octopus', 'crab', 'wels', 'tire', 'pickaxe', 'd6', 'mask', 'whistle', 'hourglass', 'yarn', 'venom', 'boot'] as const;
 export type CatchId = (typeof CATCH_IDS)[number];
 export type CatchKind = 'fish' | 'treasure';
+/** Lo difícil que es de sacar (la velocidad y los saltos en la barra; river.ts → LEVEL) */
+export type Level = 'easy' | 'normal' | 'hard';
+/** Cómo se mueve en la barra: smooth = suave · dart = a saltos · sinker = tira hacia el fondo · floater = hacia arriba
+ *  · mixed = de todo un poco */
+export type Move = 'smooth' | 'dart' | 'sinker' | 'floater' | 'mixed';
+/** Lo que hace cada uno de especial al recogerlo (river.ts → specials):
+ *  · dash = coge carrerilla (tiembla) y cruza la barra de golpe (el pez espada)
+ *  · ram = embiste la barra verde y la hunde (el tiburón martillo)
+ *  · puff = se hincha y sube flotando; al deshincharse, cae (el pez globo)
+ *  · dark = la barra se queda a oscuras: solo se ve su lucecita (el rape abisal)
+ *  · glide = planea despacio y a veces se entierra en el fondo (la raya)
+ *  · ink = suelta tinta y tapa un trozo de la barra (el pulpo)
+ *  · cling = agarrado al fondo, a pasitos de lado (el cangrejo)
+ *  · plunge = tirones enormes hacia el fondo y llenar cuesta más (el siluro)
+ *  · bounce = bota como una pelota (la rueda de Junkrat)
+ *  · blocky = se mueve a bloques, como en Minecraft (el pico)
+ *  · reroll = cada poco se teletransporta a otro sitio al azar (el D6)
+ *  · menace = se queda quieto amenazando (ゴゴゴ) y sale disparado (la máscara)
+ *  · whistle = cuando silba, pega un salto hacia arriba (el silbato)
+ *  · rewind = si se escapa, vuelta a empezar (una vez; el reloj de arena)
+ *  · playful = rebota sin parar, como un juguete de gato (el ovillo)
+ *  · stealth = se hace invisible un rato (el camuflaje de Twitch)
+ *  · sink = se hunde poco a poco (la bota) */
+export type Special = 'dash' | 'ram' | 'puff' | 'dark' | 'glide' | 'ink' | 'cling' | 'plunge' | 'bounce' | 'blocky' | 'reroll' | 'menace' | 'whistle' | 'rewind' | 'playful' | 'stealth' | 'sink';
 
 export interface CatchDef {
   kind: CatchKind;
-  /** lo que pesa: cada tirón lo acerca menos (1 = normal · más = hacen falta más tirones) */
-  weight: number;
-  /** al recogerlo: cuánto rato se pelea (s, de-a) y cuánto se queda cansado (s, de-a: el rato para tirar). Los tesoros
-   *  no se pelean (fight [0, 0]): se tira de ellos cuando quieras */
-  fight: [number, number]; rest: [number, number];
+  level: Level;
+  move: Move;
+  special: Special;
   /** lo fácil que es que pique (relativo a los demás) */
   odds: number;
   /** solo pica lejos (mar adentro) y cuando ya tienes media colección: el siluro */
   deep?: boolean;
   /** tamaño de su sombra en el agua y del modelo al sacarlo (1 = normal) */
   size: number;
+  /** la forma de su sombra en el agua: 0 = un pez · 1 = la raya · 2 = algo redondo (el pulpo, el cangrejo, el pez globo) */
+  shadow?: 0 | 1 | 2;
 }
 
-const TREASURE = { kind: 'treasure', fight: [0, 0], rest: [9, 9], odds: 0.8 } as const;
 export const CATCHES: Record<CatchId, CatchDef> = {
-  bream:     { kind: 'fish', weight: 1.0, fight: [0.9, 1.6], rest: [0.9, 1.3], odds: 1.2, size: 1 },
-  seabass:   { kind: 'fish', weight: 1.1, fight: [0.8, 1.4], rest: [0.8, 1.1], odds: 1, size: 1.05 },
-  sargo:     { kind: 'fish', weight: 0.9, fight: [0.6, 1.1], rest: [0.8, 1.2], odds: 1.1, size: 0.9 },
-  ray:       { kind: 'fish', weight: 1.4, fight: [1.2, 2.0], rest: [1.0, 1.4], odds: 0.8, size: 1.15 },
-  octopus:   { kind: 'fish', weight: 1.2, fight: [0.7, 1.2], rest: [1.0, 1.4], odds: 0.9, size: 1 },
-  crab:      { kind: 'fish', weight: 0.6, fight: [0.4, 0.8], rest: [1.0, 1.4], odds: 1, size: 0.7 },
-  wels:      { kind: 'fish', weight: 1.6, fight: [1.4, 2.2], rest: [0.8, 1.1], odds: 0.7, deep: true, size: 1.7 },
-  tire:      { ...TREASURE, weight: 1.3, size: 1.05, rest: [9, 9], fight: [0, 0] },
-  pickaxe:   { ...TREASURE, weight: 1.0, size: 1, rest: [9, 9], fight: [0, 0] },
-  brimstone: { ...TREASURE, weight: 0.8, size: 0.9, rest: [9, 9], fight: [0, 0] },
-  mask:      { ...TREASURE, weight: 1.0, size: 0.95, rest: [9, 9], fight: [0, 0] },
-  whistle:   { ...TREASURE, weight: 0.7, size: 0.8, rest: [9, 9], fight: [0, 0] },
-  hourglass: { ...TREASURE, weight: 0.9, size: 0.9, rest: [9, 9], fight: [0, 0] },
-  yarn:      { ...TREASURE, weight: 0.8, size: 0.85, rest: [9, 9], fight: [0, 0] },
-  cheese:    { ...TREASURE, weight: 0.9, size: 0.9, rest: [9, 9], fight: [0, 0] },
-  boot:      { ...TREASURE, weight: 1.3, size: 1.05, rest: [9, 9], fight: [0, 0], odds: 1.1 },
+  swordfish:  { kind: 'fish', level: 'hard', move: 'smooth', special: 'dash', odds: 0.8, size: 1.35 },
+  hammerhead: { kind: 'fish', level: 'hard', move: 'mixed', special: 'ram', odds: 0.8, size: 1.4 },
+  puffer:     { kind: 'fish', level: 'normal', move: 'floater', special: 'puff', odds: 1.1, size: 0.75, shadow: 2 },
+  angler:     { kind: 'fish', level: 'normal', move: 'smooth', special: 'dark', odds: 0.9, size: 0.9 },
+  ray:        { kind: 'fish', level: 'easy', move: 'smooth', special: 'glide', odds: 1.1, size: 1.15, shadow: 1 },
+  octopus:    { kind: 'fish', level: 'normal', move: 'mixed', special: 'ink', odds: 1, size: 1, shadow: 2 },
+  crab:       { kind: 'fish', level: 'easy', move: 'sinker', special: 'cling', odds: 1.1, size: 0.7, shadow: 2 },
+  wels:       { kind: 'fish', level: 'hard', move: 'smooth', special: 'plunge', odds: 0.7, deep: true, size: 1.7 },
+  tire:       { kind: 'treasure', level: 'normal', move: 'mixed', special: 'bounce', odds: 0.8, size: 1.05 },
+  pickaxe:    { kind: 'treasure', level: 'normal', move: 'mixed', special: 'blocky', odds: 0.8, size: 1 },
+  d6:         { kind: 'treasure', level: 'hard', move: 'smooth', special: 'reroll', odds: 0.8, size: 0.8 },
+  mask:       { kind: 'treasure', level: 'hard', move: 'dart', special: 'menace', odds: 0.8, size: 0.95 },
+  whistle:    { kind: 'treasure', level: 'normal', move: 'sinker', special: 'whistle', odds: 0.8, size: 0.8 },
+  hourglass:  { kind: 'treasure', level: 'normal', move: 'smooth', special: 'rewind', odds: 0.8, size: 0.9 },
+  yarn:       { kind: 'treasure', level: 'easy', move: 'floater', special: 'playful', odds: 0.8, size: 0.85 },
+  venom:      { kind: 'treasure', level: 'normal', move: 'mixed', special: 'stealth', odds: 0.8, size: 0.85 },
+  boot:       { kind: 'treasure', level: 'easy', move: 'sinker', special: 'sink', odds: 1.1, size: 1.05 },
 };
 
 /** El siluro solo pica cuando ya tienes esta parte del cuaderno */
