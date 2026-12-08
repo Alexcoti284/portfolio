@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────
-//  El cuaderno de pesca del río (un bestiario): lo que llevas pescado, en este
+//  El cuaderno de pesca de la playa (un bestiario): lo que llevas pescado, en este
 //  navegador (localStorage 'alex-rio': sin cuentas ni cookies de terceros; se
 //  puede seguir otro día). Una casilla por cosa (con su miniatura en puntos o,
 //  si aún no la tienes, su silueta y "???") y, al lado, su ficha: lo que
@@ -23,7 +23,8 @@ export function load(): Save {
     if (s && typeof s === 'object' && s.got && typeof s.got === 'object') {
       const got: Got = {};
       for (const id of CATCH_IDS) { const n = Number(s.got[id]); if (n > 0) got[id] = Math.floor(n); }
-      return { got, done: !!s.done };
+      // completo, solo si lo está con lo que se pesca ahora (el del río tenía otros peces: al completar la playa, fiesta)
+      return { got, done: !!s.done && have(got) === TOTAL };
     }
   } catch { /* sin almacenamiento o estropeado: cuaderno nuevo */ }
   return { got: {}, done: false };
@@ -44,7 +45,7 @@ export function journal(o: { dialog: HTMLDialogElement; texts: JournalTexts; sav
   const page = dialog.querySelector<HTMLElement>('[data-page]')!;
   const reset = dialog.querySelector<HTMLButtonElement>('[data-reset]');
   let thumbs: Thumbs | null = null, making = false;
-  let sel: Pick = 'carp';
+  let sel: Pick = CATCH_IDS[0];
 
   /** Las miniaturas, la primera vez que se abre (tardan un momento: mientras, las casillas van sin dibujo) */
   const loadThumbs = () => {
@@ -108,7 +109,7 @@ export function journal(o: { dialog: HTMLDialogElement; texts: JournalTexts; sav
     }
     clearTimeout(sure); sure = 0;
     reset.textContent = texts.reset; reset.classList.remove('sure');
-    o.onReset(); sel = 'carp'; render();
+    o.onReset(); sel = CATCH_IDS[0]; render();
   });
   // un clic fuera de la hoja (en el fondo oscuro) lo cierra
   dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });

@@ -6,28 +6,28 @@ const { lang } = Astro.props;
 const c = t[lang].contact;
 const year = new Date().getFullYear();
 const lines = t[lang].guide.contact.length;
-// El corcho escondido (lleva al río, la zona personal): un corcho de pesca en pixel art que asoma por abajo, entre
-// "© … Alex Correa" y "Vísteme". Cada letra, un punto: r = el rojo del corcho (h, su brillo; s, su sombra), w = claro
-// (g, su sombra). Lo de debajo de la línea del agua (WL) no se ve
-const FLOAT = [
-  '....r....',
-  '....w....',
-  '....w....',
-  '....g....',
-  '...hrr...',
-  '..hrrrs..',
-  '.hrrrrss.',
-  'hrrrrrrss',
-  'hrrrrrrss',
-  'wwwwwwwgg',
-  'wwwwwwwgg',
-  '.wwwwwgg.',
-  '..wwwgg..',
-  '...wwg...',
-  '....g....',
-];
-const WL = 10;
-const dots = FLOAT.flatMap((row, y) => [...row].flatMap((c, x) => (c === '.' ? [] : [{ x, y, c }])));
+// El corcho escondido (lleva a la playa, la zona personal): un corcho de pesca que asoma por abajo, entre "© … Alex
+// Correa" y "Vísteme". Con DITHERING, como la mascota: una bola (arriba roja, abajo clara) con su palito, con la luz
+// desde arriba a la izquierda; cada punto se enciende o no según lo iluminado que está y la matriz de Bayer 4×4 (la
+// de toda la web). Lo que no se enciende no se pinta: se ve el negro del fondo, como la tinta de la mascota.
+// r = rojo · w = claro · h = brillo. Lo de debajo de la línea del agua (WL) no se ve
+const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+const R = 5, STICK = 4;                      // radio de la bola y alto del palito (en puntos)
+const FW = 2 * R + 1, FH = STICK + 2 * R + 1; // ancho y alto del dibujo
+const WL = STICK + R + 2;                    // la línea del agua: asoman el palito, lo rojo y dos filas de lo claro
+const LIGHT = (() => { const v = [-0.55, -0.62, 0.56], n = Math.hypot(...v); return v.map((c) => c / n); })(); // y hacia abajo
+const dots: { x: number; y: number; c: string }[] = [];
+for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) {
+  const th = (BAYER[y % 4][x % 4] + 0.5) / 16;
+  if (y < STICK) { if (x === R) dots.push({ x, y, c: y === 0 ? 'r' : 'w' }); continue; } // el palito, con la punta roja
+  const dx = (x - R) / (R + 0.5), dy = (y - STICK - R) / (R + 0.5), q = dx * dx + dy * dy;
+  if (q > 1.02) continue;
+  const n = [dx, dy, Math.sqrt(Math.max(0, 1 - q))];
+  const lit = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
+  const red = y < STICK + R;
+  if (red && lit > 0.93) dots.push({ x, y, c: 'h' }); // el brillo
+  else if (0.16 + 0.9 * lit > th) dots.push({ x, y, c: red ? 'r' : 'w' });
+}
 ---
 <section class="screen t-black no-cut" id="contact" style={`--lines:${lines}`}>
 <div class="stage contact">
@@ -49,11 +49,11 @@ const dots = FLOAT.flatMap((row, y) => [...row].flatMap((c, x) => (c === '.' ? [
     </div>
   </div>
 
-  <!-- El corcho escondido: asoma por abajo, con sus ondas, cuando ya llevas un rato en el contacto. Lleva al río (la
-       zona personal: scripts/dive.ts) -->
-  <a class="float" href={`/${lang}/rio/`} aria-label={c.hook} data-hook style={`--fw:${FLOAT[0].length};--fh:${FLOAT.length};--wl:${WL}`}>
+  <!-- El corcho escondido: asoma por abajo, con sus ondas, cuando ya llevas un rato en el contacto. Lleva a la playa
+       (la zona personal: scripts/dive.ts) -->
+  <a class="float" href={`/${lang}/playa/`} aria-label={c.hook} data-hook style={`--fw:${FW};--fh:${FH};--wl:${WL}`}>
     <span class="bob">
-      <svg class="sprite" viewBox={`0 0 ${FLOAT[0].length} ${FLOAT.length}`} aria-hidden="true" shape-rendering="crispEdges">
+      <svg class="sprite" viewBox={`0 0 ${FW} ${FH}`} aria-hidden="true" shape-rendering="crispEdges">
         {dots.map((d) => <rect class={d.c} x={d.x} y={d.y} width="1" height="1" />)}
       </svg>
     </span>
@@ -92,15 +92,15 @@ const dots = FLOAT.flatMap((row, y) => [...row].flatMap((c, x) => (c === '.' ? [
   .trick { padding: 0; border: 0; background: none; font-family: inherit; cursor: pointer; text-decoration: none; transition: color .2s; }
   .trick:hover { color: var(--accent); }
 
-  /* El corcho escondido: pequeñito, en pixel art (puntos de 2 px, en píxeles enteros: nítido), en la línea del agua, que
-     es el borde de abajo de la pantalla (lo de debajo no se ve). En escritorio va en el hueco entre "©" y "Vísteme"
+  /* El corcho escondido: pequeñito, con dithering (puntos de 2 px, en píxeles enteros: nítido), en la línea del agua,
+     que es el borde de abajo de la pantalla, a ras (lo de debajo no se ve). En escritorio va en el hueco entre "©" y "Vísteme"
      (page.ts lo mide: --float-x); en móvil, ahí no cabe y abajo están la mascota y su mano: va debajo de esa fila, en el
      hueco entre las dos. Para que no llame la atención al bajar de Stack, solo sube cuando la mascota ya ha llegado al
      contacto y ha pasado un rato, salpicando unas gotas. Se mece, hace ondas y, al pasar por encima, "pica" (y vuelve
      a salpicar); al tocarlo (scripts/dive.ts), se hunde */
   .float {
     --u: 2px; --pad: 8;
-    position: absolute; z-index: 1; bottom: 4px;
+    position: absolute; z-index: 1; bottom: 0;
     left: calc(var(--float-x, 50%) - (var(--pad) + var(--fw) / 2) * var(--u));
     width: calc((var(--fw) + 2 * var(--pad)) * var(--u)); height: calc((var(--wl) + 2) * var(--u));
     overflow: hidden; display: block; visibility: hidden;
@@ -115,10 +115,7 @@ const dots = FLOAT.flatMap((row, y) => [...row].flatMap((c, x) => (c === '.' ? [
   #contact[data-guide-arrived] .bob { translate: 0 0; transition-delay: 1.8s; }
   .sprite { display: block; width: 100%; height: 100%; animation: float-bob 2.8s step-end infinite; }
   .r { fill: var(--river-float); }
-  .h { fill: color-mix(in srgb, var(--river-float) 62%, var(--text)); }
-  .s { fill: color-mix(in srgb, var(--river-float) 68%, var(--bg)); }
-  .w { fill: var(--text); }
-  .g { fill: color-mix(in srgb, var(--text) 62%, var(--bg)); }
+  .h, .w { fill: var(--text); }
   @keyframes float-bob { 0% { translate: 0 0; } 50% { translate: 0 var(--u); } }
   /* las ondas: a los lados, en la línea del agua, se abren y se apagan */
   .rip { position: absolute; bottom: 0; width: calc(3 * var(--u)); height: var(--u); background: var(--text); opacity: 0; }

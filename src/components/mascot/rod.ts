@@ -1,9 +1,9 @@
 // ─────────────────────────────────────────────────────────────
-//  La caña de pescar (el río, la zona personal): va en la mano del lado del
-//  río. Mango de corcho, carrete con su manivela y la caña, cada vez más fina,
+//  La caña de pescar (la playa, la zona personal): va en la mano del lado del
+//  agua. Mango de corcho, carrete con su manivela y la caña, cada vez más fina,
 //  con anillas. Se dobla hacia donde tira el sedal (bend) y la manivela gira al
 //  recoger (crank). La punta (tip) es de donde sale el sedal: Mascot.rodTip la
-//  pasa a la pantalla y el río dibuja el sedal desde ahí (river/river.ts).
+//  pasa a la pantalla y la playa dibuja el sedal desde ahí (river/river.ts).
 //  A lo largo de +y del grupo: el mango en el origen (donde la coge la mano).
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
@@ -17,8 +17,9 @@ export interface Rod {
   /** la manivela del carrete, en radianes (gira al recoger) */
   crank(a: number): void;
 }
-/** Largo de la caña (unidades del muñeco) y en cuántos trozos se dobla */
-export const ROD = { len: 3.4, segs: 8 };
+/** Largo de la caña (unidades del muñeco), en cuántos trozos se dobla y a qué escala va en la mano (Alex: un pelín
+ *  más grande; más, y al echarla atrás la punta se saldría del lienzo de la mascota) */
+export const ROD = { len: 3.4, segs: 8, scale: 1.15 };
 
 export function buildRod(): Rod {
   const root = new THREE.Group();

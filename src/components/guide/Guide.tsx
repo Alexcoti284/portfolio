@@ -19,8 +19,8 @@
 //  dressUp), el juego de lanzarle la ropa (dressUp.ts); sus frases se quedan
 //  puestas (sticky) y, si estornuda vestida, se le vuela todo. Movimientos sin
 //  menú (evento 'guide-move'): 'dive' se pone las gafas de buceo y se tira al agua
-//  (el corcho del contacto: scripts/dive.ts) · 'emerge' sale del agua al llegar al
-//  río y se cambia las gafas por el gorro de pescar (prop arrive). En el río, el juego
+//  (el corcho del contacto: scripts/dive.ts) · 'emerge' sale del agua al llegar a
+//  la playa y se cambia las gafas por el gorro de pescar (prop arrive). En la playa, el juego
 //  le cuenta en cada fotograma qué pasa (evento 'guide-fish') y ella contesta dónde
 //  tiene la punta de la caña; tras el primer lanzamiento, 'guide-hush' quita el saludo.
 //  'guide-trick' con un nombre hace ese truco (p. ej. bailar al completar el cuaderno).
@@ -41,7 +41,7 @@ interface Props {
   sections: Section[]; lines: Record<string, string[]>; back: string; tricks: Tricks;
   /** página 404: se le cae la ropa y hay que lanzársela (frases: se le ha volado / gracias / estornuda vestida) */
   dressUp?: { lost: string; thanks: string; sneeze: string };
-  /** cómo llega al cargar la página (el río: 'emerge', sale del agua y luego saluda). Va como prop y no como evento
+  /** cómo llega al cargar la página (la playa: 'emerge', sale del agua y luego saluda). Va como prop y no como evento
    *  porque la isla puede montarse después de los scripts de la página */
   arrive?: Move;
 }
@@ -49,7 +49,7 @@ type SayDetail = string | { text: string; sticky?: boolean };
 /** page.ts → cards(): q = la carta de arriba del tapete (con decimales) y total. Con want, la mascota contesta en "at"
  *  dónde tiene la carta en la mano (o dónde la tendría al soltarla), para que la de la página salga de ahí */
 type CardsDetail = { q: number; total: number; want?: boolean; at?: { x: number; y: number; w: number; angle: number } | null };
-/** river.ts, en cada fotograma: lo que pasa en el río; la mascota contesta en "tip" dónde tiene la punta de la caña */
+/** river.ts, en cada fotograma: lo que pasa en la playa; la mascota contesta en "tip" dónde tiene la punta de la caña */
 type FishDetail = { state: FishState; tip?: { x: number; y: number } | null };
 
 // cursor encima de la mascota: la mano en pixel art (abierta / agarrando)
@@ -72,7 +72,7 @@ export default function Guide({ sections, lines, back, tricks, dressUp, arrive }
   helloRef.current = hello;
   const [helloTyped, setHelloTyped] = useState(Infinity); // con la entrada animada se escribe solo
   const [helloWait, setHelloWait] = useState(!!arrive);   // escondido mientras la mano trae a la mascota (o sale del agua)
-  const [hushed, setHushed] = useState(false);             // el río: tras el primer lanzamiento, ya no vuelve el saludo
+  const [hushed, setHushed] = useState(false);             // la playa: tras el primer lanzamiento, ya no vuelve el saludo
   const [grab, setGrab] = useState(true);                 // mano cerrada (la lleva) o abierta (la suelta)
 
   // Frases puntuales y trucos
@@ -91,8 +91,11 @@ export default function Guide({ sections, lines, back, tricks, dressUp, arrive }
   const dress = useRef<{ stop(): void; sneeze(line: string): boolean } | null>(null); // el juego de la 404
   const pendingMove = useRef<Move | null>(null); // un movimiento pedido antes de que cargue la mascota
   const dived = useRef(false); // se ha tirado al agua (si vuelves con 'atrás', se quita las gafas)
+  // la playa: pescando no se toca (ni nariz, ni menú, ni trucos, ni arrastrarla): se mezclaba con la caña y se veía mal.
+  // Solo hace lo que le pide el juego (el baile al completar el cuaderno)
+  const still = sections[0]?.id === 'river';
 
-  // la ropa la lleva el recorrido (useTour → WEAR), salvo en la 404 (el juego) y en el río (sale del agua con las gafas)
+  // la ropa la lleva el recorrido (useTour → WEAR), salvo en la 404 (el juego) y en la playa (sale del agua con las gafas)
   const { bubbles, active, bind } = useTour({ sections, lines, root, mascot, onNewLine: () => setSaid(null), wardrobe: !dressUp && !arrive });
 
   /** La mascota dice una frase durante unos segundos (o la deja puesta: sticky) */
@@ -158,7 +161,7 @@ export default function Guide({ sections, lines, back, tricks, dressUp, arrive }
   // Carga la mascota y, si toca, hace la entrada con la mano
   useEffect(() => {
     let alive = true, cancelCarry = () => {}, typing = 0, helloLate = 0, hatLate = 0;
-    /** El saludo aparece y se escribe solo (tras la entrada con la mano, o al salir del agua en el río) */
+    /** El saludo aparece y se escribe solo (tras la entrada con la mano, o al salir del agua en la playa) */
     const typeHello = () => {
       setHelloWait(false);
       const total = length(helloRef.current), t1 = performance.now();
@@ -183,8 +186,11 @@ export default function Guide({ sections, lines, back, tricks, dressUp, arrive }
           onMove: (x, y) => { root.current?.style.setProperty('--dx', `${x.toFixed(1)}px`); root.current?.style.setProperty('--dy', `${y.toFixed(1)}px`); },
           onWake: () => say(tricks.wake, 3000),
           onSleep: (v) => setAsleep(v),
-          onNose: () => { if (!flags.current.busy && !flags.current.menu) runTrick('sneeze'); },
+          onNose: () => { if (!flags.current.busy && !flags.current.menu && !still) runTrick('sneeze'); },
+          // la playa (river.ts) se pinta justo después de ella: el sedal sale de la punta de la caña de este fotograma
+          onFrame: still ? () => dispatchEvent(new Event('guide-frame')) : undefined,
         });
+        if (still) mascot.current.still(true);
       } catch { /* sin WebGL: no se ve la mascota */ }
       if (dressUp && mascot.current) { // 404: sale vestida… y se le cae la ropa
         const m = mascot.current;
@@ -230,10 +236,10 @@ export default function Guide({ sections, lines, back, tricks, dressUp, arrive }
     const onSay = (e: Event) => {
       const d = (e as CustomEvent<SayDetail>).detail;
       if (typeof d === 'string') say(d); else say(d.text, 3500, d.sticky);
-      mascot.current?.poke();
+      if (!still) mascot.current?.poke(); // pescando, sin saltitos (no se mezcla con la caña)
     };
     const onTalk = (e: Event) => mascot.current?.talk((e as CustomEvent<number>).detail);
-    // movimientos sin menú: tirarse al agua (con las gafas de buceo) y salir del agua en el río
+    // movimientos sin menú: tirarse al agua (con las gafas de buceo) y salir del agua en la playa
     const doMove = (name: Move) => {
       const m = mascot.current;
       if (!m) { pendingMove.current = name; return; }
@@ -255,11 +261,12 @@ export default function Guide({ sections, lines, back, tricks, dressUp, arrive }
     const onShow = (e: PageTransitionEvent) => { // has vuelto con «atrás» y el navegador tenía la página guardada
       if (e.persisted && dived.current) { dived.current = false; mascot.current?.wear([]); flags.current.busy = false; setBusy(false); }
     };
-    const onTricks = () => openMenu();
+    const onTricks = () => { if (!still) openMenu(); };
     let lastTrick = '';
     const onTrick = (e: Event) => { // el que piden (detail) o uno al azar, que no repita el anterior
       const want = (e as CustomEvent<Trick | undefined>).detail;
       if (want && TRICK_NAMES.includes(want)) { lastTrick = want; runTrick(want); return; }
+      if (still) return;
       const pick = TRICK_NAMES.filter((n) => n !== lastTrick);
       const name = pick[Math.floor(Math.random() * pick.length)];
       lastTrick = name;
@@ -270,7 +277,7 @@ export default function Guide({ sections, lines, back, tricks, dressUp, arrive }
     // al estrechar la ventana hasta el modo móvil (o al volver a ensancharla) lo dice, como sebg.ch
     const narrow = matchMedia('(max-width: 720px)');
     const onMode = () => {
-      if (flags.current.busy || flags.current.menu) return;
+      if (flags.current.busy || flags.current.menu || still) return;
       say(narrow.matches ? tricks.mobile : tricks.desktop, 2600);
       mascot.current?.poke();
     };
@@ -288,7 +295,7 @@ export default function Guide({ sections, lines, back, tricks, dressUp, arrive }
       m.cards(d.q, d.total);
     };
     addEventListener('guide-cards', onCards);
-    // el río (river.ts): lo que pasa, en cada fotograma; contesta dónde tiene la punta de la caña (de ahí sale el sedal)
+    // la playa (river.ts): lo que pasa, en cada fotograma; contesta dónde tiene la punta de la caña (de ahí sale el sedal)
     const onFish = (e: Event) => {
       const d = (e as CustomEvent<FishDetail>).detail, m = mascot.current;
       if (!m) return;
@@ -365,7 +372,7 @@ export default function Guide({ sections, lines, back, tricks, dressUp, arrive }
 
   // Clic: triple clic (o Intro) → menú de trucos · en la nariz → estornuda · en el resto → se ríe y salta
   const onClick = (e: React.MouseEvent) => {
-    if (flags.current.box) return; // saco de boxeo: los golpes van aparte
+    if (flags.current.box || still) return; // saco de boxeo: los golpes van aparte · pescando, nada
     if (e.detail === 0 || e.detail >= 3) { openMenu(); return; }
     const hit = mascot.current?.tap(e.clientX, e.clientY) ?? 'body';
     if (hit === 'nose') runTrick('sneeze');
@@ -373,7 +380,7 @@ export default function Guide({ sections, lines, back, tricks, dressUp, arrive }
   };
   // Ratón encima: sorpresa y, la primera vez de la visita, la pista (se puede arrastrar y hacer trucos)
   const onHover = () => {
-    if (flags.current.box) return;
+    if (flags.current.box || still) return;
     sfx.surprise();
     if (flags.current.hinted || menu || busy) return;
     flags.current.hinted = true;
@@ -429,7 +436,7 @@ export default function Guide({ sections, lines, back, tricks, dressUp, arrive }
   return (
     // data-from/-to ya en el HTML (la primera sección; luego los pone useTour): así la mascota sale en su sitio y con
     // su tamaño desde el primer pintado, sin saltar al cargar
-    <div ref={root} className={`guide t-${cur.theme} side-${cur.side}${aside ? ' aside' : ''}`} style={CURSORS}
+    <div ref={root} className={`guide t-${cur.theme} side-${cur.side}${aside ? ' aside' : ''}${still ? ' still' : ''}`} style={CURSORS}
       data-from={sections[0].side} data-to={sections[0].side} data-from-id={sections[0].id} data-to-id={sections[0].id}>
       {bubbles.map((b) => {
         const s = sections[b.sec];
@@ -462,10 +469,12 @@ export default function Guide({ sections, lines, back, tricks, dressUp, arrive }
         className="g-figure"
         onClick={onClick}
         onMouseEnter={onHover}
-        onContextMenu={(e) => { e.preventDefault(); if (!flags.current.box) openMenu(); }}
+        onContextMenu={(e) => { e.preventDefault(); if (!flags.current.box && !still) openMenu(); }}
         aria-label={`Alex — ${tricks.open}`}
         aria-haspopup="menu"
         aria-expanded={menu}
+        tabIndex={still ? -1 : undefined}
+        aria-hidden={still || undefined}
       >
         <canvas ref={canvas} className="g-canvas" aria-hidden="true" />
       </button>

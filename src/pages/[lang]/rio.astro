@@ -1,0 +1,22 @@
+---
+// /es/rio/, /ca/rio/ y /en/rio/: la dirección de antes de la zona personal (era un río; ahora es la playa, playa.astro).
+// Lleva al momento a /{idioma}/playa/. Va como página y no en astro.config.mjs (redirects) porque ahí el destino no
+// puede llevar la barra del final, y sin ella nginx daría otro salto (de /playa a /playa/)
+import { languages } from '../../i18n/content';
+
+export function getStaticPaths() {
+  return Object.keys(languages).map((lang) => ({ params: { lang } }));
+}
+const lang = Astro.params.lang;
+const to = `/${lang}/playa/`;
+---
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <meta http-equiv="refresh" content={`0;url=${to}`} />
+    <title>{to}</title>
+  </head>
+  <body><a href={to}>{to}</a></body>
+</html>

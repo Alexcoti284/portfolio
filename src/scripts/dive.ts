@@ -1,12 +1,12 @@
 // ─────────────────────────────────────────────────────────────
-//  El agua entre el contacto y el río (v3, la zona personal):
+//  El agua entre el contacto y la playa (v3, la zona personal):
 //  · dive(): el corcho escondido del contacto. ¡Pican! (el corcho se hunde), la
 //    mascota se pone las gafas de buceo y se tira (evento 'guide-move' → 'dive'),
 //    "¡chof!": salpica y el agua sube desde abajo con olas. Cuando tapa la
-//    pantalla, pasa a la página del río (allí sale del agua: 'emerge').
-//  · arrive(): ya en el río, el agua que tapaba la pantalla se deshace en puntos.
+//    pantalla, pasa a la página de la playa (allí sale del agua: 'emerge').
+//  · arrive(): ya en la playa, el agua que tapaba la pantalla se deshace en puntos.
 //  · drain(): de vuelta en el contacto ("Volver al portfolio"), el agua baja.
-//  Lo pinta un lienzo encima de todo con los colores del río (global.css → --river-*)
+//  Lo pinta un lienzo encima de todo con los colores del mar (global.css → --river-*)
 //  y dithering de Bayer, con puntos de 2 px (1 px en móvil), como la mascota.
 //  Layout.astro tapa la pantalla desde el primer pintado (html.water) para que no
 //  se vea ni un fotograma sin agua; el aviso va en sessionStorage (alex-water).
@@ -39,7 +39,7 @@ function water() {
   document.body.append(c);
   const ctx = c.getContext('2d')!;
   const img = ctx.createImageData(w, h), buf = new Uint32Array(img.data.buffer);
-  const light = rgba('--river-light', '#2c7c78'), deep = rgba('--river-deep', '#0c3a42'), foam = rgba('--paper', '#fbfaf7');
+  const light = rgba('--river-light', '#2fb5b0'), deep = rgba('--river-deep', '#1b4f9a'), foam = rgba('--paper', '#fbfaf7');
   const noise = new Float32Array(w * h).map(() => Math.random()); // para deshacerse en puntos al azar
   return {
     c,
@@ -74,7 +74,7 @@ function water() {
 const ease = (k: number) => { const c = Math.min(1, Math.max(0, k)); return c * c * (3 - 2 * c); };
 let busy = false;
 
-/** El corcho: se hunde, la mascota se tira al agua, sube el agua y pasa al río (href) */
+/** El corcho: se hunde, la mascota se tira al agua, sube el agua y pasa a la playa (href) */
 export function dive(href: string, hook: HTMLElement) {
   if (busy) return;
   busy = true;
@@ -116,7 +116,7 @@ export function dive(href: string, hook: HTMLElement) {
   requestAnimationFrame(frame);
 }
 
-/** Ya en el río: el agua que tapaba la pantalla (html.water) se deshace en puntos */
+/** Ya en la playa: el agua que tapaba la pantalla (html.water) se deshace en puntos */
 export function arrive() {
   const o = water();
   o.draw(1.2, 0);

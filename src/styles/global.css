@@ -48,18 +48,22 @@
 .t-blue  { --bg: #2261e9; --accent: #f5cf4b; --bubble-hl: #2261e9; --ink: var(--ink-dark); --muted: rgba(243, 246, 248, .78); --grid: rgba(243, 246, 248, .12); }
 .t-navy  { --bg: #0e2a47; --accent: #f5cf4b; --bubble-hl: #1f6fb2; }
 .t-black { --ink: #4a4f57; --bg: #0b0b0c; --accent: #8fb8ff; --bubble-hl: #1d5fd1; }
-/* El río (v3, zona personal; se llega con el corcho escondido del contacto). Sus colores van en :root porque
-   también los usa el salto al agua del contacto (scripts/dive.ts): --river-deep = el agua (lo más oscuro) ·
-   --river-light = el agua con luz (la corriente, las ondas) · --river-dark = sombras, el bosque sin luz ·
-   --river-leaf = las matas de la otra orilla · --river-sand = la orilla · --river-float = el corcho.
-   El lienzo del río (river/river.ts) los lee de aquí */
-:root { --river-deep: #0c3a42; --river-light: #2c7c78; --river-dark: #072523; --river-leaf: #4f7f3e; --river-sand: #a99a6c; --river-float: #ef5a3c; }
+/* La playa (v3, zona personal; se llega con el corcho escondido del contacto; por dentro aún se llama "river"). Sus
+   colores van en :root porque también los usa el salto al agua del contacto (scripts/dive.ts): --river-sky y
+   --river-haze = el cielo (arriba y en el horizonte) · --river-sun = el sol · --river-deep = el mar a lo lejos (lo más
+   oscuro) · --river-sea = el mar · --river-light = el agua turquesa de la orilla · --river-dark = sombras · --river-sand
+   y --river-wet = la arena, seca y mojada · --river-float = el corcho. El lienzo de la playa (river/river.ts) los lee
+   de aquí */
+:root {
+  --river-sky: #3a78e6; --river-haze: #a9d8f2; --river-sun: #ffe9a8; --river-deep: #1b4f9a; --river-sea: #1f7fc0;
+  --river-light: #2fb5b0; --river-dark: #0c2c52; --river-sand: #f0d6a0; --river-wet: #c9a66a; --river-float: #ef5a3c;
+}
 .t-river {
-  --bg: var(--river-deep); --accent: #f5cf4b; --bubble-hl: #1d7a72;
+  --bg: var(--river-sky); --accent: #f5cf4b; --bubble-hl: #1673b5;
   --text: var(--ink-light); --muted: rgba(243, 246, 248, .74); --line: rgba(243, 246, 248, .18);
   --ink: var(--river-dark); --grid: transparent; --on-accent: var(--ink-dark);
 }
-/* Entre el contacto y el río (Layout.astro pone .water): el agua tapa la pantalla desde el primer pintado, hasta que
+/* Entre el contacto y la playa (Layout.astro pone .water): el agua tapa la pantalla desde el primer pintado, hasta que
    scripts/dive.ts pone su lienzo encima. Si el script no llegara, se va sola */
 html.water::after {
   content: ''; position: fixed; inset: 0; z-index: 200;

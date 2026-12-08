@@ -59,6 +59,8 @@
   /* el recorte en círculo de tecnologías lo pone Mascot.ts (clip-path): solo al final de la transición,
      y mientras la arrastras se abre por arriba para que pueda salirse un poco */
 }
+/* pescando (la playa): no se toca. Los clics pasan al agua (lanzar, tirar…) y sin la mano de "cógeme" */
+.guide.still .g-figure { pointer-events: none; cursor: auto; }
 /* cogida con el ratón: por encima de todo (también del botón de sonido), así no se cortan los brazos */
 .guide:has(.g-figure.held) { z-index: 60; }
 .g-figure:active { cursor: var(--hand-closed, grabbing); }
@@ -74,6 +76,8 @@
   left: -90%; width: 280%; height: calc(150% + 20px * var(--cm));
   display: block; image-rendering: pixelated; pointer-events: none;
 }
+/* la playa: más ancho aún (y centrado igual), para la caña: al lanzar, la punta se sale mucho hacia el lado */
+.guide[data-to-id='river'] .g-canvas { left: -140%; width: 380%; }
 
 /* ── Dormida: "Zzz" que suben desde la cabeza, uno tras otro ── */
 .g-zzz {
@@ -178,10 +182,14 @@ html.boxing, html.boxing * { cursor: none !important; }
     --x-center: calc(50% - var(--fw) / 2);
     --bx: calc(var(--fw) * .97); /* dónde empieza el bocadillo, contando desde el borde de la mascota: con aire, sin pegarse a la boca */
   }
-  /* inicio, contacto, 404 y río: en el centro, como sebg.ch (en el inicio, la mano del saludo cabe) */
-  .guide:is([data-from-id='top'], [data-from-id='contact'], [data-from-id='notfound'], [data-from-id='river']) { --xa: var(--x-center); }
-  .guide:is([data-to-id='top'], [data-to-id='contact'], [data-to-id='notfound'], [data-to-id='river']) { --xb: var(--x-center); }
-  .guide:is([data-to-id='top'], [data-to-id='notfound'], [data-to-id='river']) { --fs: 1.4; } /* primer pintado (SIZE_NARROW de useTour.ts) */
+  /* inicio, contacto y 404: en el centro, como sebg.ch (en el inicio, la mano del saludo cabe) */
+  .guide:is([data-from-id='top'], [data-from-id='contact'], [data-from-id='notfound']) { --xa: var(--x-center); }
+  .guide:is([data-to-id='top'], [data-to-id='contact'], [data-to-id='notfound']) { --xb: var(--x-center); }
+  .guide:is([data-to-id='top'], [data-to-id='notfound']) { --fs: 1.4; } /* primer pintado (SIZE_NARROW de useTour.ts) */
+  /* la playa: a la derecha, como en escritorio (en el centro, la caña se salía por la izquierda), y el bocadillo encima */
+  .guide[data-to-id='river'] { --fs: 1.15; --x-right: calc(100% - var(--fw) - 8px); } /* 8 px: el ala del gorro no toca el borde */
+  .guide[data-to-id='river'] .g-bubble.hello { left: auto; right: 10px; --cx: 0px; }
+  .guide[data-to-id='river'] .g-bubble.hello::after { left: auto; right: calc(var(--fw) / 2 - 14px); }
 
   /* bocadillos del recorrido: al lado de la cabeza, a la altura de la barbilla (por encima del botón de sonido) */
   .guide .g-bubble {
@@ -208,8 +216,8 @@ html.boxing, html.boxing * { cursor: none !important; }
   .side-left > .g-bubble.said::after { left: calc(var(--fw) / 2 - 22px); }
   .side-right > .g-bubble.said::after { left: auto; right: calc(var(--fw) / 2 - 22px); }
   /* con la mascota en el centro (inicio, contacto, 404): centrados encima de ella; el saludo no la sigue al irse */
-  .guide .g-bubble.hello, .guide .g-bubble.t-black, :is(.t-blue, .t-black, .t-river).side-right > .g-bubble.said { left: 50%; right: auto; --cx: -50%; }
-  .g-bubble.hello::after, :is(.t-blue, .t-black, .t-river).side-right > .g-bubble.said::after { left: calc(50% - 12px); right: auto; }
+  .guide .g-bubble.hello, .guide .g-bubble.t-black, :is(.t-blue, .t-black).side-right > .g-bubble.said { left: 50%; right: auto; --cx: -50%; }
+  .g-bubble.hello::after, :is(.t-blue, .t-black).side-right > .g-bubble.said::after { left: calc(50% - 12px); right: auto; }
   .guide .g-bubble.t-black { width: max-content; max-width: calc(100% - 20px); bottom: calc(var(--fh) * (.94 - var(--sink)) + 16px); }
   .guide .g-bubble.t-black::after { /* el piquito, abajo y hacia la cabeza */
     left: calc(50% - 12px); right: auto; bottom: -13px; width: 24px; height: 14px; clip-path: polygon(0 0, 100% 0, 50% 100%);

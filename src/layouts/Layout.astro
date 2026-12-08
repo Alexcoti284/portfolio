@@ -13,14 +13,14 @@ import fontDisplay from '@fontsource-variable/funnel-display/files/funnel-displa
 import fontText from '@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2?url';
 import { t, sections, profile, type Lang } from '../i18n/content';
 
-// page: la web normal, la 404 ("Vísteme": la mascota pierde la ropa y hay que lanzársela) o el río (v3, la zona
+// page: la web normal, la 404 ("Vísteme": la mascota pierde la ropa y hay que lanzársela) o la playa (v3, la zona
 // personal: el minijuego de pesca; se llega con el corcho escondido del contacto)
 interface Props { lang: Lang; page?: 'home' | 'notfound' | 'river' }
 const { lang, page = 'home' } = Astro.props;
 const d = t[lang];
 const home = page === 'home', nf = page === 'notfound', river = page === 'river';
 const title = nf ? `${d.notfound.title} - ${profile.name}` : river ? `${d.river.title} - ${profile.name}` : d.meta.title;
-// la 404 y el río: una sola pantalla. En la 404, sin frases del recorrido (las dice el juego); en el río, solo la de
+// la 404 y la playa: una sola pantalla. En la 404, sin frases del recorrido (las dice el juego); en la playa, solo la de
 // llegada (las demás, según cómo te va pescando: River.astro)
 const guideSections = nf ? [{ id: 'notfound', theme: 'blue' as const, side: 'right' as const }]
   : river ? [{ id: 'river', theme: 'river' as const, side: 'right' as const }] : sections;
@@ -33,7 +33,7 @@ const guideLines = nf ? { notfound: [] } : river ? { river: [d.river.lines.hello
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     {/* .calm = reducir movimiento (lib/motion.ts): lo pide el sistema y el visitante no ha pedido la web completa.
         .carry = la entrada con la mano (solo en el inicio, sin calma y cargando arriba del todo)
-        .water = entre el contacto y el río, el agua tapa la pantalla desde el primer pintado (scripts/dive.ts la quita) */}
+        .water = entre el contacto y la playa, el agua tapa la pantalla desde el primer pintado (scripts/dive.ts la quita) */}
     <script is:inline define:vars={{ carry: home }}>
       var h = document.documentElement, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
       try { if (localStorage.getItem('alex-motion') === 'on') calm = false; } catch (e) {}
@@ -50,11 +50,11 @@ const guideLines = nf ? { notfound: [] } : river ? { river: [d.river.lines.hello
     <meta name="description" content={d.meta.description} />
     {/* al compartir (también desde la 404): la tarjeta del inicio de este idioma */}
     <SocialMeta lang={lang} />
-    <meta name="theme-color" content={river ? '#0c3a42' : '#2261e9'} />
+    <meta name="theme-color" content={river ? '#3a78e6' : '#2261e9'} />
     <Favicons />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    {/* para los buscadores: la dirección buena de esta página y la de los otros idiomas (la 404 y el río, nada: noindex) */}
+    {/* para los buscadores: la dirección buena de esta página y la de los otros idiomas (la 404 y la playa, nada: noindex) */}
     {home && <link rel="canonical" href={new URL(`/${lang}/`, Astro.site).href} />}
     {home && <Alternates />}
     <slot name="head" />

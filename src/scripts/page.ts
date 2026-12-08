@@ -351,8 +351,8 @@ function toEnd() {
   addEventListener('hashchange', () => { if (location.hash === '#contact') end(); });
 }
 
-/** El corcho escondido del contacto: al tocarlo, se hunde, la mascota se tira al agua y se pasa al río (la zona
- *  personal, dive.ts). Con Ctrl, Mayús… (abrir en otra pestaña) va como un enlace normal. De vuelta del río
+/** El corcho escondido del contacto: al tocarlo, se hunde, la mascota se tira al agua y se pasa a la playa (la zona
+ *  personal, dive.ts). Con Ctrl, Mayús… (abrir en otra pestaña) va como un enlace normal. De vuelta de la playa
  *  (html.water = 'surface'), el agua que tapa la pantalla baja. Va en el hueco entre "© … Alex Correa" y "Vísteme":
  *  aquí se mide (--float-x y, para el móvil, --float-y: el borde de abajo de esa fila) */
 function hook() {

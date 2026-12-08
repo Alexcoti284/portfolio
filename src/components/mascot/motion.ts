@@ -28,7 +28,7 @@ export interface Arm { x: number; y: number; z: number; ex: number; ez: number; 
 export type Hand = 'open' | 'wave' | 'point' | 'peace' | 'fist' | 'glove' | 'hold' | 'pinch' | 'thumb';
 export type Eyes = 'open' | 'happy' | 'closed' | 'winkL' | 'winkR' | 'dizzy'; // dizzy = espirales que giran
 export type Mouth = 'smile' | 'grin' | 'o' | 'closed' | 'flat';
-export type Pose = 'wave' | 'point' | 'tell' | 'idle' | 'deal' | 'fish'; // fish = pescando con la caña (el río)
+export type Pose = 'wave' | 'point' | 'tell' | 'idle' | 'deal' | 'fish'; // fish = pescando con la caña (la playa)
 /** Gestos al explicar (uno por frase: useTour → SCRIPT) */
 export type Gesture = 'present' | 'point' | 'explain' | 'pointUp' | 'thumbsUp' | 'tada';
 
@@ -83,7 +83,7 @@ export interface GestureDef {
 /** El pulgar arriba ("¡ok!"): el puño delante, a la altura del hombro, con el antebrazo hacia delante y la muñeca
  *  girada; así el pulgar queda de pie (con el antebrazo de pie, el pulgar saldría de lado). k = un golpecito arriba */
 export const THUMB = (k = 0): Arm => ({ x: -1.3, y: 0, z: 1.1, ex: -0.4, ez: 0.9 + k, wy: 1.3 });
-/** El pulgar arriba, pero delante del pecho: al sacar algo del río, con el brazo de fuera (la mascota está pegada al
+/** El pulgar arriba, pero delante del pecho: al sacar algo del agua, con el brazo de fuera (la mascota está pegada al
  *  borde de la pantalla y el THUMB de siempre se saldría) */
 export const THUMB_IN = (k = 0): Arm => ({ x: -1.6, y: 0, z: -0.15, ex: -0.7, ez: 1.7 + k, wy: 1.0 });
 /** Las manos abiertas junto a las mejillas, con los dedos separados (el "¡cucú!" y el final del baile) */
@@ -138,21 +138,23 @@ export const throwArm = (p: number, hold: Arm, back: Arm): Arm => {
   return mixArm(FOLLOW, back, easeIO(seg(p, f, b)));
 };
 
-// ── Pescar (el río, pose 'fish'): la caña (rod.ts) en el puño del brazo del lado del río ──
-/** Lo que pasa en el río (river/river.ts → evento 'guide-fish'): phase = qué hace · p = avance del lanzamiento (0 → 1:
- *  echa la caña atrás, la lanza y suelta el corcho en CAST_RELEASE) · tension = lo que tira lo que ha picado (0 → 1: la
- *  caña se dobla) · reeling = recogiendo (gira la manivela) · at = dónde está el corcho en la pantalla (lo mira) */
-export type FishPhase = 'idle' | 'cast' | 'wait' | 'bite' | 'reel' | 'catch' | 'lost';
-export interface FishState { phase: FishPhase; p?: number; tension?: number; reeling?: boolean; at?: { x: number; y: number } | null }
-/** En qué punto del lanzamiento sale el corcho de la punta de la caña (el río lo lanza desde ahí) */
+// ── Pescar (la playa, pose 'fish'): la caña (rod.ts) en el puño del brazo del lado del agua ──
+/** Lo que pasa en la playa (river/river.ts → evento 'guide-fish'): phase = qué hace · p = avance del lanzamiento o del
+ *  tirón (0 → 1; el corcho sale de la punta en CAST_RELEASE) · reeling = recogiendo (gira la manivela) · at = dónde
+ *  está el corcho en la pantalla (lo mira). Al recoger, el pez se pelea (fight: la caña muy doblada, temblando), se
+ *  cansa (tired: la caña quieta, lista) y, si haces clic, ella tira (pull: levanta la caña de golpe y recoge) */
+export type FishPhase = 'idle' | 'cast' | 'wait' | 'bite' | 'fight' | 'tired' | 'pull' | 'reel' | 'catch' | 'lost';
+export interface FishState { phase: FishPhase; p?: number; reeling?: boolean; at?: { x: number; y: number } | null }
+/** En qué punto del lanzamiento sale el corcho de la punta de la caña (la playa lo lanza desde ahí) */
 export const CAST_RELEASE = 0.5;
 // el brazo de la caña: sujetándola delante, a la altura del pecho · echada atrás, junto a la cabeza · estirado al
-// lanzar · esperando, con la punta hacia el agua · recogiendo, con la caña en alto
+// lanzar · esperando, con la punta hacia el agua · recogiendo, con la caña en alto · el tirón, aún más arriba y atrás
 const ROD_HOLD: Arm = { x: -1.0, y: 0, z: 0.9, ex: -0.3, ez: 1.0 };
 const ROD_BACK: Arm = { x: -0.5, y: 0, z: 1.35, ex: -0.2, ez: 1.6 };
 const ROD_OUT: Arm = { x: -1.1, y: 0, z: 0.9, ex: -0.3, ez: 0.7 };
 const ROD_WAIT: Arm = { x: -1.1, y: 0, z: 0.85, ex: -0.3, ez: 0.8 };
 const ROD_REEL: Arm = { x: -0.95, y: 0, z: 1.0, ex: -0.3, ez: 1.3 };
+const ROD_PULL: Arm = { x: -0.62, y: 0, z: 1.28, ex: -0.22, ez: 1.7 };
 /** La caña en la mano según lo que hace: arm = el brazo · rx = giro de la caña en el puño (π/2 = de pie; menos = hacia
  *  atrás) · lean = cuánto se inclina hacia el agua (0 = de pie) · bend = cuánto se dobla (rod.ts) */
 export function rodPose(s: FishState, t: number, calm: boolean): { arm: Arm; rx: number; lean: number; bend: number } {
@@ -167,10 +169,16 @@ export function rodPose(s: FishState, t: number, calm: boolean): { arm: Arm; rx:
     }
     case 'wait': return { arm: { ...ROD_WAIT, z: ROD_WAIT.z + Math.sin(t * 1.4) * 0.02 * sway }, rx: R, lean: 0.9 + Math.sin(t * 0.9) * 0.02 * sway, bend: 0.05 };
     case 'bite': return { arm: { ...ROD_WAIT, z: ROD_WAIT.z + 0.05 }, rx: R, lean: 0.95 + Math.sin(t * 34) * 0.05 * sway, bend: 0.6 };
-    case 'reel': { // la caña en alto: se dobla más cuanto más tira (y tiembla un poco)
-      const k = s.tension ?? 0, shake = Math.sin(t * 38) * 0.025 * k * sway;
-      return { arm: { ...ROD_REEL, z: ROD_REEL.z + shake, ez: ROD_REEL.ez - 0.15 * k }, rx: R, lean: 0.45 + 0.15 * k + shake, bend: 0.2 + 0.9 * k };
+    case 'fight': { // el pez se pelea: la caña muy doblada hacia el agua, dando tirones (y temblando)
+      const jerk = Math.sin(t * 9) * 0.07 * sway, shake = Math.sin(t * 38) * 0.025 * sway;
+      return { arm: { ...ROD_REEL, z: ROD_REEL.z - 0.06 + shake, ez: ROD_REEL.ez - 0.2 }, rx: R, lean: 0.72 + jerk + shake, bend: 1.0 + 0.15 * Math.sin(t * 11) * sway };
     }
+    case 'tired': return { arm: { ...ROD_REEL, z: ROD_REEL.z + Math.sin(t * 2) * 0.01 * sway }, rx: R, lean: 0.5, bend: 0.4 };
+    case 'pull': { // ¡el tirón!: la levanta de golpe (se dobla más) y la baja recogiendo
+      const p = s.p ?? 0, k = easeIO(seg(p, 0, 0.3)) * (1 - easeIO(seg(p, 0.35, 1)));
+      return { arm: mixArm(ROD_REEL, ROD_PULL, k), rx: R, lean: lerp(0.5, 0.12, k), bend: 0.4 + 0.55 * k };
+    }
+    case 'reel': return { arm: ROD_REEL, rx: R, lean: 0.45, bend: 0.2 };
     case 'catch': return { arm: { ...ROD_HOLD, z: 1.05, ez: 1.25 }, rx: R, lean: 0.3, bend: 0 };
     case 'lost': return { arm: ROD_HOLD, rx: R, lean: 0.75, bend: 0 };
     default: return { arm: { ...ROD_HOLD, z: ROD_HOLD.z + Math.sin(t * 1.7) * 0.015 * sway }, rx: R, lean: 0.5 + Math.sin(t * 0.8) * 0.02 * sway, bend: 0 };
@@ -396,7 +404,7 @@ export function choreograph(name: Move, s: number, P: Target, ctx: TrickCtx) {
       }
       break;
     }
-    case 'emerge': { // sale del agua (llega al río desde el contacto, con las gafas de buceo puestas; la subida desde
+    case 'emerge': { // sale del agua (llega a la playa desde el contacto, con las gafas de buceo puestas; la subida desde
       //                abajo es la de siempre, enter): los brazos aún juntos por encima de la cabeza y los ojos cerrados,
       //                aguantando la respiración; los baja, se sacude el agua (¡brrr!) y se queda contenta. Guide le cambia
       //                las gafas por el gorro de pescar

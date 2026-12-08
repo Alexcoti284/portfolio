@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────
-//  Las miniaturas del cuaderno del río: cada cosa en 3D (models.ts), en color y
+//  Las miniaturas del cuaderno de la playa: cada cosa en 3D (models.ts), en color y
 //  con su contorno (cel.ts, como al sacarla del agua), y su silueta (para lo que
 //  aún no has pescado, como en un bestiario). Se pintan una vez, en UN solo
 //  lienzo WebGL (el navegador no deja tener muchos a la vez), y se guardan como

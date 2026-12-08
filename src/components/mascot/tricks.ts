@@ -26,7 +26,7 @@ export const TRICK_TIME: Record<Trick, { dur: number; lines: number[] }> = {
 };
 
 // Movimientos que no salen en el menú (sin frases), con lo que duran (s): tirarse al agua desde el contacto (el
-// corcho) y salir del agua al llegar al río. 'dive' lo pide el evento 'guide-move'; 'emerge', la prop arrive (Guide.tsx)
+// corcho) y salir del agua al llegar a la playa. 'dive' lo pide el evento 'guide-move'; 'emerge', la prop arrive (Guide.tsx)
 export const MOVES = { dive: 1.7, emerge: 2.0 } as const;
 export type Move = Trick | keyof typeof MOVES;
 export const moveTime = (m: Move) => (m in MOVES ? MOVES[m as keyof typeof MOVES] : TRICK_TIME[m as Trick].dur);

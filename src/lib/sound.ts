@@ -160,12 +160,12 @@ export const sfx = {
   /** Desaparece / vuelve */
   vanish() { blip(900, 0.3, 'sine', 0.06, 180); },
   appear() { blip(180, 0.3, 'sine', 0.06, 900); },
-  // ── El río (v3, la zona personal) ──
+  // ── La playa (v3, la zona personal) ──
   /** Un carrete que gira rápido: el corcho vuelve a la caña */
   reel() { for (let i = 0; i < 7; i++) blip(1400 + i * 90, 0.025, 'square', 0.02, undefined, i * 0.035); },
   /** ¡Chof! Se tira al agua · algo sale del agua */
   splash() { noise(0.55, 0.3, 1800, 300); blip(140, 0.25, 'sine', 0.08, 60); },
-  /** Se sacude el agua al salir (¡brrr!) */
+  /** Se sacude el agua al salir (¡brrr!) · un tirón de la caña (la playa) */
   swish() { noise(0.18, 0.12, 900, 2600); },
   /** El corcho cae al agua: "plop" (también al pasar por el corcho del contacto) */
   plop() { blip(320, 0.12, 'sine', 0.07, 900); },
@@ -175,7 +175,7 @@ export const sfx = {
   bite() { blip(300, 0.14, 'sine', 0.09, 110); blip(1175, 0.09, 'square', 0.025, undefined, 0.06); },
   /** Recogiendo: el clic del carrete */
   reelTick() { blip(2200, 0.012, 'square', 0.01); },
-  /** El sedal, muy tenso, cruje */
+  /** El sedal, muy tenso, cruje (has tirado mientras el pez se peleaba) */
   creak() { blip(95, 0.14, 'sawtooth', 0.025, 70); },
   /** ¡Se rompe el sedal! */
   snap() { blip(1400, 0.22, 'sawtooth', 0.035, 260); noise(0.1, 0.2, 3000, 1200); },
