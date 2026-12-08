@@ -5,9 +5,13 @@
 //
 //  Qué hace:
 //  · Respira, parpadea, sigue el ratón y se gira hacia el contenido.
-//  · Según la sección saluda (solo en el inicio, con una mano u otra al azar), explica con gestos (mano
-//    abierta, señalar, mano levantada), lo cuenta ella con el índice levantado ("Sobre mí") o se queda
-//    quieta; mueve la boca al hablar.
+//  · Según la sección saluda (solo en el inicio, con una mano u otra al azar), explica con un gesto por frase
+//    (mano abierta, explicar, señalar, hacia arriba, el pulgar arriba, "¡tachán!": motion.ts → GESTURES;
+//    cuál va con cada frase: useTour → SCRIPT), lo cuenta ella con el índice levantado ("Sobre mí") o se queda
+//    quieta; mueve la boca al hablar. Antes de cambiar de lado, baja la mano.
+//  · Vida (como sebg.ch): al empezar cada frase y de vez en cuando sube las cejas (a veces solo una), mira de
+//    reojo, cabecea y, callada, a ratos cierra la boca (acentos: cue).
+//  · Los brazos van con muelles críticamente amortiguados: arrancan y frenan con suavidad, sin pasarse.
 //  · Al cambiar de lado "camina" al ritmo del scroll (travel). En móvil solo se desliza, sin caminar.
 //  · Dithering: puntos de 2 px en escritorio y de 1 px en móvil (la figura es más pequeña: así no se ve
 //    tan pixelada).
@@ -27,38 +31,48 @@
 //  · Ropa de cada sección (wear): se la pone con un "pop" y un saltito de contenta.
 //  · Trayectoria (pose 'deal'): en una mano el abanico de cartas y en la otra la siguiente; las lanza de una en
 //    una hacia el contenido (cards: la página dice cuántas le quedan y cuándo lanza; cards.ts = las cartas en 3D).
+//  · El río (pose 'fish'): pesca con la caña (rod.ts) en la mano del lado del agua. El juego (river/river.ts) le dice
+//    en cada fotograma qué pasa (fish: lanzar, esperar, ¡ha picado!, recoger con la caña doblada, ¡lo tengo! o se ha
+//    escapado) y ella contesta dónde tiene la punta de la caña (rodTip): de ahí sale el sedal.
 //  · Se pausa con la pestaña oculta y respeta "reducir movimiento".
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
 import { sfx } from '../../lib/sound';
-import { TRICK_TIME, type Trick } from './tricks';
-import { buildModel, addLights, HEAD_Y, type ArmRig } from './model';
+import { moveTime, type Move } from './tricks';
+import { buildModel, addLights, HEAD_Y, HAND_SCALE } from './model';
+import { setHand, placeArm } from './hands';
 import { OUTFIT_NAMES, type OutfitName } from './outfit';
 import { createDither } from './dither';
 import { buildCards, CARD } from './cards';
-import { REST, WAVE, waveBeat, YAWN, NOD, GEST, GESTURES, TELL, FAN_HOLD, CARD_HOLD, RELEASE, throwArm, mixArm, neutral, choreograph, lerp, clamp01, seg, bell, easeIO, easeOutBack, type Arm, type Hand, type Pose, type Gesture } from './motion';
+import { buildRod } from './rod';
+import { REST, WAVE, waveBeat, THUMB_IN, rodPose, YAWN, NOD, GESTURES, TELL, FAN_HOLD, CARD_HOLD, RELEASE, throwArm, mixArm, neutral, choreograph, lerp, clamp01, seg, bell, easeIO, easeOutBack, type Arm, type Pose, type Gesture, type FishState } from './motion';
 import { THROW, dealAt } from './deal';
 
-export type { Pose, OutfitName };
+export type { Pose, OutfitName, Gesture, FishState };
 export type Side = 'left' | 'right' | 'corner';
 export interface Mascot {
   set(o: { side?: Side; pose?: Pose }): void;
   /** Clic en la figura: 'nose' (la nariz), 'body' (el resto) o 'drag' (la estabas arrastrando) */
   tap(x: number, y: number): 'nose' | 'body' | 'drag';
-  trick(name: Trick): void;
+  /** Un truco del menú o un movimiento sin menú (tirarse al agua, salir del agua en el río: tricks.ts → MOVES) */
+  trick(name: Move): void;
   /** Menú de trucos abierto: mira hacia arriba, pensativo */
   thinking(on: boolean): void;
   poke(): void;
   /** Mueve la boca como hablando durante "sec" segundos */
   talk(sec: number): void;
-  /** Gesto de presentación para la frase n (alterna: mano abierta, señalar, mano levantada) */
-  gesture(n: number): void;
+  /** Empieza una frase: su gesto (motion.ts → GESTURES) y los acentos de la cara (cejas, mirada, cabeceo) */
+  gesture(name: Gesture): void;
   /** Trayectoria (pose 'deal'): q = la carta de arriba del tapete (con decimales: sigue al scroll; deal.ts) y
    *  total = cuántas hay. De ahí sale todo: cuántas le quedan, por dónde va el lanzamiento y qué carta crece o encoge */
   cards(q: number, total: number): void;
   /** Dónde está en la pantalla la carta de la mano: centro, ancho (px) y giro (grados, como CSS). Si ahora no la
    *  tiene en la mano, dónde estaría al soltarla (RELEASE). null si no tiene las cartas a la vista */
   handCard(): { x: number; y: number; w: number; angle: number } | null;
+  /** El río (pose 'fish'): qué pasa ahora (lanzando, esperando, recogiendo…; motion.ts → FishState) */
+  fish(s: FishState): void;
+  /** Dónde está la punta de la caña en la pantalla (px): de ahí sale el sedal. null si no tiene la caña a la vista */
+  rodTip(): { x: number; y: number } | null;
   /** Encuadre 0 → 1: de cuerpo entero a cabeza y hombros (para meterse en el círculo de tecnologías) */
   frame(v: number): void;
   /** Entrada: la mano la lleva agarrada (true) y la suelta (false: cae con un rebote y sonríe) */
@@ -123,6 +137,9 @@ const PEND = { g: 30, damp: 2, len: 3.6, max: 0.7 };
 const FRAME_BODY = [HEAD_Y - 2.85, HEAD_Y + 1.4], FRAME_HEAD = [HEAD_Y - 2.25, HEAD_Y + 1.7];
 const sideX = (s: Side) => (s === 'right' ? 1 : 0);
 const sideTurn = (s: Side) => (s === 'left' ? 0.3 : s === 'right' ? -0.3 : 0);
+// rapidez de los muelles de los brazos (más = llegan antes; con 13 el gesto se coloca en unos 0,35 s) · repartiendo
+// cartas, el brazo sigue al scroll casi sin retraso (ARM_DEAL)
+const ARM_W = 13, ARM_DEAL = 60;
 /** suavizado independiente de los fps: fracción del camino que se recorre en dt segundos */
 const ease = (dt: number, rate: number) => 1 - Math.exp(-dt * rate);
 
@@ -143,6 +160,11 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
   // las cartas de la trayectoria, en las dos manos (se usan las de un lado u otro según dónde quede el contenido)
   const hands = { R: buildCards(), L: buildCards() };
   for (const k of ['R', 'L'] as const) { rig.arms[k].hand.add(hands[k].fan, hands[k].card); hands[k].fan.visible = hands[k].card.visible = false; }
+  // la caña de pescar (el río): va en la mano del lado del agua (se cambia de mano si cambia de lado)
+  const rod = buildRod();
+  rod.root.visible = false;
+  rod.root.position.set(0, -0.15, 0);
+  rig.arms.L.hand.add(rod.root);
   const dither = createDither(renderer);
 
   // ── Tamaño. Ojo: cambiar el tamaño de un lienzo lo BORRA; como la mascota cambia de tamaño
@@ -174,10 +196,14 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
 
   // ── Estado ──
   let t = 0;
-  let side: Side = 'right', pose: Pose = 'wave', gest: Gesture = 'present';
+  let side: Side = 'right', pose: Pose = 'wave', gest: Gesture = 'present', gestT = 0; // gestT = segundos con el gesto de ahora
   let frame = 0, talkT = 0;
   // cartas (trayectoria): q y total, de page.ts (deal.ts) · v = cuánto se ven (0 → 1, con un "pop" al llegar)
   const deck = { q: -1, total: 0, v: 0 };
+  // el río: lo que pasa (river.ts) y la caña tal como se ve (v = cuánto se ve, con un "pop"; inclinación, giro en el
+  // puño, cuánto se dobla y la manivela del carrete)
+  let fishing: FishState = { phase: 'idle' };
+  const rodNow = { v: 0, lean: 0.5, rx: Math.PI / 2, bend: 0, crank: 0 };
   let hover = 0, hoverTo = 0, sleep = 0, sleepTo = 0, sleepTimer = 0, think = 0, thinkTo = 0;
   let jump = 0, happyT = 0, startleT = 0, blink = 0, nextBlink = 1.6;
   let waveR = Math.random() < 0.5; // con qué mano saluda (se elige al azar cada vez que empieza a saludar)
@@ -187,7 +213,7 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
   let enter = reduced || opts.intro ? 1 : 0; // subida desde abajo al cargar (0 → 1)
   let carried = false;
   const held = { y: 0, r: 0 }; // entrada: levantada y ladeada por la mano
-  let act: { name: Trick; t: number; dur: number; fired: Set<string> } | null = null;
+  let act: { name: Move; t: number; dur: number; fired: Set<string>; peek: number } | null = null;
   const walk = { from: 'right' as Side, to: 'right' as Side, m: 0, face: 1, faceS: 1 }; // face: +1 hacia "to" · -1 de vuelta (al subir)
   const look = { x: 0, y: 0 }, lookTo = { x: 0, y: 0 };
   // arrastre (px): dónde está, su velocidad, a dónde la lleva la mano (tx, ty) y desde dónde la cogiste (bx, by)
@@ -205,6 +231,9 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
   let unitPx = 100;            // px de pantalla por unidad del muñeco (del último fotograma)
   const area = () => ({ x: DRAG_AREA.x * unitPx, y: DRAG_AREA.y * unitPx });
   const cur = neutral(0, true, REST, REST, 'open'); // lo que se ve ahora (persigue a la postura objetivo)
+  const ZERO: Arm = { x: 0, y: 0, z: 0, ex: 0, ez: 0, wx: 0, wy: 0, wz: 0 };
+  const vel = { R: { ...ZERO }, L: { ...ZERO } }; // velocidad de cada brazo (muelles)
+  const shown = { R: cur.R, L: cur.L };           // los brazos tal como se ven (con el caminar y el arrastre encima)
   // ropa: v = cuánto se ve (0 → 1, con un "pop" al ponérsela) y si la lleva o no
   const worn = Object.fromEntries(OUTFIT_NAMES.map((n) => [n, { v: 0, on: false }])) as Record<OutfitName, { v: number; on: boolean }>;
   const hair = { s: 0, v: 0 }; // cuánto le aplasta el pelo el gorro (0 = nada) y su velocidad
@@ -283,7 +312,8 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
       Object.assign(drag, { on: true, moved: false, sx: e.clientX, sy: e.clientY, bx: drag.x * k, by: drag.y * k, tx: drag.x, ty: drag.y });
       hit.setPointerCapture(e.pointerId);
     },
-    up: () => {
+    up: (e?: PointerEvent) => {
+      if (e?.pointerType === 'touch') lookTo.x = lookTo.y = 0; // al levantar el dedo vuelve a mirar al frente
       if (!drag.on) return;
       drag.on = false;
       if (!drag.moved) return;
@@ -295,7 +325,8 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
     },
     enter: () => { hoverTo = 1; },
     leave: () => { hoverTo = 0; },
-    out: (e: MouseEvent) => { if (!e.relatedTarget) doze(); }, // el ratón sale de la ventana
+    // el ratón sale de la ventana: deja de mirar donde estaba y vuelve a mirar al frente (y empieza a contar para dormirse)
+    out: (e: MouseEvent) => { if (!e.relatedTarget) { lookTo.x = lookTo.y = 0; doze(); } },
     blur: () => doze(),
     focus: () => wake(),
     visible: () => {
@@ -315,32 +346,17 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
   document.addEventListener('mouseout', on.out);
   document.addEventListener('visibilitychange', on.visible);
 
-  // ── Manos y brazos ──
-  const setHand = (arm: ArmRig, h: Hand) => {
-    arm.hand.visible = h !== 'glove';
-    arm.glove.visible = h === 'glove';
-    const curl = (f: THREE.Group, c: number) => { f.rotation.x = -c * 1.9; };
-    const closed = h === 'fist' || h === 'point' || h === 'peace';
-    // sujetar el abanico: los dedos a medio cerrar · la carta: casi abiertos, como una pinza con el pulgar
-    arm.fingers.forEach((f) => { curl(f, closed ? 1 : h === 'hold' ? 0.55 : h === 'pinch' ? 0.35 : 0); f.rotation.z = 0; f.scale.setScalar(1); });
-    if (h === 'point' || h === 'peace') curl(arm.index, 0);
-    if (h === 'wave') // saludar: los dedos en abanico y un poco más largos (que se lea la mano abierta)
-      arm.fingers.forEach((f, i) => { f.rotation.z = [-1, -0.35, 0.35, 1][i] * 0.22; f.scale.set(1.1, 1.25, 1.1); });
-    if (h === 'peace') { // la V bien abierta y con los dedos largos: que se lea con los puntos
-      curl(arm.middle, 0);
-      arm.index.rotation.z = -arm.d * 0.34; arm.middle.rotation.z = arm.d * 0.3; // cada uno hacia su lado
-      arm.index.scale.set(1.15, 1.6, 1.15); arm.middle.scale.set(1.15, 1.6, 1.15);
+  // ── Brazos (la forma de la mano y los giros, en hands.ts) ──
+  const ARM_KEYS = ['x', 'y', 'z', 'ex', 'ez', 'wx', 'wy', 'wz'] as const;
+  /** Muelle críticamente amortiguado hacia g, con la solución exacta (igual a cualquier fps): arranca y frena con
+   *  suavidad y no se pasa. v = su velocidad · w = rapidez */
+  const springArm = (a: Arm, v: Arm, g: Arm, w: number, dt: number) => {
+    const e = Math.exp(-w * dt);
+    for (const k of ARM_KEYS) {
+      const x0 = (a[k] ?? 0) - (g[k] ?? 0), v0 = v[k] ?? 0, q = (v0 + w * x0) * dt;
+      a[k] = (g[k] ?? 0) + (x0 + q) * e;
+      v[k] = (v0 - w * q) * e;
     }
-    const open = h === 'open' || h === 'wave';
-    arm.thumb.rotation.set(open ? 0 : h === 'pinch' ? -0.5 : -0.8, 0, -arm.d * (h === 'wave' ? 1.1 : open ? 0.9 : 0.4));
-  };
-  const placeArm = (arm: ArmRig, a: Arm, gloves: number) => {
-    arm.shoulder.rotation.set(a.x, arm.d * a.y, arm.d * a.z);
-    arm.elbow.rotation.set(a.ex, 0, arm.d * a.ez);
-    arm.wrist.rotation.x = a.wx ?? 0;
-    arm.wrist.rotation.y = arm.d * (a.wy ?? 0);
-    arm.wrist.rotation.z = arm.d * (a.wz ?? 0);
-    arm.glove.scale.setScalar(Math.max(0.001, gloves) * (1 + Math.max(0, -a.x - 1.1) * 0.8)); // el puñetazo "se acerca"
   };
   const lerpArm = (a: Arm, b: Arm, f: number) => {
     a.x = lerp(a.x, b.x, f); a.y = lerp(a.y, b.y, f); a.z = lerp(a.z, b.z, f);
@@ -349,6 +365,48 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
   };
   const once = (id: string, at: number, fn: () => void) => {
     if (act && act.t >= at && !act.fired.has(id)) { act.fired.add(id); fn(); }
+  };
+
+  // ── Vida (como sebg.ch): ACENTOS cortos que se suman a la cara. Al empezar cada frase sube las cejas (a veces solo
+  //    una), mira hacia el contenido y cabecea; mientras habla, cada poco, otro acento al azar; callada, menos a
+  //    menudo: mira a un lado (o a un lado y al otro), pone cara de "mmm…", ladea la cabeza o sonríe con los ojos
+//    (happy) un momento. Cada acento: desde t0,
+  //    dur segundos (entra rápido, se mantiene y se va). brow/browD = cejas · nod = cabeceo · tilt = ladeo ·
+  //    gx/gy = mirada de reojo (en la pantalla, -1…1 como el ratón) ──
+  type Accent = { t0: number; dur: number; brow?: number; browD?: number; nod?: number; tilt?: number; gx?: number; gy?: number; happy?: boolean };
+  let accents: Accent[] = [];
+  let nextCue = 2;                      // segundos hasta el siguiente acento al azar
+  const shut = { on: false, left: 4 };  // callada: a ratos cierra la boca (una sonrisa cerrada), y cuánto le queda
+  const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+  const sign = () => (Math.random() < 0.5 ? -1 : 1);
+  const cueLine = (gaze?: [number, number]) => {
+    const cs = side !== 'right' ? 1 : -1; // hacia el contenido, en la pantalla
+    if (Math.random() < 0.65) accents.push({ t0: t + 0.05, dur: rnd(0.7, 1), brow: 0.045 });
+    else accents.push({ t0: t + 0.05, dur: rnd(0.9, 1.3), brow: 0.015, browD: sign() * 0.04 });
+    const g = gaze ?? [0.85, 0.1];
+    accents.push({ t0: t + 0.08, dur: gaze ? rnd(1.2, 1.6) : rnd(0.7, 1.1), gx: cs * g[0], gy: g[1] });
+    accents.push({ t0: t + 0.1, dur: 0.45, nod: 0.06 });
+    nextCue = rnd(1.4, 2.4);
+  };
+  const cueRandom = (talking: boolean) => {
+    const cs = side !== 'right' ? 1 : -1, r = Math.random();
+    if (talking) {
+      if (r < 0.25) accents.push({ t0: t, dur: rnd(0.5, 0.8), brow: 0.04 });
+      else if (r < 0.45) accents.push({ t0: t, dur: rnd(0.8, 1.2), brow: 0.012, browD: sign() * 0.04 });
+      else if (r < 0.65) accents.push({ t0: t, dur: rnd(0.4, 0.7), gx: cs * rnd(0.6, 0.95), gy: rnd(-0.1, 0.15) });
+      else if (r < 0.75) accents.push({ t0: t, dur: rnd(0.4, 0.6), gx: -cs * rnd(0.5, 0.8), gy: rnd(-0.1, 0.1) });
+      else if (r < 0.87) accents.push({ t0: t, dur: 0.4, nod: 0.05 });
+      else accents.push({ t0: t, dur: rnd(0.9, 1.4), tilt: sign() * 0.06 });
+      nextCue = rnd(1, 2.2);
+    } else {
+      if (r < 0.28) accents.push({ t0: t, dur: rnd(0.6, 1.1), gx: sign() * rnd(0.6, 0.95), gy: rnd(-0.15, 0.2) });
+      else if (r < 0.46) { const d = sign(); accents.push({ t0: t, dur: 0.75, gx: d * 0.85, gy: 0.05 }, { t0: t + 0.85, dur: 0.75, gx: -d * 0.85, gy: 0.05 }); }
+      else if (r < 0.58) accents.push({ t0: t, dur: rnd(1, 1.5), brow: 0.012, browD: sign() * 0.04, gx: 0.2 * cs, gy: -0.6 }); // "mmm…"
+      else if (r < 0.74) accents.push({ t0: t, dur: rnd(1.2, 1.8), tilt: sign() * 0.05 });
+      else if (r < 0.86) accents.push({ t0: t, dur: rnd(0.6, 0.9), brow: 0.03 });
+      else accents.push({ t0: t, dur: rnd(0.9, 1.3), happy: true, brow: 0.02 }); // una sonrisa con los ojos
+      nextCue = rnd(2.8, 5.5);
+    }
   };
 
   // ── El círculo de tecnologías: la figura se recorta en círculo solo al final de la transición (el último
@@ -385,14 +443,45 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
     const more = D.j + 1 < deck.total;                                     // tras esta, le quedan más
     const take = more ? seg(D.p, THROW.TAKE[0], THROW.TAKE[1]) : 0;        // la de delante del abanico, encogiendo
     const fanN = Math.max(0, deck.total - D.j - 1 - take);                 // las del abanico (con decimales)
-    const gArm = GEST[gest](t);
+    // al cambiar de lado, antes de echar a andar baja la mano (como sebg.ch): en cuanto empieza el cruce
+    const leave = walk.from !== walk.to ? clamp01(Math.sin(walk.m * Math.PI) * 4) : 0;
+    // el gesto de la frase (su reloj no corre hasta que ha llegado: la primera frase sale mientras aún camina); los de
+    // un momento (el pulgar arriba…), pasado su rato, siguen con otro (then)
+    if (leave < 0.5) gestT += dt;
+    let G = GESTURES[gest];
+    if (G.hold !== undefined && G.then && gestT > G.hold) { gest = G.then; gestT = 0; G = GESTURES[gest]; }
+    const gs = reduced ? Infinity : gestT; // en calma, sin el "pop" de entrada
+    const gArm = G.arm(t, tellBeat, gs);
     // el brazo del contenido lanza (o sujeta la siguiente); tras la última, vuelve a explicar con gestos
-    const arm = role === 'wave' ? WAVE(t) : gesturing ? gArm : role === 'tell' ? TELL(t, tellBeat) : dealing ? throwArm(D.p, CARD_HOLD(t), more ? CARD_HOLD(t) : gArm) : REST;
+    // pescando (el río): el brazo y la caña según lo que pasa (motion.ts → rodPose)
+    const fp = role === 'fish' ? rodPose(fishing, t, reduced) : null;
+    const arm = role === 'wave' ? WAVE(t) : fp ? fp.arm : gesturing ? gArm : role === 'tell' ? TELL(t, tellBeat) : dealing ? throwArm(D.p, CARD_HOLD(t), more ? CARD_HOLD(t) : gArm) : REST;
     const armR = role === 'wave' ? waveR : contentRight; // saludar: con la mano que le haya tocado; el resto, hacia el contenido
-    // la otra mano: con el abanico en alto mientras queden cartas en él; al quedarse sin ninguna, la baja
-    const other = dealing ? mixArm(REST, FAN_HOLD(t), clamp01(fanN)) : REST;
-    const rest = { R: armR ? arm : other, L: armR ? other : arm };
-    const P = neutral(t, false, rest.R, rest.L, role === 'tell' || (gesturing && gest === 'point') ? 'point' : 'open');
+    // la otra mano: con el abanico en alto mientras queden cartas en él; al quedarse sin ninguna, la baja. Los gestos
+    // con las dos manos (G.other) la usan también
+    // la otra mano: pescando, abajo (y al sacar algo, el pulgar arriba)
+    const other = fp ? (fishing.phase === 'catch' ? THUMB_IN(0.12 * Math.sin(t * 9)) : REST) : dealing ? mixArm(REST, FAN_HOLD(t), clamp01(fanN)) : gesturing && G.other ? G.other(t, tellBeat, gs) : REST;
+    const rest = { R: mixArm(armR ? arm : other, REST, leave), L: mixArm(armR ? other : arm, REST, leave) };
+    const P = neutral(t, false, rest.R, rest.L, 'open');
+    if (role === 'tell') P[armR ? 'handR' : 'handL'] = 'point';
+    if (fp) { // el puño en la caña; la cara, según lo que pasa
+      P[armR ? 'handR' : 'handL'] = 'fist';
+      const ph = fishing.phase, k = fishing.tension ?? 0;
+      if (ph === 'catch') { P[armR ? 'handL' : 'handR'] = 'thumb'; P.eyes = 'happy'; P.mouth = 'grin'; P.mouthS = 1.15; }
+      else if (ph === 'bite') { P.eye = 1.28; P.mouth = 'o'; P.mouthS = 0.8; P.browY = 0.07; }
+      else if (ph === 'reel') { // concentrada: el ceño un poco fruncido y, si tira mucho, los dientes apretados
+        P.browA = 0.1 + 0.22 * k; P.browY = 0.01;
+        P.mouth = k > 0.6 ? 'flat' : 'closed';
+        if (!reduced) P.hz += Math.sin(t * 31) * 0.012 * k;
+      } else if (ph === 'lost') { P.browA = -0.2; P.browY = 0.02; P.mouth = 'flat'; P.hx += 0.08; }
+    }
+    if (gesturing && leave < 0.5) { // la mano y la cara del gesto
+      P[armR ? 'handR' : 'handL'] = G.hand;
+      if (G.other) P[armR ? 'handL' : 'handR'] = G.otherHand ?? G.hand;
+      if (G.eyes) P.eyes = G.eyes;
+      if (G.mouth) P.mouth = G.mouth;
+      if (G.head) { const cs = contentRight ? 1 : -1; P.hx += G.head[0]; P.hy += cs * G.head[1]; P.hz -= cs * G.head[2]; }
+    }
     if (dealing) {
       // con carta en la mano (hasta soltarla y desde que le crece la siguiente): pinza; al soltarla, la mano abierta
       if (D.p < THROW.RELEASE || (more && D.p >= THROW.GROW[0])) P[armR ? 'handR' : 'handL'] = 'pinch';
@@ -461,11 +550,38 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
     bag.hitT = Math.max(0, bag.hitT - dt);
     bag.dizzyT = Math.max(0, bag.dizzyT - dt);
 
+    // 2c. Vida: los acentos (cejas, mirada de reojo, cabeceo, ladeo) y, callada, la boca que a ratos se cierra. No
+    //     con un truco, dormida, colgando, cogida, asustada, en el saco de boxeo ni con el menú abierto
+    let gx = 0, gy = 0, gw = 0; // mirada de reojo: a dónde y cuánto (0 = mira al ratón)
+    const lively = !act && !bag.on && bag.dizzyT <= 0 && sleep < 0.1 && yawnT <= 0 && !carried && think < 0.5 && !(drag.on && drag.moved) && startleT <= 0 && enter >= 1;
+    if (accents.length) accents = accents.filter((a) => t - a.t0 < a.dur);
+    if (lively) {
+      if ((nextCue -= dt) <= 0) cueRandom(talkT > 0);
+      for (const a of accents) {
+        const s = t - a.t0;
+        if (s < 0) continue;
+        const k = easeIO(seg(s, 0, 0.14)) * (1 - easeIO(seg(s, a.dur - 0.28, a.dur)));
+        P.browY += (a.brow ?? 0) * k; P.browD += (a.browD ?? 0) * k; P.hz += (a.tilt ?? 0) * k;
+        P.hx += (a.nod ?? 0) * bell(s, 0, a.dur);
+        if (a.happy && k > 0.4 && talkT <= 0) { P.eyes = 'happy'; if (P.mouth === 'smile') P.mouth = 'grin'; }
+        if (a.gx !== undefined) { // los ojos van de golpe (como de verdad) y vuelven igual
+          const w = easeIO(seg(s, 0, 0.08)) * (1 - easeIO(seg(s, a.dur - 0.14, a.dur)));
+          if (w > gw) { gw = w; gx = a.gx; gy = a.gy ?? 0; }
+        }
+      }
+      if ((shut.left -= dt) <= 0) { shut.on = !shut.on && Math.random() < 0.6; shut.left = shut.on ? rnd(1.5, 4) : rnd(3, 8); }
+      if (shut.on && talkT <= 0 && P.mouth === 'smile') P.mouth = 'closed';
+      // y cambia el peso de un lado a otro, muy despacio (casi ni se nota)
+      P.rz += Math.sin(t * 0.43) * 0.012 + Math.sin(t * 0.21 + 1.3) * 0.008;
+      P.px += Math.sin(t * 0.43 + 0.5) * 0.02;
+    }
+
     // 3. Hablar: la boca se abre y se cierra
     let talkOpen = 1;
     if (talkT > 0 && !act && sleep < 0.5 && (P.mouth === 'smile' || P.mouth === 'grin')) {
       const o = Math.abs(Math.sin(t * 15)) * (0.6 + 0.4 * Math.abs(Math.sin(t * 4.3)));
-      if (o < 0.2) P.mouth = 'closed'; else talkOpen = 0.35 + 0.65 * o;
+      const gap = Math.sin(t * 2.3) + Math.sin(t * 3.7 + 1) < -1.25; // entre palabras, a ratos, la cierra un momento
+      if (o < 0.2 || gap) P.mouth = 'closed'; else talkOpen = 0.35 + 0.65 * o;
       P.hx += Math.sin(t * 7) * 0.02;
     }
     talkT = Math.max(0, talkT - dt);
@@ -475,29 +591,44 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
       act.t += dt;
       if (act.t >= act.dur) act = null;
       else {
-        P.R = { ...REST }; P.L = { ...REST }; P.handR = P.handL = 'open';
-        choreograph(act.name, act.t, P, { once, rest, contentRight });
+        // la cara también sale de cero: si estaba saludando, no se queda con los ojos riendo del saludo
+        P.R = { ...REST }; P.L = { ...REST }; P.handR = P.handL = 'open'; P.eyes = 'open'; P.mouth = 'smile';
+        choreograph(act.name, act.t, P, { once, rest, contentRight, peek: act.peek });
+        if (P.gaze) { gx = P.gaze[0]; gy = P.gaze[1]; gw = 1; } // a dónde mira (de golpe, como de verdad)
       }
     }
     if (reduced) { P.px = 0; P.rz = 0; P.hz = 0; }
 
     // 5. Suavizado hacia la postura objetivo
-    const f = ease(dt, 14), fBody = ease(dt, act ? 22 : 10), fArm = ease(dt, act ? 16 : lerp(8, 30, dealing ? deck.v : 0)); // repartiendo: el brazo sigue al scroll casi sin retraso
+    const f = ease(dt, 14), fBody = ease(dt, act ? 22 : 10);
     cur.px = lerp(cur.px, P.px, fBody); cur.py = lerp(cur.py, P.py, fBody);
     // tras dar una vuelta entera (el baile) ya está en su sitio: no la deshace al acabar
     if (Math.abs(cur.spin - P.spin) > Math.PI) cur.spin -= Math.sign(cur.spin - P.spin) * Math.PI * 2;
     cur.rz = lerp(cur.rz, P.rz, f); cur.spin = lerp(cur.spin, P.spin, ease(dt, 9)); cur.sy = lerp(cur.sy, P.sy, f);
     cur.hx = lerp(cur.hx, P.hx, f); cur.hy = lerp(cur.hy, P.hy, f); cur.hz = lerp(cur.hz, P.hz, f);
     cur.eye = lerp(cur.eye, P.eye, ease(dt, 18)); cur.open = lerp(cur.open, P.open, ease(dt, 12));
-    cur.browY = lerp(cur.browY, P.browY, f); cur.browA = lerp(cur.browA, P.browA, f);
+    cur.browY = lerp(cur.browY, P.browY, f); cur.browA = lerp(cur.browA, P.browA, f); cur.browD = lerp(cur.browD, P.browD, f);
     cur.mouthS = lerp(cur.mouthS, P.mouthS, ease(dt, 18)); cur.gloves = lerp(cur.gloves, P.gloves, ease(dt, 12));
     cur.sil = P.sil; cur.dissolve = P.dissolve; cur.noise = P.noise; cur.flash = P.flash;
-    lerpArm(cur.R, P.R, fArm); lerpArm(cur.L, P.L, fArm);
+    if (act) { // trucos: como siempre (un suavizado simple sigue bien sus vaivenes rápidos)
+      const fArm = ease(dt, 16);
+      lerpArm(cur.R, P.R, fArm); lerpArm(cur.L, P.L, fArm);
+      Object.assign(vel.R, ZERO); Object.assign(vel.L, ZERO);
+    } else { // muelles: el gesto arranca y frena con suavidad. Repartiendo, el brazo sigue al scroll casi sin retraso
+      const w = fp && fishing.phase === 'cast' ? ARM_DEAL : lerp(ARM_W, ARM_DEAL, dealing ? deck.v : 0); // el lanzamiento, de golpe
+      springArm(cur.R, vel.R, P.R, w, dt); springArm(cur.L, vel.L, P.L, w, dt);
+    }
     hover = lerp(hover, hoverTo, ease(dt, 8));
     sleep = lerp(sleep, sleepTo, ease(dt, 2));
     think = lerp(think, thinkTo, ease(dt, 8));
-    look.x = lerp(look.x, lookTo.x * P.look, ease(dt, 6));
-    look.y = lerp(look.y, lookTo.y * P.look, ease(dt, 6));
+    // pescando, con el corcho en el agua: lo mira a él (y no al ratón)
+    let lt = lookTo;
+    if (fp && fishing.at && fishing.phase !== 'idle' && fishing.phase !== 'catch') {
+      const r = hit.getBoundingClientRect(), a = fishing.at;
+      lt = { x: Math.max(-1, Math.min(1, (a.x - (r.left + r.width / 2)) / (innerWidth * 0.5))), y: Math.max(-1, Math.min(1, (a.y - (r.top + r.height * 0.3)) / (innerHeight * 0.5))) };
+    }
+    look.x = lerp(look.x, lt.x * P.look, ease(dt, 6));
+    look.y = lerp(look.y, lt.y * P.look, ease(dt, 6));
     happyT = Math.max(0, happyT - dt);
     yawnT = Math.max(0, yawnT - dt);
     startleT = Math.max(0, startleT - dt * 1.2);
@@ -509,11 +640,14 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
     const steps = walk.m * Math.PI * 6;                  // 3 pasos en todo el cruce
     walk.faceS = lerp(walk.faceS, walk.face, ease(dt, 10));
     const turn = lerp(sideTurn(walk.from), sideTurn(walk.to), walk.m) + wDir * walk.faceS * wAmt * 1.25;
-    if (wAmt > 0.01) {
+    // los brazos que se balancean al caminar entran poco a poco (antes ya ha bajado la mano: leave)
+    const kWalk = easeIO(clamp01((wAmt - 0.1) * 2.5));
+    shown.R = cur.R; shown.L = cur.L;
+    if (kWalk > 0) {
       const sw = Math.sin(steps) * 0.55 * wAmt;
-      cur.R = { x: sw, y: 0, z: 0.12, ex: -0.3 * wAmt, ez: 0 };
-      cur.L = { x: -sw, y: 0, z: 0.12, ex: -0.3 * wAmt, ez: 0 };
-      P.handR = P.handL = 'open';
+      shown.R = mixArm(cur.R, { x: sw, y: 0, z: 0.12, ex: -0.3 * wAmt, ez: 0 }, kWalk);
+      shown.L = mixArm(cur.L, { x: -sw, y: 0, z: 0.12, ex: -0.3 * wAmt, ez: 0 }, kWalk);
+      if (kWalk > 0.5) P.handR = P.handL = 'open';
     }
 
     // 6b. Cogida con el ratón (como un Mii): cuelga de la cabeza, se balancea como un péndulo al moverla
@@ -547,21 +681,22 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
       const stiff = (ph: number): Arm => ({ x: -0.1, y: 0, z: 2.05 + ly + Math.sin(t * 16 + ph) * 0.05, ex: 0, ez: 0 });
       const aR = stiff(0), aL = stiff(1.3);
       aR.z -= lx; aL.z += lx;
-      lerpArm(cur.R, aR, grab); lerpArm(cur.L, aL, grab);
+      shown.R = mixArm(shown.R, aR, grab); shown.L = mixArm(shown.L, aL, grab);
       P.handR = P.handL = 'open';
     }
 
     // 7. Aplicar al muñeco
     rig.body.rotation.y = turn;
     rig.body.scale.set(1 / Math.sqrt(cur.sy), cur.sy, 1);
-    rig.head.rotation.set(
-      look.y * 0.22 * (1 - wAmt) + cur.hx,
-      turn * (0.55 + 0.4 * wAmt) + look.x * 0.5 * (1 - wAmt) + cur.hy,
+    rig.head.rotation.set( // la cabeza sigue un poco la mirada de reojo (gx, gy)
+      look.y * 0.22 * (1 - wAmt) + gy * gw * 0.06 + cur.hx,
+      turn * (0.55 + 0.4 * wAmt) + look.x * 0.5 * (1 - wAmt) + gx * gw * 0.12 + cur.hy,
       -look.x * 0.05 + cur.hz,
     );
     rig.head.position.y = HEAD_Y + Math.sin(t * 1.7) * 0.02;
 
-    if (!act) { nextBlink -= dt; if (nextBlink < 0) { blink = 1; nextBlink = 2 + Math.random() * 3.5; } }
+    // parpadea cada 2-5,5 s; a veces, dos seguidos
+    if (!act) { nextBlink -= dt; if (nextBlink < 0) { blink = 1; nextBlink = Math.random() < 0.18 ? 0.28 : 2 + Math.random() * 3.5; } }
     blink = Math.max(0, blink - dt * 7);
     const open = Math.max(0.08, cur.open - Math.sin(blink * Math.PI));
     for (const e of rig.eyes) {
@@ -572,10 +707,10 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
       e.spiral.visible = mode === 'dizzy';
       if (mode === 'dizzy') e.spiral.rotation.z = -t * 9 * e.d; // las espirales giran
       e.oval.scale.set(cur.eye, cur.eye * open, 1);
-      e.oval.position.set(look.x * 0.03, -look.y * 0.025, 0); // los ojos miran al ratón
+      e.oval.position.set(lerp(look.x, gx, gw) * 0.03, -lerp(look.y, gy, gw) * 0.025, 0); // miran al ratón (o de reojo)
     }
     for (const b of rig.brows) {
-      b.bar.position.y = cur.browY;
+      b.bar.position.y = cur.browY + b.d * cur.browD; // browD: una más arriba que la otra
       b.bar.rotation.z = Math.PI / 2 - b.d * cur.browA - b.d * 0.06;
     }
     const m = rig.mouth;
@@ -586,7 +721,7 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
     const ms = cur.mouthS * (P.mouth === 'grin' ? 1.15 : 1);
     m.group.scale.set(ms, ms * talkOpen, 1);
     setHand(rig.arms.R, P.handR); setHand(rig.arms.L, P.handL);
-    placeArm(rig.arms.R, cur.R, cur.gloves); placeArm(rig.arms.L, cur.L, cur.gloves);
+    placeArm(rig.arms.R, shown.R, cur.gloves); placeArm(rig.arms.L, shown.L, cur.gloves);
     for (const n of OUTFIT_NAMES) { // ponérsela: crece pasándose un poco (pop) · quitársela: encoge
       const w = worn[n], g = rig.outfit.items[n];
       w.v = reduced ? +w.on : Math.max(0, Math.min(1, w.v + (w.on ? dt / 0.42 : -dt / 0.22)));
@@ -607,10 +742,28 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
       const grow = more ? seg(D.p, THROW.GROW[0], THROW.GROW[1]) : 0;
       const inHand = D.done ? 0 : D.p < THROW.RELEASE ? 1 : easeOutBack(grow);
       th.card.visible = deck.v > 0.001 && inHand > 0.001;
-      th.card.scale.setScalar(pop * Math.max(0.001, inHand));
+      th.card.scale.setScalar((pop * Math.max(0.001, inHand)) / HAND_SCALE); // las manos son más grandes: la carta no
       fh.fan.visible = deck.v > 0.001 && fanN > 0.001;
-      fh.fan.scale.setScalar(pop);
+      fh.fan.scale.setScalar(pop / HAND_SCALE);
       fh.setFan(fanN);
+    }
+    // la caña (el río): en el puño del lado del agua. Aparece con un "pop" y se va con un truco, al caminar o dormirse.
+    // Al lanzar va de golpe con el brazo; si no, se mueve con suavidad
+    {
+      const show = role === 'fish' && !act && wAmt < 0.2;
+      rodNow.v = reduced ? +show : Math.max(0, Math.min(1, rodNow.v + (show ? dt / 0.35 : -dt / 0.2)));
+      rod.root.visible = rodNow.v > 0.001;
+      if (rod.root.visible) {
+        const a = rig.arms[contentRight ? 'R' : 'L'];
+        if (rod.root.parent !== a.hand) a.hand.add(rod.root);
+        const g = fp ?? rodPose({ phase: 'idle' }, t, reduced), f = fishing.phase === 'cast' ? 1 : ease(dt, 12);
+        rodNow.lean = lerp(rodNow.lean, g.lean, f); rodNow.rx = lerp(rodNow.rx, g.rx, f);
+        rodNow.bend = lerp(rodNow.bend, g.bend, ease(dt, 10));
+        rod.root.rotation.set(rodNow.rx, 0, a.d * rodNow.lean);
+        rod.bend(rodNow.bend);
+        if (fishing.reeling) { rodNow.crank += dt * 16; rod.crank(rodNow.crank); }
+        rod.root.scale.setScalar(Math.max(0.001, easeOutBack(rodNow.v)) / HAND_SCALE); // las manos son más grandes: la caña no
+      }
     }
     // el gorro le aplasta un poco el pelo; al quitárselo, el pelo vuelve a subir con un rebote muy leve (muelle)
     const flat = worn.hat.on && worn.hat.v > 0.5 ? HAT_FLAT : 0;
@@ -676,26 +829,47 @@ export function createMascot(canvas: HTMLCanvasElement, opts: Opts): Mascot {
       if (!act) { happyT = 0.9; jump = 1; }
       return 'body';
     },
-    trick(name) { act = { name, t: 0, dur: TRICK_TIME[name].dur, fired: new Set() }; thinkTo = 0; },
+    trick(name) {
+      // cucú: la altura con la que solo asoman los ojos por el borde de abajo (en móvil la figura ya queda algo hundida)
+      const fr = hit.getBoundingClientRect();
+      const yBot = lerp(FRAME_BODY[0], FRAME_HEAD[0], frame), span = lerp(FRAME_BODY[1], FRAME_HEAD[1], frame) - yBot;
+      const under = fr.height ? Math.max(0, (fr.bottom - innerHeight) / fr.height) : 0; // lo que queda por debajo
+      const peek = yBot + under * span - HEAD_Y + 0.25; // los ojos (a -0,03 del centro de la cabeza), enteros por encima
+      act = { name, t: 0, dur: moveTime(name), fired: new Set(), peek }; thinkTo = 0;
+    },
     thinking(v) { thinkTo = v ? 1 : 0; if (!v) lookTo.y = 0; },
     poke() { jump = 1; happyT = 0.6; },
     talk(sec) { talkT = Math.max(talkT, sec); },
-    gesture(n) { gest = GESTURES[((n % 3) + 3) % 3]; },
+    gesture(name) { gest = name; gestT = 0; cueLine(GESTURES[name].gaze); },
     cards(q, total) { deck.q = q; deck.total = Math.max(0, total); },
     handCard() {
       const k = side !== 'right' ? 'R' : 'L', card = hands[k].card;
       if (deck.v < 0.5) return null; // no tiene las cartas a la vista (caminando, en un truco…)
       // si ahora no la tiene en la mano (ya la ha soltado), dónde estaría al soltarla
-      const now = card.visible && card.scale.x > 0.6, sc = card.scale.x;
-      if (!now) { placeArm(rig.arms[k], RELEASE, cur.gloves); card.scale.setScalar(1); }
+      const now = card.visible && card.scale.x * HAND_SCALE > 0.6, sc = card.scale.x;
+      if (!now) { placeArm(rig.arms[k], RELEASE, cur.gloves); card.scale.setScalar(1 / HAND_SCALE); }
       rig.root.updateMatrixWorld();
       const r = canvas.getBoundingClientRect();
       const toScreen = (v: THREE.Vector3) => { v.project(camera); return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height }; };
       const c = toScreen(card.localToWorld(new THREE.Vector3(0, 0, 0)));
       const top = toScreen(card.localToWorld(new THREE.Vector3(0, CARD.h / 2, 0)));
       const h = Math.hypot(top.x - c.x, top.y - c.y) * 2; // alto en pantalla (el ancho puede verse de canto)
-      if (!now) { placeArm(rig.arms[k], cur[k], cur.gloves); card.scale.setScalar(sc); rig.root.updateMatrixWorld(); }
+      if (!now) { placeArm(rig.arms[k], shown[k], cur.gloves); card.scale.setScalar(sc); rig.root.updateMatrixWorld(); }
       return { x: c.x, y: c.y, w: h / 1.4, angle: (Math.atan2(top.x - c.x, c.y - top.y) * 180) / Math.PI };
+    },
+    fish(s) {
+      if (s.phase !== fishing.phase && !reduced) { // ¡lo tengo! da un salto · ¡ha picado! un respingo
+        if (s.phase === 'catch') { jump = 1; happyT = Math.max(happyT, 0.4); }
+        if (s.phase === 'bite') jump = Math.max(jump, 0.45);
+      }
+      fishing = { ...s };
+    },
+    rodTip() {
+      if (rodNow.v < 0.5 || !rod.root.visible) return null;
+      rig.root.updateMatrixWorld();
+      const p = rod.tip.getWorldPosition(new THREE.Vector3()).project(camera);
+      const r = canvas.getBoundingClientRect();
+      return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height };
     },
     frame(v) { frame = Math.min(1, Math.max(0, v)); },
     carry(v) { carried = v; if (!v) { happyT = 1.3; jump = 1; } },

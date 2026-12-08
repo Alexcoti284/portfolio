@@ -26,15 +26,21 @@
   --from: calc(var(--fh) * .8); /* de dónde salen los bocadillos (desde dentro de la mascota) */
   position: fixed; inset: 0; z-index: 40;
   pointer-events: none;
-  transition: --sink .7s ease;
+  transition: --sink .7s ease, --hide .25s ease .1s; /* los bocadillos del recorrido vuelven un pelín después */
 }
 @property --sink { syntax: '<number>'; inherits: true; initial-value: 0; }
+/* --hide: 1 = hay un bocadillo encima (menú, frase puntual o truco) y los del recorrido se funden (Guide.tsx → aside) */
+@property --hide { syntax: '<number>'; inherits: true; initial-value: 0; }
+.guide.aside { --hide: 1; transition: --sink .7s ease, --hide .2s ease; }
 .guide[data-from='left'] { --xa: var(--x-left); }
 .guide[data-from='right'] { --xa: var(--x-right); }
 .guide[data-from='corner'] { --xa: var(--x-corner); }
 .guide[data-to='left'] { --xb: var(--x-left); }
 .guide[data-to='right'] { --xb: var(--x-right); }
 .guide[data-to='corner'] { --xb: var(--x-corner); }
+/* el primer pintado, antes de que useTour ponga --fs: ya con el tamaño del inicio y de la 404 (a juego con SIZE y
+   SIZE_NARROW de useTour.ts). Así la mascota no crece de golpe al cargar */
+.guide:is([data-to-id='top'], [data-to-id='notfound']) { --fs: 1.22; }
 
 /* ── La figura ── */
 .g-figure {
@@ -45,6 +51,8 @@
   width: var(--fw); height: var(--fh);
   padding: 0; border: 0; background: none; cursor: var(--hand-open, grab); /* la mano en pixel art (PixelHand) */
   pointer-events: auto;
+  /* con el dedo, arrastrarla en vez de mover la página (como en la 404; el resto de la pantalla sigue haciendo scroll) */
+  touch-action: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none;
   transform-origin: 50% 12%; /* gira colgando desde la cabeza (entrada) */
   translate: var(--ix, 0px) var(--iy, 0px);
   rotate: var(--ir, 0deg);
@@ -63,7 +71,7 @@
 .g-canvas { /* mucho más ancho y alto que la figura: brazos, saltos y arrastrarla no se cortan. Llega siempre hasta
                abajo de la pantalla (también cuando el círculo sube 20 px): el cuerpo nunca se ve cortado */
   position: absolute; bottom: calc(-20px * var(--cm));
-  left: -90%; width: 280%; height: calc(150% + 20px * var(--cm) + var(--room, 0%));
+  left: -90%; width: 280%; height: calc(150% + 20px * var(--cm));
   display: block; image-rendering: pixelated; pointer-events: none;
 }
 
@@ -83,7 +91,7 @@
 }
 
 /* ── Entrada al cargar: no se ve hasta que la trae la mano; el saludo espera a que aterrice.
-   --room: el lienzo crece hacia arriba mientras la trae levantada (carryIn.ts) ── */
+   El lienzo NO cambia de tamaño (sería un salto de diseño): ya tiene margen para traerla levantada ── */
 .carry .g-figure { opacity: 0; }
 .g-hand { position: fixed; left: 0; top: 0; z-index: 2; opacity: 0; pointer-events: none; will-change: transform; }
 .g-hand svg { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
@@ -101,9 +109,9 @@
   background: var(--paper); color: var(--ink-dark);
   font: 500 clamp(1.1rem, 1.55vw, 2.2rem) / 1.25 var(--display); letter-spacing: -.01em;
   pointer-events: auto;
-  opacity: var(--o, 1);
+  opacity: calc(var(--o, 1) * (1 - var(--hide, 0)));
   transform-origin: 50% 100%;
-  transform: translate(calc(var(--cx, 0px) + var(--dx, 0px)), calc(var(--e, 0) * var(--from) + var(--y, 0px) + var(--dy, 0px))) rotate(var(--tilt, 0deg));
+  transform: translate(calc(var(--cx, 0px) + var(--dx, 0px) + var(--nudge, 0px)), calc(var(--e, 0) * var(--from) + var(--y, 0px) + var(--dy, 0px))) rotate(var(--tilt, 0deg));
 }
 .g-bubble.side-left { left: var(--pad); }
 .g-bubble.side-right { right: var(--pad); }
@@ -121,16 +129,18 @@
 /* Saludo del inicio: pegado a la mascota (la sigue cuando se mueve) */
 .g-bubble.hello { left: auto; right: calc(100% - var(--fx) - var(--fw)); }
 .g-bubble.hello::after { right: calc(var(--fw) / 2 - 12px); }
-/* Frases puntuales ("¡Copiado!", trucos…) y menú: centrados encima de la cabeza */
-.guide > .g-bubble.said { left: calc(var(--fx) + var(--fw) / 2); right: auto; bottom: calc(var(--fh) + 30px); --cx: -50%; animation: g-pop .3s cubic-bezier(.3, 1.5, .5, 1); }
-.g-bubble.said::after { left: calc(50% - 12px); }
+/* Frases puntuales ("¡Copiado!", trucos…) y menú: centrados encima de la cabeza y con su ancho (max-content: con
+   la mascota a la derecha, el hueco hasta el borde las dejaba en una columna estrecha; --nudge las mete en pantalla) */
+.guide > .g-bubble.said { width: max-content; left: calc(var(--fx) + var(--fw) / 2); right: auto; bottom: calc(var(--fh) + 30px); --cx: -50%; --hide: 0; animation: g-pop .3s cubic-bezier(.3, 1.5, .5, 1) .12s both; }
+/* Al cambiar de bocadillo (Guide.tsx → gone), el que había se va con un fundido, subiendo un poco, y el nuevo entra
+   justo después (el retraso de arriba). Mientras hay uno encima, los del recorrido se funden (--hide) y no se tocan */
+.guide > .g-bubble.said.g-leave { animation: g-leave .22s ease both; pointer-events: none; }
+@keyframes g-leave { to { opacity: 0; translate: 0 -12px; scale: .96; } }
+.guide.aside > .g-bubble:not(.said) { pointer-events: none; visibility: hidden; transition: visibility 0s .22s; }
+/* --nudge (Guide.tsx): si centrado se saldría de la pantalla, se corre hacia dentro; el piquito sigue en la cabeza */
+.g-bubble.said::after { left: clamp(14px, calc(50% - 12px - var(--nudge, 0px)), calc(100% - 38px)); }
 .side-corner > .g-bubble.said { left: calc(var(--pad) + var(--circle) + 24px); bottom: calc(20px + var(--circle) * .3); --cx: 0px; }
 .side-corner > .g-bubble.said::after { display: none; }
-/* con la mascota a la derecha, pegados a ella como el saludo (centrados se quedarían sin sitio a la derecha) */
-@media (min-width: 721px) {
-  .side-right > .g-bubble.said { left: auto; right: calc(100% - var(--fx) - var(--fw)); --cx: 0px; }
-  .side-right > .g-bubble.said::after { left: auto; right: calc(var(--fw) / 2 - 12px); }
-}
 
 /* Menú de trucos: 3 columnas; la opción señalada, en píldora oscura */
 .g-bubble.menu { max-width: min(600px, 42vw); }
@@ -166,20 +176,22 @@ html.boxing, html.boxing * { cursor: none !important; }
     --x-left: 0px; --x-right: calc(100% - var(--fw)); --x-corner: 10px;
     --sink: .2; --from: 24px;
     --x-center: calc(50% - var(--fw) / 2);
+    --bx: calc(var(--fw) * .97); /* dónde empieza el bocadillo, contando desde el borde de la mascota: con aire, sin pegarse a la boca */
   }
-  /* inicio, contacto y 404: en el centro, como sebg.ch (en el inicio, la mano del saludo cabe) */
-  .guide:is([data-from-id='top'], [data-from-id='contact'], [data-from-id='notfound']) { --xa: var(--x-center); }
-  .guide:is([data-to-id='top'], [data-to-id='contact'], [data-to-id='notfound']) { --xb: var(--x-center); }
+  /* inicio, contacto, 404 y río: en el centro, como sebg.ch (en el inicio, la mano del saludo cabe) */
+  .guide:is([data-from-id='top'], [data-from-id='contact'], [data-from-id='notfound'], [data-from-id='river']) { --xa: var(--x-center); }
+  .guide:is([data-to-id='top'], [data-to-id='contact'], [data-to-id='notfound'], [data-to-id='river']) { --xb: var(--x-center); }
+  .guide:is([data-to-id='top'], [data-to-id='notfound'], [data-to-id='river']) { --fs: 1.4; } /* primer pintado (SIZE_NARROW de useTour.ts) */
 
   /* bocadillos del recorrido: al lado de la cabeza, a la altura de la barbilla (por encima del botón de sonido) */
   .guide .g-bubble {
     z-index: 2; /* por delante de la figura: el pelo o el gorro no tapan el principio */
-    width: max-content; max-width: calc(100% - var(--fw) * .84 - 12px);
+    width: max-content; max-width: calc(100% - var(--bx) - 10px);
     bottom: 62px;
     padding: 10px 14px; font-size: 1.02rem; line-height: 1.25;
   }
-  .guide .g-bubble.side-left { left: calc(var(--fw) * .84); right: auto; }
-  .guide .g-bubble.side-right { right: calc(var(--fw) * .84); left: auto; }
+  .guide .g-bubble.side-left { left: var(--bx); right: auto; }
+  .guide .g-bubble.side-right { right: var(--bx); left: auto; }
   .g-bubble:is(.side-left, .side-right):not(.hello)::after {
     content: ''; position: absolute; bottom: 12px; width: 11px; height: 16px; background: inherit;
   }
@@ -196,8 +208,8 @@ html.boxing, html.boxing * { cursor: none !important; }
   .side-left > .g-bubble.said::after { left: calc(var(--fw) / 2 - 22px); }
   .side-right > .g-bubble.said::after { left: auto; right: calc(var(--fw) / 2 - 22px); }
   /* con la mascota en el centro (inicio, contacto, 404): centrados encima de ella; el saludo no la sigue al irse */
-  .guide .g-bubble.hello, .guide .g-bubble.t-black, .t-blue.side-right > .g-bubble.said, .t-black.side-right > .g-bubble.said { left: 50%; right: auto; --cx: -50%; }
-  .g-bubble.hello::after, .t-blue.side-right > .g-bubble.said::after, .t-black.side-right > .g-bubble.said::after { left: calc(50% - 12px); right: auto; }
+  .guide .g-bubble.hello, .guide .g-bubble.t-black, :is(.t-blue, .t-black, .t-river).side-right > .g-bubble.said { left: 50%; right: auto; --cx: -50%; }
+  .g-bubble.hello::after, :is(.t-blue, .t-black, .t-river).side-right > .g-bubble.said::after { left: calc(50% - 12px); right: auto; }
   .guide .g-bubble.t-black { width: max-content; max-width: calc(100% - 20px); bottom: calc(var(--fh) * (.94 - var(--sink)) + 16px); }
   .guide .g-bubble.t-black::after { /* el piquito, abajo y hacia la cabeza */
     left: calc(50% - 12px); right: auto; bottom: -13px; width: 24px; height: 14px; clip-path: polygon(0 0, 100% 0, 50% 100%);
@@ -213,3 +225,5 @@ html.boxing, html.boxing * { cursor: none !important; }
 .calm .g-figure { transition: none; }
 .calm.intro .g-bubble, .calm .guide > .g-bubble.said { animation-name: g-fade; animation-timing-function: ease; }
 @keyframes g-fade { from { opacity: 0; } }
+.calm .guide > .g-bubble.said.g-leave { animation-name: g-fade-out; }
+@keyframes g-fade-out { to { opacity: 0; } }

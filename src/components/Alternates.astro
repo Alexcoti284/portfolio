@@ -1,0 +1,9 @@
+---
+// Para los buscadores: el inicio en cada idioma (hreflang) y x-default = la raíz, que elige el idioma del navegador
+// (lo que Google recomienda para un inicio que redirige según el idioma). Direcciones absolutas: salen de `site`
+// (astro.config.mjs). Lo usan Layout.astro (los inicios; la 404 no) y pages/index.astro (la raíz)
+import { languages } from '../i18n/content';
+const abs = (p: string) => new URL(p, Astro.site).href;
+---
+{Object.keys(languages).map((l) => <link rel="alternate" hreflang={l} href={abs(`/${l}/`)} />)}
+<link rel="alternate" hreflang="x-default" href={abs('/')} />

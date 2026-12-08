@@ -30,7 +30,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { GuideSide, Theme } from '../../i18n/content';
 import { sfx } from '../../lib/sound';
 import { calm } from '../../lib/motion';
-import type { Mascot, Pose as MascotPose, OutfitName } from '../mascot/Mascot';
+import type { Mascot, Pose as MascotPose, OutfitName, Gesture } from '../mascot/Mascot';
 import { length } from './Typed';
 
 export type Section = { id: string; theme: Theme; side: GuideSide };
@@ -39,13 +39,24 @@ type Life = { o: number; e: number; y: number }; // opacidad · cuánto está a�
 
 // Qué hace la mascota en cada sección (el resto: gestos de explicar, 'point') y su tamaño (1 = normal).
 // Solo saluda con la mano en el inicio (y en la 404, que es su propia página). En "Sobre mí" lo cuenta ella y en
-// la trayectoria reparte las cartas ('deal': el abanico en una mano y la siguiente en la otra)
-const ACT: Record<string, MascotPose> = { top: 'wave', about: 'tell', experience: 'deal', stack: 'idle', notfound: 'wave' };
+// la trayectoria reparte las cartas ('deal': el abanico en una mano y la siguiente en la otra). En el río, pesca ('fish')
+const ACT: Record<string, MascotPose> = { top: 'wave', about: 'tell', experience: 'deal', stack: 'idle', notfound: 'wave', river: 'fish' };
 const SIZE: Record<string, number> = { top: 1.22, contact: 1.22, notfound: 1.22 };
-// en móvil, donde va en el centro (inicio, contacto y 404), un poco más grande
-const SIZE_NARROW: Record<string, number> = { top: 1.4, contact: 1.4, notfound: 1.4 };
-// Ropa de cada sección: corbata en la trayectoria, auriculares en la consola y gorro de pescador en la app de pesca
+// en móvil, donde va en el centro (inicio, contacto, 404 y río), un poco más grande
+const SIZE_NARROW: Record<string, number> = { top: 1.4, contact: 1.4, notfound: 1.4, river: 1.4 };
+// Ropa de cada sección: corbata en la trayectoria, auriculares en la consola y gorro de pescador en la app de pesca (en
+// el río se la cambia Guide: sale del agua con las gafas de buceo y se pone el gorro)
 const WEAR: Record<string, OutfitName[]> = { experience: ['tie'], console: ['phones'], fishing: ['hat'] };
+// El gesto con el que acompaña cada frase, en el orden de sus frases (content.ts → guide; si falta, 'present': la
+// mano abierta hacia el contenido). En móvil, 'point' pasa a 'pointUp': ahí el contenido queda ENCIMA de la mascota
+const SCRIPT: Record<string, Gesture[]> = {
+  // proyecto final · consola desde cero (lo explica) · Godot y Raspberry · la web (la señala) · el botón de arriba
+  console: ['present', 'explain', 'present', 'point', 'pointUp'],
+  // lo que cocino · capturas, spots y sesiones (lo explica) · web y móvil (lo señala) · "¿Se nota?" (el pulgar arriba)
+  fishing: ['present', 'explain', 'point', 'thumbsUp'],
+  // "Hasta aquí el recorrido" (¡tachán!) · escríbeme (señala el email)
+  contact: ['tada', 'point'],
+};
 
 // Vida de cada frase, en "tramos" de scroll (1 = lo que dura su frase)
 const EMERGE = 0.45;    // 0 → EMERGE: sale de la mascota
@@ -247,7 +258,8 @@ export function useTour({ sections, lines, root, mascot, onNewLine, wardrobe = t
         newLine.current();
         const el = els[topB.sec];
         if (el) el.dataset.line = String(topB.line); // la maqueta cambia según la frase
-        mascot.current?.gesture(topB.line);          // cada frase, un gesto distinto
+        const g = SCRIPT[sections[topB.sec].id]?.[topB.line] ?? 'present'; // cada frase, su gesto
+        mascot.current?.gesture(narrow.matches && g === 'point' ? 'pointUp' : g);
         mascot.current?.talk(0.5);
       } else if (sig !== prev.list) { sfx.tick(); mascot.current?.talk(0.3); } // suena y "habla" al escribir
       if (act !== prev.active) setActive(act);

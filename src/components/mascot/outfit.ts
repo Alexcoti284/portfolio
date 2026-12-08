@@ -5,6 +5,7 @@
 //    hat      gorro de pescador: ala caída y ondulada con pespuntes, ojales
 //             y señuelos y moscas clavados en la cinta (app de pesca)
 //    glasses  gafas redondas de montura fina (solo en la 404)
+//    mask     gafas de buceo con tubo (el fondo del mar)
 //  Cada prenda es UN grupo con su centro en el medio de la pieza: así Mascot.ts
 //  la pone y la quita (wear) con un "pop" de escala, y la página 404 la clona
 //  para que salga volando y se pueda lanzar de vuelta a la cabeza.
@@ -12,8 +13,10 @@
 import * as THREE from 'three';
 import { ROPA } from './look';
 
-export type OutfitName = 'hat' | 'glasses' | 'phones' | 'tie';
-export const OUTFIT_NAMES: OutfitName[] = ['hat', 'glasses', 'phones', 'tie'];
+export type OutfitName = 'hat' | 'glasses' | 'phones' | 'tie' | 'mask';
+export const OUTFIT_NAMES: OutfitName[] = ['hat', 'glasses', 'phones', 'tie', 'mask'];
+/** La ropa del juego de la 404 (las gafas de buceo no: son del fondo del mar) */
+export const DRESS_NAMES: OutfitName[] = ['hat', 'glasses', 'phones', 'tie'];
 
 export interface Outfit {
   items: Record<OutfitName, THREE.Group>;
@@ -260,7 +263,49 @@ export function buildOutfit({ head, body, hitHead, onFace, eyeY, eyeX, bodyZ }: 
   body.add(tie);
   recenter(tie);
 
-  const items = { hat, glasses, phones, tie };
+  // ── Gafas de buceo con tubo (el fondo del mar): un marco redondeado alrededor de los dos ojos, separado de la cara
+  //    por la goma (sin cristal: así se le siguen viendo los ojos), con una muesca para la nariz; la cinta hacia las
+  //    orejas y, en un lado, el tubo de respirar, que sube junto a la cabeza (sin boquilla: se le ve la boca) ──
+  const mask = new THREE.Group();
+  {
+    const frame = mat(ROPA.mascara, ROUGH.plastico), rubber = mat(ROPA.goma, ROUGH.tela);
+    const W = eyeX + 0.22, Hh = 0.205, cy = eyeY + 0.025, OUT = 0.085;
+    const N = 72, inner: THREE.Vector3[] = [], outer: THREE.Vector3[] = [];
+    for (let i = 0; i < N; i++) {
+      const a = (i / N) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+      const x = W * Math.sign(c) * Math.abs(c) ** 0.5; // casi un rectángulo, con las esquinas redondas
+      let y = Hh * Math.sign(s) * Math.abs(s) ** 0.5;
+      if (s < 0) y += 0.075 * Math.exp(-((x / 0.12) ** 2)); // la muesca de la nariz
+      const { p, n } = hitHead(new THREE.Vector3(x, cy + y, 5), new THREE.Vector3(0, 0, -1));
+      inner.push(p.clone().addScaledVector(n, 0.012));
+      outer.push(p.clone().addScaledVector(n, OUT));
+    }
+    mask.add(gridMesh([inner, outer], rubber, true));
+    mask.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(outer, true), 120, 0.034, 8, true), frame));
+    // la cinta: de cada lado del marco hacia atrás, por encima de la oreja
+    for (const d of [-1, 1] as const) {
+      const pts: THREE.Vector3[] = [];
+      for (let k = 0; k <= 8; k++) {
+        const a = Math.asin(Math.min(1, W / 0.95)) + (k / 8) * 1.15, y = cy + 0.02 + 0.2 * (k / 8) ** 1.5;
+        const { p, n } = hitHead(new THREE.Vector3(d * Math.sin(a) * 5, y, Math.cos(a) * 5), new THREE.Vector3(-d * Math.sin(a), 0, -Math.cos(a)));
+        pts.push(p.addScaledVector(n, 0.03));
+      }
+      mask.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.03, 6, false), rubber));
+    }
+    // el tubo, en el lado derecho de la pantalla: sube por fuera de la cabeza y se dobla un poco hacia ella
+    const tube = new THREE.CatmullRomCurve3([[0.96, -0.08, 0.2], [1.1, 0.25, 0.1], [1.15, 0.75, 0], [1.05, 1.2, -0.04], [0.9, 1.36, -0.05]].map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+    mask.add(new THREE.Mesh(new THREE.TubeGeometry(tube, 40, 0.06, 10, false), mat(ROPA.tubo, ROUGH.plastico)));
+    const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.07, 0.12, 14), mat(ROPA.tuboPunta, ROUGH.plastico));
+    tip.position.copy(tube.getPoint(1));
+    tip.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tube.getTangent(1));
+    const clip = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.07, 0.12), frame); // la pinza que lo une a la cinta
+    clip.position.set(1.02, 0.12, 0.12);
+    mask.add(tip, clip);
+  }
+  head.add(mask);
+  recenter(mask);
+
+  const items = { hat, glasses, phones, tie, mask };
   for (const g of Object.values(items)) g.visible = false;
-  return { items, on: { hat: 'head', glasses: 'head', phones: 'body', tie: 'body' } };
+  return { items, on: { hat: 'head', glasses: 'head', phones: 'body', tie: 'body', mask: 'head' } };
 }

@@ -9,6 +9,7 @@
 export const languages = { es: 'ES', ca: 'CA', en: 'EN' } as const;
 export type Lang = keyof typeof languages;
 import type { Trick } from '../components/mascot/tricks';
+import type { CatchId } from '../components/river/catalog';
 
 // Datos que no dependen del idioma
 export const profile = {
@@ -19,13 +20,6 @@ export const profile = {
   github: 'https://github.com/Alexcoti284',
   cv: '', // vacío = sin botón de descarga del CV
   location: 'Granollers, Barcelona',
-};
-
-// Zona secreta del fondo del mar (v3): cada pez del minijuego desbloquea uno de estos tops
-export const favorites = {
-  games: ['Overwatch', 'Minecraft', 'The Binding of Isaac'],
-  anime: ["JoJo's Bizarre Adventure", 'Made in Abyss', 'Re:Zero'],
-  animals: ['cat', 'rat', 'catfish'], // gatos, ratas, pez gato / siluro
 };
 
 // Tecnologías por grupo. `icon` = logo: nombre de simple-icons (ver ICONS en Stack.astro) o uno propio ('csharp', 'sql')
@@ -47,7 +41,7 @@ export const stack = [
 ];
 
 // Secciones del recorrido. `theme` = color de fondo (ver global.css) · `side` = lado de la mascota
-export type Theme = 'blue' | 'white' | 'navy' | 'lilac' | 'coral' | 'sage' | 'black';
+export type Theme = 'blue' | 'white' | 'navy' | 'lilac' | 'coral' | 'sage' | 'black' | 'river';
 export type GuideSide = 'left' | 'right' | 'corner';
 export const sections: { id: string; theme: Theme; side: GuideSide }[] = [
   { id: 'top', theme: 'blue', side: 'right' },
@@ -65,6 +59,25 @@ type Featured = { title: string; text: string; tags: string[]; link?: string };
 export type StopKind = 'study' | 'work' | 'next';
 type Stop = { name: string; role: string; kind: StopKind };
 
+/** El río (/{idioma}/rio/, la zona personal; se llega con el corcho escondido del contacto): el minijuego de pesca y
+ *  su cuaderno (un bestiario de lo que sacas, que se guarda en este navegador). La parte personal de Alex: sus
+ *  videojuegos, animes y animales favoritos y la pesca, contados por lo que va saliendo del agua.
+ *  · book = el botón del cuaderno · count = las veces que lo has pescado ({n}) · keep = el botón tras pescar algo nuevo
+ *  · secret = el dato gracioso de Alex que sale al completarlo (PROVISIONAL: falta que Alex lo elija) · hint = la pista
+ *    del siluro mientras no lo tienes (solo pica en lo más hondo) · help = para lectores de pantalla (cómo se juega)
+ *  · lines = lo que dice la mascota: hello = al llegar · wait = tras el primer lanzamiento · reel = la primera vez que
+ *    pica · early = clic antes de que se hunda el corcho · missed = no has hecho clic a tiempo · snap = se rompe el sedal
+ *    · escaped = no has recogido y se ha ido · complete = al completar el cuaderno
+ *  · catches = una ficha por cada cosa (river/catalog.ts): name, text (la ficha del cuaderno) y say (lo que dice ella
+ *    la primera vez que lo pesca) */
+type River = {
+  kicker: string; title: string; back: string; book: string; bookTitle: string; close: string;
+  fish: string; treasure: string; unknown: string; count: string; isNew: string; keep: string; tension: string;
+  reset: string; resetSure: string; secretTitle: string; secretLocked: string; secret: string; complete: string; hint: string; help: string;
+  lines: { hello: string; wait: string; reel: string; early: string; missed: string; snap: string; escaped: string; complete: string };
+  catches: Record<CatchId, { name: string; text: string; say: string }>;
+};
+
 type Dict = {
   // away = título de la pestaña cuando te vas a otra · ogAlt = descripción de la imagen al compartir (SocialMeta.astro)
   meta: { title: string; description: string; away: string; ogAlt: string };
@@ -79,7 +92,8 @@ type Dict = {
     educationTitle: string; degrees: { name: string; level: string }[];
     languagesTitle: string; languages: string[];
   };
-  contact: { title: string; text: string; copied: string; trick: string; dress: string }; // trick = un truco al azar · dress = lleva a la 404 (easter egg)
+  contact: { title: string; text: string; copied: string; trick: string; dress: string; hook: string }; // trick = un truco al azar · dress = lleva a la 404 (easter egg) · hook = el corcho escondido (lleva al río)
+  river: River;
   notfound: { title: string; home: string; lost: string; thanks: string; sneeze: string }; // página 404: se le cae la ropa y hay que lanzársela (sneeze = si estornuda vestida)
   guide: Record<string, string[]>; // frases de la mascota por sección (id de `sections`)
   guideBack: string; // saludo del hero si el visitante ya había entrado antes
@@ -150,6 +164,58 @@ export const t: Record<Lang, Dict> = {
       copied: '*¡Copiado!* Ahora te toca a ti.',
       trick: 'Haz un truco',
       dress: 'Vísteme',
+      hook: 'Bajar al río (zona personal)',
+    },
+    river: {
+      kicker: 'Zona personal',
+      title: 'Conóceme más',
+      back: 'Volver al portfolio',
+      book: 'Cuaderno',
+      bookTitle: 'Cuaderno de pesca',
+      close: 'Cerrar',
+      fish: 'Peces',
+      treasure: 'Tesoros',
+      unknown: '???',
+      count: 'Pescado: {n}',
+      isNew: '¡Nuevo!',
+      keep: 'Al cuaderno',
+      tension: 'Tensión',
+      reset: 'Borrar el cuaderno',
+      resetSure: '¿Seguro? Pulsa otra vez',
+      secretTitle: 'Dato secreto',
+      secretLocked: 'Pesca todo lo del cuaderno para descubrirlo.',
+      secret: 'Todavía estoy eligiendo cuál contarte… ¡Vuelve pronto!',
+      complete: '¡Cuaderno completo!',
+      hint: 'Dicen que vive en lo más hondo del río…',
+      help: 'Haz clic en el agua para lanzar. Cuando se hunda el corcho, haz clic otra vez. Mantén pulsado para recoger y suelta si tira fuerte. Con el teclado: Espacio.',
+      lines: {
+        hello: '¡Has llegado a mi *río*! Haz clic en el agua y lanzo.',
+        wait: 'Ahora, *paciencia*… Cuando se hunda el corcho, ¡clic!',
+        reel: '*Mantén pulsado* para recoger. Si tira fuerte, *suelta*.',
+        early: '¡Muy pronto! Espera a que *se hunda*.',
+        missed: 'Se ha escapado… Hay que ser *rápido*.',
+        snap: '¡Se ha roto el sedal! Cuando tire fuerte, *suelta*.',
+        escaped: 'Se ha ido… Hay que *recoger* sin parar.',
+        complete: '¡Cuaderno completo! Te has ganado un *dato secreto*.',
+      },
+      catches: {
+        carp: { name: 'Carpa', text: 'Grande, tranquila y muy desconfiada: se lo piensa mucho antes de picar. La pesca es mi gran afición, y la carpa, una clásica del río.', say: '¡Una *carpa*! La clásica del río.' },
+        barbel: { name: 'Barbo', text: 'Vive pegado al fondo y busca comida con sus cuatro bigotillos. Le encanta la corriente y tira con ganas.', say: '¡Un *barbo*! Fíjate en los bigotes.' },
+        trout: { name: 'Trucha', text: 'Rápida y nerviosa, de agua fría y limpia. Da tirones cortos y seguidos: hay que tener reflejos.', say: '¡Una *trucha*! Rapidísima.' },
+        bass: { name: 'Black bass', text: 'Boca enorme y mucho carácter: ataca a todo lo que se mueve. Cuando tira, tira de verdad.', say: '¡Un *black bass*! Menudo carácter.' },
+        pike: { name: 'Lucio', text: 'El depredador del río: alargado, con morro de pato y la boca llena de dientes. Espera escondido y ataca por sorpresa.', say: '¡Un *lucio*! Mira qué dientes.' },
+        crayfish: { name: 'Cangrejo de río', text: 'No es un pez, pero vive en el río y pellizca con ganas. Parece una langosta en miniatura.', say: '¡Un *cangrejo de río*! Cuidado con las pinzas.' },
+        wels: { name: 'Siluro', text: 'Mi pez favorito: enorme, bigotudo y con cara de buena gente. Además es un pez gato, así que también cuenta como gato.', say: '¡Un *siluro*! ¡Mi pez *favorito*!' },
+        tire: { name: 'La rueda de Junkrat', text: 'Overwatch es uno de mis juegos favoritos y Junkrat, el personaje con el que más he jugado. Esta es su habilidad definitiva: una rueda cargada de explosivos.', say: '¡La *rueda* de Junkrat! Mi main en *Overwatch*.' },
+        pickaxe: { name: 'Pico de bloques', text: 'Hecho de cubos, como todo en Minecraft: otro de mis videojuegos favoritos.', say: '¡Un *pico* de cubos! Huele a *Minecraft*.' },
+        brimstone: { name: 'Brimstone', text: 'Uno de los mejores objetos de The Binding of Isaac: cambia tus lágrimas por un rayo enorme. Otro de mis videojuegos favoritos.', say: '¡*Brimstone*! Si te sale en *Isaac*, ya has ganado.' },
+        mask: { name: 'Máscara de piedra', text: "Antigua, agrietada y con muy mala cara… ゴゴゴゴ. Es de JoJo's Bizarre Adventure, uno de mis animes favoritos. Mi parte preferida: la 4, Diamond is Unbreakable.", say: "*ゴゴゴゴ*… ¡La *máscara de piedra*! Muy *JoJo's*." },
+        whistle: { name: 'Silbato', text: 'Un silbato de explorador, para bajar al abismo y volver para contarlo. Made in Abyss es otro de mis animes favoritos.', say: '¡Un *silbato*! Como en *Made in Abyss*.' },
+        hourglass: { name: 'Reloj de arena', text: 'Si algo sale mal, le das la vuelta y vuelta a empezar. Como en Re:Zero, otro de mis animes favoritos.', say: '¡Un *reloj de arena*! Vuelta a empezar, como en *Re:Zero*.' },
+        yarn: { name: 'Ovillo de lana', text: 'Me encantan los gatos. Si le falta un trozo, yo no he sido.', say: '¡Un *ovillo*! Para los *gatos*, que me encantan.' },
+        cheese: { name: 'Queso', text: 'Para las ratas, que me caen genial: listas, curiosas y mucho más limpias de lo que dicen.', say: '¡Queso! Para las *ratas*, que también me encantan.' },
+        boot: { name: 'Bota vieja', text: 'El trofeo más clásico de la pesca. No sirve para nada, pero hace mucha ilusión.', say: 'Una *bota vieja*… ¡Todo un *clásico* de la pesca!' },
+      },
     },
     notfound: {
       title: 'Página no encontrada',
@@ -189,8 +255,8 @@ export const t: Record<Lang, Dict> = {
         punch: ['*¡Ding!* Primer asalto. Dale, que aguanto.'],
         vanish: ['*¡Abracadabra!*'],
         pose: ['Sonríe, que es para *LinkedIn*.'],
-        sulk: ['*Hmpf.* Hoy no hago code review.'],
-        panic: ['*¡Aaah!* ¿Quién ha hecho push a main?'],
+        sulk: ['*Hmpf.* Ya no te hablo.', '…Bueno, *vale*. Un poquito.'],
+        panic: ['*¡Aaah!* ¡Hay un *bug* en producción!'],
         hiccup: ['*¡Hip!* Uy, perdona.'],
         dizzy: ['Todo me *da vueltas*…'],
       },
@@ -256,6 +322,58 @@ export const t: Record<Lang, Dict> = {
       copied: '*Copiat!* Ara et toca a tu.',
       trick: 'Fes un truc',
       dress: 'Vesteix-me',
+      hook: 'Baixar al riu (zona personal)',
+    },
+    river: {
+      kicker: 'Zona personal',
+      title: 'Coneix-me més',
+      back: 'Tornar al portfolio',
+      book: 'Quadern',
+      bookTitle: 'Quadern de pesca',
+      close: 'Tancar',
+      fish: 'Peixos',
+      treasure: 'Tresors',
+      unknown: '???',
+      count: 'Pescat: {n}',
+      isNew: 'Nou!',
+      keep: 'Al quadern',
+      tension: 'Tensió',
+      reset: 'Esborrar el quadern',
+      resetSure: 'Segur? Prem una altra vegada',
+      secretTitle: 'Dada secreta',
+      secretLocked: 'Pesca tot el que hi ha al quadern per descobrir-la.',
+      secret: 'Encara estic triant quina explicar-te… Torna aviat!',
+      complete: 'Quadern complet!',
+      hint: 'Diuen que viu al més fondo del riu…',
+      help: "Fes clic a l'aigua per llançar. Quan s'enfonsi el suro, torna a fer clic. Mantén premut per recollir i deixa anar si estira fort. Amb el teclat: Espai.",
+      lines: {
+        hello: "Has arribat al meu *riu*! Fes clic a l'aigua i llanço.",
+        wait: "Ara, *paciència*… Quan s'enfonsi el suro, clic!",
+        reel: '*Mantén premut* per recollir. Si estira fort, *deixa anar*.',
+        early: "Massa aviat! Espera que *s'enfonsi*.",
+        missed: "S'ha escapat… Cal ser *ràpid*.",
+        snap: "S'ha trencat el fil! Quan estiri fort, *deixa anar*.",
+        escaped: "Se n'ha anat… Cal *recollir* sense parar.",
+        complete: "Quadern complet! T'has guanyat una *dada secreta*.",
+      },
+      catches: {
+        carp: { name: 'Carpa', text: "Grossa, tranquil·la i molt desconfiada: s'ho pensa molt abans de picar. La pesca és la meva gran afició, i la carpa, una clàssica del riu.", say: 'Una *carpa*! La clàssica del riu.' },
+        barbel: { name: 'Barb', text: 'Viu enganxat al fons i busca menjar amb els seus quatre bigotets. Li encanta el corrent i estira amb ganes.', say: "Un *barb*! Fixa't en els bigotis." },
+        trout: { name: 'Truita', text: "Ràpida i nerviosa, d'aigua freda i neta. Fa estrebades curtes i seguides: cal tenir reflexos.", say: 'Una *truita*! Rapidíssima.' },
+        bass: { name: 'Black bass', text: 'Boca enorme i molt de caràcter: ataca tot el que es mou. Quan estira, estira de debò.', say: 'Un *black bass*! Quin caràcter.' },
+        pike: { name: 'Lluç de riu', text: "El depredador del riu: allargat, amb morro d'ànec i la boca plena de dents. Espera amagat i ataca per sorpresa.", say: 'Un *lluç de riu*! Mira quines dents.' },
+        crayfish: { name: 'Cranc de riu', text: 'No és un peix, però viu al riu i pessiga amb ganes. Sembla una llagosta en miniatura.', say: 'Un *cranc de riu*! Compte amb les pinces.' },
+        wels: { name: 'Silur', text: 'El meu peix preferit: enorme, bigotut i amb cara de bona persona. A més és un peix gat, així que també compta com a gat.', say: 'Un *silur*! El meu peix *preferit*!' },
+        tire: { name: "La roda d'en Junkrat", text: "L'Overwatch és un dels meus jocs preferits i en Junkrat, el personatge amb qui més he jugat. Aquesta és la seva habilitat definitiva: una roda carregada d'explosius.", say: "La *roda* d'en Junkrat! El meu main a l'*Overwatch*." },
+        pickaxe: { name: 'Pic de blocs', text: 'Fet de cubs, com tot al Minecraft: un altre dels meus videojocs preferits.', say: 'Un *pic* de cubs! Fa olor de *Minecraft*.' },
+        brimstone: { name: 'Brimstone', text: 'Un dels millors objectes de The Binding of Isaac: canvia les teves llàgrimes per un raig enorme. Un altre dels meus videojocs preferits.', say: "*Brimstone*! Si et surt a l'*Isaac*, ja has guanyat." },
+        mask: { name: 'Màscara de pedra', text: "Antiga, esquerdada i amb molt mala cara… ゴゴゴゴ. És de JoJo's Bizarre Adventure, un dels meus animes preferits. La meva part preferida: la 4, Diamond is Unbreakable.", say: "*ゴゴゴゴ*… La *màscara de pedra*! Molt *JoJo's*." },
+        whistle: { name: 'Xiulet', text: "Un xiulet d'explorador, per baixar a l'abisme i tornar per explicar-ho. Made in Abyss és un altre dels meus animes preferits.", say: 'Un *xiulet*! Com a *Made in Abyss*.' },
+        hourglass: { name: 'Rellotge de sorra', text: 'Si alguna cosa surt malament, li dones la volta i a començar de nou. Com a Re:Zero, un altre dels meus animes preferits.', say: 'Un *rellotge de sorra*! A començar de nou, com a *Re:Zero*.' },
+        yarn: { name: 'Cabdell de llana', text: "M'encanten els gats. Si li falta un tros, no he estat jo.", say: "Un *cabdell*! Per als *gats*, que m'encanten." },
+        cheese: { name: 'Formatge', text: 'Per a les rates, que em cauen genial: llestes, curioses i molt més netes del que diuen.', say: "Formatge! Per a les *rates*, que també m'encanten." },
+        boot: { name: 'Bota vella', text: 'El trofeu més clàssic de la pesca. No serveix per a res, però fa molta il·lusió.', say: 'Una *bota vella*… Tot un *clàssic* de la pesca!' },
+      },
     },
     notfound: {
       title: 'Pàgina no trobada',
@@ -294,8 +412,8 @@ export const t: Record<Lang, Dict> = {
         punch: ['*Ding!* Primer assalt. Som-hi, que aguanto.'],
         vanish: ['*Abracadabra!*'],
         pose: ['Somriu, que és per a *LinkedIn*.'],
-        sulk: ['*Hmpf.* Avui no faig code review.'],
-        panic: ['*Aaah!* Qui ha fet push a main?'],
+        sulk: ['*Hmpf.* Ja no et parlo.', '…Bé, *va*. Una mica.'],
+        panic: ['*Aaah!* Hi ha un *bug* a producció!'],
         hiccup: ['*Hip!* Ui, perdona.'],
         dizzy: ['Tot em *dona voltes*…'],
       },
@@ -356,11 +474,63 @@ export const t: Record<Lang, Dict> = {
       languages: ['Spanish — native', 'Catalan — native', 'English — B2'],
     },
     contact: {
-      title: "Let's talk?",
+      title: 'Shall we talk?',
       text: "I'm looking for a new opportunity as a developer or IT technician.",
       copied: '*Copied!* Your move now.',
       trick: 'Do a trick',
       dress: 'Dress me up',
+      hook: 'Go down to the river (personal zone)',
+    },
+    river: {
+      kicker: 'Personal zone',
+      title: 'Get to know me',
+      back: 'Back to the portfolio',
+      book: 'Journal',
+      bookTitle: 'Fishing journal',
+      close: 'Close',
+      fish: 'Fish',
+      treasure: 'Treasures',
+      unknown: '???',
+      count: 'Caught: {n}',
+      isNew: 'New!',
+      keep: 'To the journal',
+      tension: 'Tension',
+      reset: 'Clear the journal',
+      resetSure: 'Sure? Press again',
+      secretTitle: 'Secret fact',
+      secretLocked: 'Catch everything in the journal to unlock it.',
+      secret: "I'm still choosing which one to tell you… Come back soon!",
+      complete: 'Journal complete!',
+      hint: 'They say it lives in the deepest part of the river…',
+      help: 'Click the water to cast. When the float sinks, click again. Hold to reel in, and let go when it pulls hard. Keyboard: Space.',
+      lines: {
+        hello: "You made it to my *river*! Click the water and I'll cast.",
+        wait: 'Now, *patience*… When the float sinks, click!',
+        reel: '*Hold* to reel in. If it pulls hard, *let go*.',
+        early: 'Too soon! Wait for it to *sink*.',
+        missed: 'It got away… You have to be *quick*.',
+        snap: 'The line snapped! When it pulls hard, *let go*.',
+        escaped: "It's gone… Keep *reeling* it in.",
+        complete: "Journal complete! You've earned a *secret fact*.",
+      },
+      catches: {
+        carp: { name: 'Carp', text: 'Big, calm and very wary: it thinks twice before biting. Fishing is my big hobby, and the carp is a river classic.', say: 'A *carp*! A river classic.' },
+        barbel: { name: 'Barbel', text: 'Lives close to the bottom and looks for food with its four little whiskers. It loves the current and pulls hard.', say: 'A *barbel*! Check out the whiskers.' },
+        trout: { name: 'Trout', text: 'Fast and jumpy, from cold, clean water. Short, quick tugs: you need good reflexes.', say: 'A *trout*! So fast.' },
+        bass: { name: 'Black bass', text: 'Huge mouth and a big temper: it attacks anything that moves. When it pulls, it really pulls.', say: 'A *black bass*! What a temper.' },
+        pike: { name: 'Pike', text: "The river's predator: long, with a duck-bill snout and a mouth full of teeth. It waits in hiding and strikes by surprise.", say: 'A *pike*! Look at those teeth.' },
+        crayfish: { name: 'Crayfish', text: "It's not a fish, but it lives in the river and pinches hard. It looks like a tiny lobster.", say: 'A *crayfish*! Watch out for the claws.' },
+        wels: { name: 'Wels catfish', text: "My favourite fish: huge, whiskery and with a friendly face. It's also a catfish, so it counts as a cat too.", say: 'A *wels catfish*! My *favourite* fish!' },
+        tire: { name: 'RIP-Tire', text: "Overwatch is one of my favourite games and Junkrat is the hero I've played the most. This is his ultimate: a rolling tyre packed with explosives.", say: "The *RIP-Tire*! Junkrat is my *Overwatch* main." },
+        pickaxe: { name: 'Block pickaxe', text: 'Made of cubes, like everything in Minecraft: another of my favourite video games.', say: 'A blocky *pickaxe*! Smells like *Minecraft*.' },
+        brimstone: { name: 'Brimstone', text: 'One of the best items in The Binding of Isaac: it turns your tears into a huge beam. Another of my favourite video games.', say: "*Brimstone*! Get it in *Isaac* and you've already won." },
+        mask: { name: 'Stone Mask', text: "Ancient, cracked and very grumpy-looking… ゴゴゴゴ. It's from JoJo's Bizarre Adventure, one of my favourite anime. My favourite part: Part 4, Diamond is Unbreakable.", say: "*ゴゴゴゴ*… The *Stone Mask*! Very *JoJo's*." },
+        whistle: { name: 'Whistle', text: "An explorer's whistle, to go down into the abyss and live to tell the tale. Made in Abyss is another of my favourite anime.", say: 'A *whistle*! Like in *Made in Abyss*.' },
+        hourglass: { name: 'Hourglass', text: 'If something goes wrong, flip it over and start again. Like in Re:Zero, another of my favourite anime.', say: 'An *hourglass*! Start over, like in *Re:Zero*.' },
+        yarn: { name: 'Ball of yarn', text: "I love cats. If a piece is missing, it wasn't me.", say: 'A *ball of yarn*! For the *cats*, I love them.' },
+        cheese: { name: 'Cheese', text: 'For the rats, which I think are great: smart, curious and much cleaner than people say.', say: 'Cheese! For the *rats*, I love them too.' },
+        boot: { name: 'Old boot', text: 'The most classic fishing trophy. Totally useless, but so exciting.', say: 'An *old boot*… A fishing *classic*!' },
+      },
     },
     notfound: {
       title: 'Page not found',
@@ -374,7 +544,7 @@ export const t: Record<Lang, Dict> = {
       about: [],
       experience: ["Let me deal you my *calling cards*: one for each step.", 'The first one: a *diploma in systems and networks*.', 'At *CPU Informàtica Nord* I repaired computers and helped customers.', "Then the *DAM higher diploma*: that's where I got hooked on coding.", 'At *SetDevelopers*, full stack with *.NET*, *Node.js* and *Kafka*.', 'And at *Mailboxes*, operations and support (digital print shop included).', "And the next card? *Your team's*, if you'll have me."],
       console: ['My next project: *my final degree project*.', 'A *video game console* built from scratch.', 'The game in *Godot*, the system on a *Raspberry Pi*…', '…and even a website to buy and sell it.', "The button up there will take you to the code *once it's on GitHub*."],
-      fishing: ["And this is what I'm *cooking right now*.", 'An app to log *catches*, *spots* and fishing sessions.', 'Web and mobile, with a social side to share your catch.', 'Yes, I mixed my two hobbies. *Can you tell?*'],
+      fishing: ["And this is what I'm *cooking right now*.", 'An app to log *catches*, *spots* and fishing sessions.', 'Web and mobile, with a social side to share your catch.', "Yes, I'm mixing my two hobbies. *Can you tell?*"],
       stack: ['These are *my tools*.', 'And below, what I studied and the languages I speak.'],
       contact: ["That's the end of the tour.", "If you like what I do, *drop me a line* and let's talk."],
     },
@@ -399,8 +569,8 @@ export const t: Record<Lang, Dict> = {
         punch: ['*Ding!* Round one. Go on, I can take it.'],
         vanish: ['*Abracadabra!*'],
         pose: ["Smile, it's for *LinkedIn*."],
-        sulk: ['*Hmpf.* No code review today.'],
-        panic: ['*Aaah!* Who pushed to main?'],
+        sulk: ["*Hmpf.* I'm not talking to you.", '…Okay, *fine*. Just a little.'],
+        panic: ["*Aaah!* There's a *bug* in production!"],
         hiccup: ['*Hic!* Oops, sorry.'],
         dizzy: ["Everything's *spinning*…"],
       },

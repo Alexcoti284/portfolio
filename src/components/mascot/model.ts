@@ -25,6 +25,8 @@ import { AJUSTES as A, COLORES as C } from './look';
 import { buildOutfit, type Outfit } from './outfit';
 
 /** centro de la cabeza: hombros + cuello + barbilla */
+/** Tamaño de las manos respecto al brazo (las cartas que sujeta lo compensan: Mascot.ts) */
+export const HAND_SCALE = A.cuerpo.mano;
 export const HEAD_Y = 0.02 + A.cuerpo.cuello + A.cabeza.barbilla * A.cabeza.alto;
 
 /** La luz de la mascota (y de su ropa cuando sale volando): principal desde arriba a la izquierda,
@@ -213,6 +215,53 @@ export function buildModel(): Rig {
     const skin = new THREE.Color(HC.piel), beard = new THREE.Color(B.color);
     layer(beardWeight, beardLift, (w) => skin.clone().lerp(beard, w));
   }
+  // Pelillos (como césped muy corto, pedido por Alex): conos finos por toda la barba que salen un poco de la cara,
+  // inclinados hacia abajo y cada uno a su aire. Dan textura a los puntos y rompen el borde liso (la mandíbula, las
+  // patillas). Más cortos y menos en el borde y junto a la boca. Siempre los mismos (azar con semilla)
+  if (B.cesped > 0) {
+    let seed = 7;
+    const rnd = () => { seed = (seed + 0x6d2b79f5) | 0; let r = Math.imul(seed ^ (seed >>> 15), 1 | seed); r ^= r + Math.imul(r ^ (r >>> 7), 61 | r); return ((r ^ (r >>> 14)) >>> 0) / 4294967296; };
+    const pos = headGeo.attributes.position, nor = headGeo.attributes.normal, idx = headGeo.index!;
+    const pa = new THREE.Vector3(), pb = new THREE.Vector3(), pc = new THREE.Vector3();
+    const na = new THREE.Vector3(), nb = new THREE.Vector3(), nc = new THREE.Vector3();
+    const p = new THREE.Vector3(), n = new THREE.Vector3(), dir = new THREE.Vector3(), tan = new THREE.Vector3(), jit = new THREE.Vector3();
+    const UP = new THREE.Vector3(0, 1, 0), DOWN = new THREE.Vector3(0, -1, 0), q = new THREE.Quaternion(), sc = new THREE.Vector3();
+    const tufts: THREE.Matrix4[] = [];
+    for (let t = 0; t < idx.count; t += 3) {
+      pa.fromBufferAttribute(pos, idx.getX(t)); pb.fromBufferAttribute(pos, idx.getX(t + 1)); pc.fromBufferAttribute(pos, idx.getX(t + 2));
+      p.copy(pa).add(pb).add(pc).divideScalar(3);
+      if (beardWeight(p) < 0.3) continue;
+      na.fromBufferAttribute(nor, idx.getX(t)); nb.fromBufferAttribute(nor, idx.getX(t + 1)); nc.fromBufferAttribute(nor, idx.getX(t + 2));
+      const area = tan.subVectors(pb, pa).cross(jit.subVectors(pc, pa)).length() / 2;
+      let many = area * B.densidad;
+      for (; many > 0; many--) {
+        if (many < 1 && rnd() > many) break;
+        let u = rnd(), v = rnd();
+        if (u + v > 1) { u = 1 - u; v = 1 - v; }
+        p.copy(pa).multiplyScalar(1 - u - v).addScaledVector(pb, u).addScaledVector(pc, v);
+        n.copy(na).multiplyScalar(1 - u - v).addScaledVector(nb, u).addScaledVector(nc, v).normalize();
+        const w = beardWeight(p);
+        if (w < 0.3) continue;
+        const mouth = Math.hypot(p.x / B.hueco.ancho, (p.y - B.hueco.y) / B.hueco.alto); // 1 = el borde de la piel de la boca
+        const len = B.cesped * (0.55 + 0.6 * rnd()) * sm(w, 0.3, 0.8) * (B.hueco.ancho > 0 ? sm(mouth, 1, 1.7) : 1);
+        if (len < 0.006) continue;
+        tan.copy(DOWN).addScaledVector(n, -n.dot(DOWN)); // hacia abajo, pegado a la cara
+        if (tan.lengthSq() < 1e-4) tan.set(0, 0, 0); else tan.normalize();
+        jit.set(rnd() - 0.5, rnd() - 0.5, rnd() - 0.5).addScaledVector(n, -0.5);
+        dir.copy(n).multiplyScalar(0.8).addScaledVector(tan, 0.6).addScaledVector(jit, 0.5).normalize();
+        p.addScaledVector(n, 0.004 + beardLift(p, w) * 0.5); // la raíz, un poco hundida en la barba
+        q.setFromUnitVectors(UP, dir);
+        const thick = 0.8 + 0.5 * rnd();
+        tufts.push(new THREE.Matrix4().compose(p, q, sc.set(thick, len, thick)));
+      }
+    }
+    const blade = new THREE.ConeGeometry(0.012, 1, 4, 1);
+    blade.translate(0, 0.5, 0); // la base en el origen y la punta hacia arriba (+y): crece en la dirección del pelillo
+    const grass = new THREE.InstancedMesh(blade, mat(B.color, false, ROUGH.pelo), tufts.length);
+    tufts.forEach((m, i) => grass.setMatrixAt(i, m));
+    grass.frustumCulled = false; // los pelillos están repartidos por la cara, no en el sitio de un solo cono
+    head.add(grass);
+  }
   /** cuánto sobresale la barba (o nada) en el punto de la cara (x, y): lo que hay que separar la boca */
   const beardAt = (x: number, y: number) => {
     const { p } = hitHead(new THREE.Vector3(x, y, 5), new THREE.Vector3(0, 0, -1));
@@ -380,7 +429,10 @@ export function buildModel(): Rig {
   //    hasta lo más ancho y luego caen rectos). Es largo: llega muy por debajo de la pantalla, así que
   //    nunca se ve dónde acaba (ni cuando la mano lo trae al cargar). ──
   const neckTop = 0.1 + A.cuerpo.cuello; // se mete un poco en la cabeza
-  mesh(body, new THREE.CylinderGeometry(0.36, 0.42, neckTop + 0.06, 32), A.cuerpo.colorCuello, [0, (neckTop - 0.06) / 2, 0], undefined, undefined, false, ROUGH.tela);
+  const NR = A.cuerpo.grosorCuello, RIB = A.cuerpo.borde;
+  mesh(body, new THREE.CylinderGeometry(NR, NR + 0.04, neckTop + 0.06, 32), A.cuerpo.colorCuello, [0, (neckTop - 0.06) / 2, 0], undefined, undefined, false, ROUGH.tela);
+  // el borde del jersey: un aro redondo alrededor de la base del cuello, apoyado en los hombros (como sebg.ch)
+  mesh(body, new THREE.TorusGeometry(RIB.radio, RIB.grosor, 14, 48), A.cuerpo.colorBorde, [0, RIB.y, 0], undefined, [Math.PI / 2, 0, 0], false, ROUGH.tela);
   const BODY = { top: 0.05, rx: A.cuerpo.ancho, ry: A.cuerpo.alto, e: A.cuerpo.redondo };
   const torso: THREE.Vector2[] = [new THREE.Vector2(BODY.rx, -4.6)]; // de abajo arriba: si no, las caras miran hacia dentro
   for (let i = 0; i <= 40; i++) {
@@ -413,7 +465,7 @@ export function buildModel(): Rig {
     mesh(elbow, new THREE.TorusGeometry(0.243 * T, 0.028 * T, 8, 28), C.guante, [0, -0.6 + 0.085 * T, 0], [1, 1, 1], [Math.PI / 2, 0, 0], false, ROUGH.guante);
     const wrist = group(elbow, [0, -0.68, 0]);
     const hand = group(wrist);
-    hand.scale.setScalar(T);
+    hand.scale.setScalar(T * HAND_SCALE);
     mesh(hand, sphere(0.21), C.guante, [0, -0.16, 0], [1.05, 1.02, 0.62], undefined, false, ROUGH.guante);
     mesh(hand, sphere(0.16), C.guante, [0, -0.02, 0], [1.05, 0.8, 0.85], undefined, false, ROUGH.guante); // la muñeca: une la palma con el puño
     // de más cerca a más lejos del pulgar: índice, corazón, anular y meñique (x desde el centro hacia el pulgar,

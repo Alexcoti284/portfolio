@@ -24,7 +24,7 @@ const active = codes.indexOf(lang);
   }
   .langs a {
     width: var(--w); padding: 10px 0; text-align: center; border-radius: 999px;
-    color: color-mix(in srgb, var(--ink-dark) 45%, transparent);
+    color: color-mix(in srgb, var(--ink-dark) 62%, transparent); /* atenuado, pero legible (contraste ≥ 4,5:1) */
     transition: color .3s ease;
   }
   .blob {
@@ -38,5 +38,5 @@ const active = codes.indexOf(lang);
   .langs:has(a:nth-of-type(2):hover) { --pos: 1; }
   .langs:has(a:nth-of-type(3):hover) { --pos: 2; }
   .langs a.active, .langs a:hover { color: var(--paper); }
-  .langs:has(a:hover) a.active:not(:hover) { color: color-mix(in srgb, var(--ink-dark) 45%, transparent); }
+  .langs:has(a:hover) a.active:not(:hover) { color: color-mix(in srgb, var(--ink-dark) 62%, transparent); }
 </style>

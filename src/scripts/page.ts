@@ -351,9 +351,39 @@ function toEnd() {
   addEventListener('hashchange', () => { if (location.hash === '#contact') end(); });
 }
 
+/** El corcho escondido del contacto: al tocarlo, se hunde, la mascota se tira al agua y se pasa al río (la zona
+ *  personal, dive.ts). Con Ctrl, Mayús… (abrir en otra pestaña) va como un enlace normal. De vuelta del río
+ *  (html.water = 'surface'), el agua que tapa la pantalla baja. Va en el hueco entre "© … Alex Correa" y "Vísteme":
+ *  aquí se mide (--float-x y, para el móvil, --float-y: el borde de abajo de esa fila) */
+function hook() {
+  const a = document.querySelector<HTMLAnchorElement>('[data-hook]');
+  const copy = document.querySelector<HTMLElement>('#contact .bottom .small'), dress = copy?.nextElementSibling;
+  const stage = a?.parentElement;
+  const place = () => {
+    if (!a || !copy || !dress || !stage) return;
+    const s = stage.getBoundingClientRect(), l = copy.getBoundingClientRect(), r = dress.getBoundingClientRect();
+    a.style.setProperty('--float-x', `${Math.round((l.right + r.left) / 2 - s.left)}px`);
+    a.style.setProperty('--float-y', `${Math.round(l.bottom - s.top)}px`);
+  };
+  place();
+  addEventListener('resize', place);
+  addEventListener('load', () => requestAnimationFrame(place));
+  addEventListener('guide-reach', place);
+  document.fonts?.ready.then(place);
+  let plop = 0;
+  a?.addEventListener('pointerenter', () => { if (performance.now() - plop > 1500) { plop = performance.now(); sfx.plop(); } });
+  a?.addEventListener('click', (e) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    import('./dive').then(({ dive }) => dive(a.href, a));
+  });
+  if (root.dataset.water === 'surface') import('./dive').then(({ drain }) => drain());
+}
+
 awayTitle();
 trickButtons();
 toEnd();
+hook();
 riseIn();
 reveals();
 fitStages();

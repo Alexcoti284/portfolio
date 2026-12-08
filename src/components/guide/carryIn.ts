@@ -5,9 +5,11 @@
 //  y se va.
 //
 //  El cuerpo NUNCA se ve cortado: la mascota se mueve de lado con --ix (la
-//  figura entera) y hacia arriba DENTRO de su lienzo (mascot.hold), que
-//  mientras dura la entrada es más alto (--room). Como el cuerpo es largo,
-//  siempre llega hasta abajo de la pantalla.
+//  figura entera) y hacia arriba DENTRO de su lienzo (mascot.hold), que ya
+//  tiene medio cuerpo de margen por arriba (Guide.css, .g-canvas): no hace
+//  falta agrandarlo, y así el lienzo no cambia de tamaño al cargar (Lighthouse
+//  lo contaba como salto de diseño, CLS). Como el cuerpo es largo, siempre
+//  llega hasta abajo de la pantalla.
 // ─────────────────────────────────────────────────────────────
 import { sfx } from '../../lib/sound';
 import type { Mascot } from '../mascot/Mascot';
@@ -43,7 +45,6 @@ export function carryIn({ figure, root, hand, mascot, onRelease, onLanded }: Car
   const hw = px * 17, hh = Math.round(hw * HAND_RATIO);
   hand.style.width = `${hw}px`;
   hand.style.height = `${hh}px`;
-  root.style.setProperty('--room', '80%'); // lienzo más alto: cabe levantada sin cortarse
 
   const place = (ms: number) => {
     const k = easeInOut(clamp01((ms - SLIDE[0]) / (SLIDE[1] - SLIDE[0])));
@@ -77,7 +78,6 @@ export function carryIn({ figure, root, hand, mascot, onRelease, onLanded }: Car
   };
   const finish = () => {
     root.style.setProperty('--ix', '0px');
-    root.style.removeProperty('--room');
     mascot.hold(0, 0);
     hand.style.opacity = '0';
   };

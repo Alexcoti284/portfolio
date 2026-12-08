@@ -43,6 +43,9 @@ export const AJUSTES = {
     hueco: { ancho: 0.36, alto: 0.15, y: -0.62 },
     conectar: true,    // las patillas suben por delante de la oreja hasta el pelo
     degradado: 0.15,   // lo que se aclara la patilla al subir hacia el pelo (0 = nada · 1 = hasta la piel)
+    // pelillos que salen de la barba, como césped muy corto (pedido por Alex: "un poquito, muy leve")
+    cesped: 0.06,      // largo de cada pelillo · 0 = barba lisa, pegada a la cara
+    densidad: 520,     // cuántos pelillos por unidad de superficie (más = barba más tupida)
   },
   orejas: { altura: -0.08, tamaño: 0.8 }, // tamaño: 1 = grandes · 0.8 = pequeñas, como las de sebg.ch
   pelo: {
@@ -59,9 +62,15 @@ export const AJUSTES = {
     alto: 2.05,        // de los hombros (lo más ancho) hasta arriba, junto al cuello
     redondo: 0.85,     // 1 = elipse · menos = hombros más llenos y redondos
     brazo: 1,          // grosor de los brazos y tamaño de las manos (1 = a juego con el cuerpo)
+    mano: 1.2,         // las manos, algo más grandes que el brazo: que se lean los gestos con los puntos (1 = a juego)
     cuello: 0.26,      // lo que se ve de cuello entre la barbilla y los hombros
+    grosorCuello: 0.34, // radio del cuello alto (arriba; abajo, un poco más ancho)
+    // el borde del jersey (como sebg.ch): un aro apoyado en los hombros, algo más ancho que el cuello. De ahí sube
+    // el cuello alto. radio = del centro del cuello al centro del aro · grosor = del aro · y = altura (0 = hombros)
+    borde: { radio: 0.41, grosor: 0.085, y: 0.01 },
     sudadera: '#aaaaaa',
     colorCuello: '#959595', // cuello alto de la sudadera
+    colorBorde: '#b2b2b2',  // el borde del jersey: un pelín más claro que la sudadera, para que se lea
   },
 };
 
@@ -89,6 +98,14 @@ export const ROPA = {
   camisa: '#f2f2ef',
   ojales: '#2a2a24',
   almohadillas: '#5c5c5c',
+  mascara: '#2a2a2a',  // gafas de buceo (el fondo del mar): el marco…
+  goma: '#7a7a7a',     // …la goma que lo separa de la cara y la cinta…
+  tubo: '#4a4a4a',     // …y el tubo de respirar, con la punta clara
+  tuboPunta: '#e2e2de',
+  corcho: '#8f7d5a',  // la caña de pescar (el río, rod.ts): el mango de corcho (más oscuro que la caña: se ve dónde la coge)…
+  caña: '#d4d4cf',    // …la caña, clara: con los puntos se ve sobre el agua oscura…
+  anillas: '#6e6e6e', // …las anillas y el pie del carrete…
+  carrete: '#8a8a8a', // …y la bobina
   carta: '#f4f4f2',   // las cartas de la trayectoria (cards.ts): el canto de papel…
   dorso: '#5c5c5c',   // …el campo del dorso, que con los puntos sale como un tablero (el de la página: Path.astro)…
   rombos: '#9a9a9a',  // …y su enrejado en rombos, más claro

@@ -18,7 +18,7 @@
 import * as THREE from 'three';
 import { createDither } from '../mascot/dither';
 import { addLights } from '../mascot/model';
-import { OUTFIT_NAMES, type OutfitName } from '../mascot/outfit';
+import { DRESS_NAMES, type OutfitName } from '../mascot/outfit';
 import type { Mascot } from '../mascot/Mascot';
 import { sfx } from '../../lib/sound';
 
@@ -80,7 +80,7 @@ export function dressUp({ mascot, reduced, say, lost, thanks, cursor, onDone, on
   const fx = { sil: 0, dissolve: 0, noise: 0, flash: 0 };
 
   const pieces: Piece[] = [];
-  let worn: OutfitName[] = [...OUTFIT_NAMES]; // lo que lleva puesto
+  let worn: OutfitName[] = [...DRESS_NAMES]; // lo que lleva puesto
   let held: Piece | null = null, grabDX = 0, grabDY = 0, lastX = 0, lastY = 0, lastT = 0, over = false, eatClick = false;
   let raf = 0, timer = 0, dead = false, t0 = 0, done = false, W = 0, H = 0;
   const html = document.documentElement;

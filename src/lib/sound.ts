@@ -33,11 +33,11 @@ export function setSound(on: boolean) {
   window.dispatchEvent(new CustomEvent('sound-change', { detail: on }));
 }
 
-/** Nota corta con caída rápida */
-function blip(freq: number, dur: number, type: OscillatorType, vol: number, slideTo?: number) {
+/** Nota corta con caída rápida (at = dentro de cuántos segundos: para tocar a compás, sin temporizadores) */
+function blip(freq: number, dur: number, type: OscillatorType, vol: number, slideTo?: number, at = 0) {
   if (silent()) return;
   const a = audio();
-  const t = a.currentTime;
+  const t = a.currentTime + at;
   const osc = a.createOscillator();
   const gain = a.createGain();
   osc.type = type;
@@ -51,10 +51,10 @@ function blip(freq: number, dur: number, type: OscillatorType, vol: number, slid
 }
 
 /** Ruido filtrado (para estornudos, soplidos…) */
-function noise(dur: number, vol: number, from: number, to: number) {
+function noise(dur: number, vol: number, from: number, to: number, at = 0) {
   if (silent()) return;
   const a = audio();
-  const t = a.currentTime;
+  const t = a.currentTime + at;
   const buf = a.createBuffer(1, Math.ceil(a.sampleRate * dur), a.sampleRate);
   const data = buf.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -143,8 +143,16 @@ export const sfx = {
   shutter() { noise(0.05, 0.25, 3200, 2200); setTimeout(() => noise(0.06, 0.2, 2600, 1600), 80); },
   /** Alarma del pánico */
   panic() { [0, 130, 260, 390].forEach((d, i) => setTimeout(() => blip(i % 2 ? 660 : 880, 0.1, 'square', 0.035), d)); },
-  /** Mini melodía para bailar */
-  dance() { [523, 659, 784, 659, 523, 784, 880].forEach((f, i) => setTimeout(() => blip(f, 0.13, 'triangle', 0.05), i * 190)); },
+  /** Música para bailar, a compás del baile (un tiempo = DANCE_BEAT de motion.ts, 0,55 s): 7 tiempos con un bajo en
+   *  cada uno, un "chas" entre medias y una melodía corta encima (hasta la vuelta) */
+  dance() {
+    const B = 0.55;
+    [131, 131, 98, 110, 131, 131, 98].forEach((f, i) => blip(f, 0.2, 'triangle', 0.09, f * 0.9, i * B));
+    for (let i = 0; i < 7; i++) noise(0.04, 0.05, 7000, 9000, i * B + B / 2);
+    [523, 659, 784, 659, 587, 698, 880, 784, 659, 523, 587, 659].forEach((f, i) => blip(f, 0.12, 'triangle', 0.04, undefined, B / 2 + i * (B / 2)));
+  },
+  /** "¡Tachán!" (final del baile) */
+  tada() { blip(784, 0.12, 'triangle', 0.06); blip(1047, 0.3, 'triangle', 0.06, undefined, 0.12); },
   /** Mareo (va bajando) */
   dizzy() { blip(900, 0.9, 'sine', 0.04, 220); },
   /** Enfurruñarse */
@@ -152,4 +160,32 @@ export const sfx = {
   /** Desaparece / vuelve */
   vanish() { blip(900, 0.3, 'sine', 0.06, 180); },
   appear() { blip(180, 0.3, 'sine', 0.06, 900); },
+  // ── El río (v3, la zona personal) ──
+  /** Un carrete que gira rápido: el corcho vuelve a la caña */
+  reel() { for (let i = 0; i < 7; i++) blip(1400 + i * 90, 0.025, 'square', 0.02, undefined, i * 0.035); },
+  /** ¡Chof! Se tira al agua · algo sale del agua */
+  splash() { noise(0.55, 0.3, 1800, 300); blip(140, 0.25, 'sine', 0.08, 60); },
+  /** Se sacude el agua al salir (¡brrr!) */
+  swish() { noise(0.18, 0.12, 900, 2600); },
+  /** El corcho cae al agua: "plop" (también al pasar por el corcho del contacto) */
+  plop() { blip(320, 0.12, 'sine', 0.07, 900); },
+  /** Mordisquean el cebo: el corcho cabecea */
+  nibble() { blip(520, 0.05, 'sine', 0.035, 760); },
+  /** ¡Ha picado! El corcho se hunde */
+  bite() { blip(300, 0.14, 'sine', 0.09, 110); blip(1175, 0.09, 'square', 0.025, undefined, 0.06); },
+  /** Recogiendo: el clic del carrete */
+  reelTick() { blip(2200, 0.012, 'square', 0.01); },
+  /** El sedal, muy tenso, cruje */
+  creak() { blip(95, 0.14, 'sawtooth', 0.025, 70); },
+  /** ¡Se rompe el sedal! */
+  snap() { blip(1400, 0.22, 'sawtooth', 0.035, 260); noise(0.1, 0.2, 3000, 1200); },
+  /** Algo nuevo para el cuaderno: un arpegio que sube */
+  fanfare() { [523, 659, 784, 1047].forEach((f, i) => blip(f, 0.16, 'triangle', 0.06, undefined, i * 0.09)); },
+  /** ¡Cuaderno completo! Un arpegio más largo y su "¡tachán!" */
+  reward() {
+    [523, 659, 784, 1047, 1319].forEach((f, i) => blip(f, 0.2, 'triangle', 0.06, undefined, i * 0.1));
+    blip(1568, 0.5, 'triangle', 0.06, undefined, 0.55); blip(2093, 0.6, 'sine', 0.03, undefined, 0.62);
+  },
+  /** Se pasa una hoja del cuaderno */
+  page() { noise(0.12, 0.1, 2600, 900); },
 };

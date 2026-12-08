@@ -6,6 +6,28 @@ const { lang } = Astro.props;
 const c = t[lang].contact;
 const year = new Date().getFullYear();
 const lines = t[lang].guide.contact.length;
+// El corcho escondido (lleva al río, la zona personal): un corcho de pesca en pixel art que asoma por abajo, entre
+// "© … Alex Correa" y "Vísteme". Cada letra, un punto: r = el rojo del corcho (h, su brillo; s, su sombra), w = claro
+// (g, su sombra). Lo de debajo de la línea del agua (WL) no se ve
+const FLOAT = [
+  '....r....',
+  '....w....',
+  '....w....',
+  '....g....',
+  '...hrr...',
+  '..hrrrs..',
+  '.hrrrrss.',
+  'hrrrrrrss',
+  'hrrrrrrss',
+  'wwwwwwwgg',
+  'wwwwwwwgg',
+  '.wwwwwgg.',
+  '..wwwgg..',
+  '...wwg...',
+  '....g....',
+];
+const WL = 10;
+const dots = FLOAT.flatMap((row, y) => [...row].flatMap((c, x) => (c === '.' ? [] : [{ x, y, c }])));
 ---
 <section class="screen t-black no-cut" id="contact" style={`--lines:${lines}`}>
 <div class="stage contact">
@@ -16,16 +38,31 @@ const lines = t[lang].guide.contact.length;
       <div class="reveal"><CopyEmail client:visible email={profile.email} done={c.copied} /></div>
     </div>
 
-    <!-- LinkedIn | GitHub y, debajo, © | "Vísteme" (la 404: easter egg) | "Haz un truco" (uno al azar), en una tercera columna -->
+    <!-- LinkedIn | GitHub y, debajo, © | "Vísteme" (la 404: easter egg) | "Haz un truco" (uno al azar) -->
     <div class="bottom">
       <a class="link" href={profile.linkedin} target="_blank" rel="noopener">LinkedIn <span aria-hidden="true">↗</span></a>
       <a class="link" href={profile.github} target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
-      <span class="gap" aria-hidden="true"></span>
+      <span aria-hidden="true"></span>
       <span class="small">© {year} {profile.name}</span>
       <a class="small trick" href={`/${lang}/404/`}>{c.dress}</a>
       <button type="button" class="small trick" data-trick>{c.trick}</button>
     </div>
   </div>
+
+  <!-- El corcho escondido: asoma por abajo, con sus ondas, cuando ya llevas un rato en el contacto. Lleva al río (la
+       zona personal: scripts/dive.ts) -->
+  <a class="float" href={`/${lang}/rio/`} aria-label={c.hook} data-hook style={`--fw:${FLOAT[0].length};--fh:${FLOAT.length};--wl:${WL}`}>
+    <span class="bob">
+      <svg class="sprite" viewBox={`0 0 ${FLOAT[0].length} ${FLOAT.length}`} aria-hidden="true" shape-rendering="crispEdges">
+        {dots.map((d) => <rect class={d.c} x={d.x} y={d.y} width="1" height="1" />)}
+      </svg>
+    </span>
+    <span class="rip l" aria-hidden="true"></span>
+    <span class="rip r" aria-hidden="true"></span>
+    <span class="drop" style="--dx:-3" aria-hidden="true"></span>
+    <span class="drop" style="--dx:1" aria-hidden="true"></span>
+    <span class="drop" style="--dx:4" aria-hidden="true"></span>
+  </a>
 </div>
 <div class="runway"></div>
 </section>
@@ -55,9 +92,73 @@ const lines = t[lang].guide.contact.length;
   .trick { padding: 0; border: 0; background: none; font-family: inherit; cursor: pointer; text-decoration: none; transition: color .2s; }
   .trick:hover { color: var(--accent); }
 
+  /* El corcho escondido: pequeñito, en pixel art (puntos de 2 px, en píxeles enteros: nítido), en la línea del agua, que
+     es el borde de abajo de la pantalla (lo de debajo no se ve). En escritorio va en el hueco entre "©" y "Vísteme"
+     (page.ts lo mide: --float-x); en móvil, ahí no cabe y abajo están la mascota y su mano: va debajo de esa fila, en el
+     hueco entre las dos. Para que no llame la atención al bajar de Stack, solo sube cuando la mascota ya ha llegado al
+     contacto y ha pasado un rato, salpicando unas gotas. Se mece, hace ondas y, al pasar por encima, "pica" (y vuelve
+     a salpicar); al tocarlo (scripts/dive.ts), se hunde */
+  .float {
+    --u: 2px; --pad: 8;
+    position: absolute; z-index: 1; bottom: 4px;
+    left: calc(var(--float-x, 50%) - (var(--pad) + var(--fw) / 2) * var(--u));
+    width: calc((var(--fw) + 2 * var(--pad)) * var(--u)); height: calc((var(--wl) + 2) * var(--u));
+    overflow: hidden; display: block; visibility: hidden;
+  }
+  #contact[data-guide-arrived] .float { visibility: visible; }
+  .bob {
+    position: absolute; left: calc(var(--pad) * var(--u)); top: calc(2 * var(--u));
+    width: calc(var(--fw) * var(--u)); height: calc(var(--fh) * var(--u));
+    translate: 0 calc((var(--wl) + 2) * var(--u));
+    transition: translate .45s steps(6, end);
+  }
+  #contact[data-guide-arrived] .bob { translate: 0 0; transition-delay: 1.8s; }
+  .sprite { display: block; width: 100%; height: 100%; animation: float-bob 2.8s step-end infinite; }
+  .r { fill: var(--river-float); }
+  .h { fill: color-mix(in srgb, var(--river-float) 62%, var(--text)); }
+  .s { fill: color-mix(in srgb, var(--river-float) 68%, var(--bg)); }
+  .w { fill: var(--text); }
+  .g { fill: color-mix(in srgb, var(--text) 62%, var(--bg)); }
+  @keyframes float-bob { 0% { translate: 0 0; } 50% { translate: 0 var(--u); } }
+  /* las ondas: a los lados, en la línea del agua, se abren y se apagan */
+  .rip { position: absolute; bottom: 0; width: calc(3 * var(--u)); height: var(--u); background: var(--text); opacity: 0; }
+  .rip.l { left: calc((var(--pad) - 4) * var(--u)); --d: calc(-1 * var(--u)); }
+  .rip.r { left: calc((var(--pad) + var(--fw) + 1) * var(--u)); --d: var(--u); }
+  #contact[data-guide-arrived] .rip { animation: float-rip 2.8s step-end 2.3s infinite; }
+  @keyframes float-rip {
+    0% { opacity: .6; translate: 0; }
+    12% { opacity: .4; translate: var(--d); }
+    24% { opacity: .2; translate: calc(2 * var(--d)); }
+    36%, 100% { opacity: 0; translate: calc(3 * var(--d)); }
+  }
+  /* las gotas: saltan al salir y al picar */
+  .drop { position: absolute; bottom: 0; left: calc((var(--pad) + var(--fw) / 2 - .5) * var(--u)); width: var(--u); height: var(--u); background: var(--text); opacity: 0; }
+  #contact[data-guide-arrived] .drop { animation: float-drop .6s steps(6, end) 1.9s both; }
+  .float:hover .drop { animation: float-drop .5s steps(5, end) both; }
+  @keyframes float-drop {
+    0% { opacity: 1; translate: 0 0; }
+    50% { opacity: 1; translate: calc(var(--dx) * var(--u) / 2) calc(-6 * var(--u)); }
+    100% { opacity: 0; translate: calc(var(--dx) * var(--u)) calc(-2 * var(--u)); }
+  }
+  /* al pasar por encima, pica: se hunde un poco dos veces */
+  .float:hover .sprite, .float:focus-visible .sprite { animation: float-nibble .7s step-end; }
+  @keyframes float-nibble { 0% { translate: 0 calc(2 * var(--u)); } 25% { translate: 0 0; } 50% { translate: 0 var(--u); } 75% { translate: 0 0; } }
+  .float:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* al tocarlo, ¡se hunde! (y la mascota se tira al agua) */
+  #contact .float.pulled .bob { translate: 0 calc((var(--wl) + 2) * var(--u)); transition: translate .3s steps(4, end); }
+  /* calma: quieto y sin ondas; aparece y se va con un fundido */
+  :global(.calm) .sprite, :global(.calm) .float:hover .sprite { animation: none; }
+  :global(.calm) #contact[data-guide-arrived] .rip, :global(.calm) .drop { animation: none !important; }
+  :global(.calm) .bob { translate: 0 0; opacity: 0; transition: opacity .5s ease; }
+  :global(.calm) #contact[data-guide-arrived] .bob { opacity: 1; transition-delay: 1.2s; }
+  :global(.calm) #contact .float.pulled .bob { translate: 0 0; opacity: 0; transition: opacity .3s ease; }
+
   @media (max-width: 720px) {
     .main { max-width: 100%; }
     .bottom { column-gap: 22px; }
+    /* debajo de "© … Alex Correa" y "Vísteme", en el hueco entre los dos (page.ts: --float-x, --float-y = el borde de
+       abajo de esa fila): abajo del todo están la mascota y su mano */
+    .float { bottom: auto; top: calc(var(--float-y, 50%) + 36px - (var(--wl) + 2) * var(--u)); }
     .text { margin-bottom: 24px; }
     /* todo arriba y, abajo, libre la franja de la mascota (aquí 1,4 veces más grande y en el centro) y su
        bocadillo, que va encima de la cabeza: no tapan los enlaces. Si no cabe, se encoge ([data-fit]) */

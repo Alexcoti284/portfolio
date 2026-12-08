@@ -55,8 +55,9 @@ export function createDither(renderer: THREE.WebGLRenderer) {
 
   return {
     setSize(w: number, h: number) { target.setSize(w, h); },
-    /** Pinta la escena en la textura y la pasa por el filtro al lienzo */
-    render(scene: THREE.Scene, camera: THREE.Camera, fx: DitherFx, time: number) {
+    /** Pinta la escena en la textura y la pasa por el filtro al lienzo (clear = false: encima de lo que ya hay,
+     *  p. ej. los peces sobre el fondo del mar; el renderer, con autoClear = false) */
+    render(scene: THREE.Scene, camera: THREE.Camera, fx: DitherFx, time: number, clear = true) {
       u.uSil.value = fx.sil;
       u.uDissolve.value = fx.dissolve;
       u.uNoise.value = fx.noise;
@@ -66,7 +67,7 @@ export function createDither(renderer: THREE.WebGLRenderer) {
       renderer.clear();
       renderer.render(scene, camera);
       renderer.setRenderTarget(null);
-      renderer.clear();
+      if (clear) renderer.clear();
       renderer.render(quad, cam);
     },
     dispose() { target.dispose(); },

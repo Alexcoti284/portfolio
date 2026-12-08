@@ -7,7 +7,7 @@
 //  recibe el segundo del truco y cambia la postura.
 // ─────────────────────────────────────────────────────────────
 import { sfx } from '../../lib/sound';
-import type { Trick } from './tricks';
+import type { Move } from './tricks';
 import { THROW } from './deal';
 
 // ── Utilidades ──
@@ -24,21 +24,26 @@ export const easeOutBack = (k: number) => { const c = 1.7; return 1 + (c + 1) * 
 /** Brazo: giro del hombro (x adelante/atrás, y, z abrir hacia fuera), del codo (ex, ez) y de la muñeca
  *  (wx = doblarla hacia delante o atrás · wy = girarla sobre sí misma · wz = doblarla de lado, como al decir adiós) */
 export interface Arm { x: number; y: number; z: number; ex: number; ez: number; wx?: number; wy?: number; wz?: number }
-export type Hand = 'open' | 'wave' | 'point' | 'peace' | 'fist' | 'glove' | 'hold' | 'pinch'; // wave = abierta con los dedos separados · hold = sujeta el abanico · pinch = la carta entre los dedos
+// wave = abierta con los dedos separados · hold = sujeta el abanico · pinch = la carta entre los dedos · thumb = el pulgar arriba
+export type Hand = 'open' | 'wave' | 'point' | 'peace' | 'fist' | 'glove' | 'hold' | 'pinch' | 'thumb';
 export type Eyes = 'open' | 'happy' | 'closed' | 'winkL' | 'winkR' | 'dizzy'; // dizzy = espirales que giran
 export type Mouth = 'smile' | 'grin' | 'o' | 'closed' | 'flat';
-export type Pose = 'wave' | 'point' | 'tell' | 'idle' | 'deal';
-export type Gesture = 'present' | 'point' | 'explain';
+export type Pose = 'wave' | 'point' | 'tell' | 'idle' | 'deal' | 'fish'; // fish = pescando con la caña (el río)
+/** Gestos al explicar (uno por frase: useTour → SCRIPT) */
+export type Gesture = 'present' | 'point' | 'explain' | 'pointUp' | 'thumbsUp' | 'tada';
 
 /** Postura objetivo de un fotograma */
 export interface Target {
   px: number; py: number; rz: number; spin: number; sy: number; // cuerpo entero: posición, ladeo, vuelta, estirón
   hx: number; hy: number; hz: number;                            // cabeza
   eye: number; open: number; browY: number; browA: number; mouthS: number;
+  browD: number;                                                 // una ceja más arriba que la otra (+/-)
   gloves: number; sil: number; dissolve: number; noise: number; flash: number;
   R: Arm; L: Arm;
   eyes: Eyes; mouth: Mouth; handR: Hand; handL: Hand;
   look: number; // 1 = sigue al ratón · 0 = no
+  /** los trucos: a dónde miran los ojos (-1…1, como el ratón; x = hacia la derecha de la pantalla) */
+  gaze?: [number, number];
 }
 
 // ── Poses de los brazos ──
@@ -54,16 +59,58 @@ export const WAVE = (t: number): Arm => {
   const k = waveBeat(t);
   return { x: 0.2, y: 0, z: 2.0, ex: 0, ez: 1.15 + Math.sin(t * 11) * 0.2 * k, wy: Math.PI, wz: Math.sin(t * 11 - 0.9) * 0.35 * k };
 };
+/** Los brazos juntos y estirados por encima de la cabeza, con las manos unidas: tirarse de cabeza al agua */
+const DIVE: Arm = { x: -0.15, y: 0, z: 2.75, ex: 0, ez: 0.05, wy: Math.PI / 2 };
 /** Dormirse (como sebg.ch): en YAWN segundos los párpados pesan, se cierran y la cabeza cae un poco (sin brazos) */
 export const YAWN = 2.4;
 /** Cuánto cae la cabeza dormida (hacia delante, en radianes) */
 export const NOD = 0.25;
-/** Gestos de presentación (brazo del lado del contenido), como quien explica algo en una charla */
-export const GESTURES: Gesture[] = ['present', 'point', 'explain'];
-export const GEST: Record<Gesture, (t: number) => Arm> = {
-  present: (t) => ({ x: -0.2, y: 0, z: 1.1, ex: 0, ez: 0.62 + Math.sin(t * 1.8) * 0.05, wy: 0.65 }),  // mano abierta hacia el contenido
-  point: (t) => ({ x: -0.25, y: 0, z: 1.42, ex: 0, ez: 0.12 + Math.sin(t * 2.2) * 0.04 }),          // señalar con el índice
-  explain: (t) => ({ x: -0.35, y: 0, z: 0.75, ex: 0, ez: 1.45 + Math.sin(t * 3.2) * 0.2, wy: 0.3 }), // mano levantada que se mueve
+/** Un gesto al explicar, como quien da una charla (como sebg.ch). arm = el brazo del lado del contenido; other = el
+ *  otro, si es con las dos manos (si no, abajo). Las dos reciben (t, beat, s): t = segundos de la escena · beat = 0
+ *  callada → 1 hablando (la mano marca el ritmo) · s = segundos desde que empezó el gesto (el "pop" de entrada; en
+ *  modo calma llega Infinity: sin pop). Los gestos de un momento (hold) pasan luego a otro (then) */
+export interface GestureDef {
+  arm: (t: number, beat: number, s: number) => Arm;
+  hand: Hand;
+  other?: (t: number, beat: number, s: number) => Arm;
+  otherHand?: Hand;
+  /** la cara mientras dura: ojos, boca y cabeza [hx (- = arriba), hy (hacia el contenido), hz (ladeada hacia él)] */
+  eyes?: Eyes; mouth?: Mouth; head?: [number, number, number];
+  /** a dónde mira al empezar la frase (-1…1, como el ratón; x = hacia el contenido). Si no, al contenido */
+  gaze?: [number, number];
+  hold?: number; then?: Gesture;
+}
+/** El pulgar arriba ("¡ok!"): el puño delante, a la altura del hombro, con el antebrazo hacia delante y la muñeca
+ *  girada; así el pulgar queda de pie (con el antebrazo de pie, el pulgar saldría de lado). k = un golpecito arriba */
+export const THUMB = (k = 0): Arm => ({ x: -1.3, y: 0, z: 1.1, ex: -0.4, ez: 0.9 + k, wy: 1.3 });
+/** El pulgar arriba, pero delante del pecho: al sacar algo del río, con el brazo de fuera (la mascota está pegada al
+ *  borde de la pantalla y el THUMB de siempre se saldría) */
+export const THUMB_IN = (k = 0): Arm => ({ x: -1.6, y: 0, z: -0.15, ex: -0.7, ez: 1.7 + k, wy: 1.0 });
+/** Las manos abiertas junto a las mejillas, con los dedos separados (el "¡cucú!" y el final del baile) */
+const CHEEKS = (wig = 0): Arm => ({ x: -0.55, y: 0, z: 1.15, ex: 0, ez: 1.95, wy: Math.PI, wz: wig });
+/** Brazos en jarras (enfurruñarse): los codos hacia fuera y las manos en la cintura (por debajo de la pantalla) */
+const AKIMBO: Arm = { x: 0.3, y: 0, z: 1.0, ex: 0, ez: -1.9 };
+export const GESTURES: Record<Gesture, GestureDef> = {
+  // la mano abierta hacia el contenido: "esto de aquí"
+  present: { hand: 'open', arm: (t, b) => ({ x: -0.2, y: 0, z: 1.1, ex: 0, ez: 0.62 + Math.sin(t * 1.8) * 0.05 + Math.sin(t * 6.5) * 0.08 * b, wy: 0.65 }) },
+  // señalar con el índice (la web, la maqueta)
+  point: { hand: 'point', arm: (t, b) => ({ x: -0.25, y: 0, z: 1.42, ex: 0, ez: 0.12 + Math.sin(t * 2.2) * 0.04 + Math.sin(t * 6) * 0.05 * b }) },
+  // la mano levantada y abierta, que marca el ritmo mientras habla
+  explain: { hand: 'open', arm: (t, b) => ({ x: -0.35, y: 0, z: 0.75, ex: 0, ez: 1.45 + Math.sin(t * 1.7) * 0.06 + Math.sin(t * 6.4) * 0.16 * b, wy: 0.3 + Math.sin(t * 6.4 + 0.7) * 0.15 * b }) },
+  // señalar hacia arriba, mirando hacia allí (el botón de arriba; en móvil, lo que queda encima de la mascota)
+  pointUp: { hand: 'point', gaze: [0.45, -0.8], head: [-0.1, 0.05, 0], arm: (t) => ({ x: -0.2, y: 0, z: 1.2, ex: 0, ez: 1.3 + Math.sin(t * 2) * 0.04 }) },
+  // el pulgar arriba ("¡ok!") a la altura del hombro, riendo con los ojos: al llegar da un golpecito con el puño
+  thumbsUp: {
+    hand: 'thumb', eyes: 'happy', mouth: 'grin', head: [0, 0, 0.06], hold: 2.2, then: 'present',
+    arm: (_t, _b, s) => THUMB(0.2 * bell(s, 0.15, 0.55)),
+  },
+  // "¡tachán!": las dos manos abiertas junto a la cara, con los dedos separados, que tiemblan un momento al llegar
+  // (recogidas: con la mascota grande del contacto, unos brazos abiertos se saldrían por abajo o por el borde)
+  tada: {
+    hand: 'wave', otherHand: 'wave', eyes: 'happy', mouth: 'grin', hold: 2, then: 'present',
+    arm: (t, _b, s) => ({ x: -0.3, y: 0, z: 1.25 + 0.1 * bell(s, 0.1, 0.5), ex: 0, ez: 1.6, wy: Math.PI, wz: Math.sin(t * 14) * 0.18 * (1 - seg(s, 0.9, 1.3)) }),
+    other: (t, _b, s) => ({ x: -0.3, y: 0, z: 1.25 + 0.1 * bell(s, 0.1, 0.5), ex: 0, ez: 1.6, wy: Math.PI, wz: Math.sin(t * 14 + 1.4) * 0.18 * (1 - seg(s, 0.9, 1.3)) }),
+  },
 };
 /** Repartir las cartas (trayectoria, pose 'deal'), con los brazos abiertos y las cartas de cara (que se vea el
  *  dorso, como el de la página): en la mano de fuera, el abanico con las que le quedan, en alto junto a la cara
@@ -91,6 +138,45 @@ export const throwArm = (p: number, hold: Arm, back: Arm): Arm => {
   return mixArm(FOLLOW, back, easeIO(seg(p, f, b)));
 };
 
+// ── Pescar (el río, pose 'fish'): la caña (rod.ts) en el puño del brazo del lado del río ──
+/** Lo que pasa en el río (river/river.ts → evento 'guide-fish'): phase = qué hace · p = avance del lanzamiento (0 → 1:
+ *  echa la caña atrás, la lanza y suelta el corcho en CAST_RELEASE) · tension = lo que tira lo que ha picado (0 → 1: la
+ *  caña se dobla) · reeling = recogiendo (gira la manivela) · at = dónde está el corcho en la pantalla (lo mira) */
+export type FishPhase = 'idle' | 'cast' | 'wait' | 'bite' | 'reel' | 'catch' | 'lost';
+export interface FishState { phase: FishPhase; p?: number; tension?: number; reeling?: boolean; at?: { x: number; y: number } | null }
+/** En qué punto del lanzamiento sale el corcho de la punta de la caña (el río lo lanza desde ahí) */
+export const CAST_RELEASE = 0.5;
+// el brazo de la caña: sujetándola delante, a la altura del pecho · echada atrás, junto a la cabeza · estirado al
+// lanzar · esperando, con la punta hacia el agua · recogiendo, con la caña en alto
+const ROD_HOLD: Arm = { x: -1.0, y: 0, z: 0.9, ex: -0.3, ez: 1.0 };
+const ROD_BACK: Arm = { x: -0.5, y: 0, z: 1.35, ex: -0.2, ez: 1.6 };
+const ROD_OUT: Arm = { x: -1.1, y: 0, z: 0.9, ex: -0.3, ez: 0.7 };
+const ROD_WAIT: Arm = { x: -1.1, y: 0, z: 0.85, ex: -0.3, ez: 0.8 };
+const ROD_REEL: Arm = { x: -0.95, y: 0, z: 1.0, ex: -0.3, ez: 1.3 };
+/** La caña en la mano según lo que hace: arm = el brazo · rx = giro de la caña en el puño (π/2 = de pie; menos = hacia
+ *  atrás) · lean = cuánto se inclina hacia el agua (0 = de pie) · bend = cuánto se dobla (rod.ts) */
+export function rodPose(s: FishState, t: number, calm: boolean): { arm: Arm; rx: number; lean: number; bend: number } {
+  const R = Math.PI / 2, sway = calm ? 0 : 1;
+  switch (s.phase) {
+    case 'cast': { // atrás (sin prisa), adelante de golpe (suelta el corcho) y baja hasta quedarse esperando
+      const p = s.p ?? 0;
+      if (p < 0.35) { const k = easeIO(seg(p, 0, 0.35)); return { arm: mixArm(ROD_HOLD, ROD_BACK, k), rx: lerp(R, 1.3, k), lean: lerp(0.5, 0, k), bend: -0.15 * k }; }
+      if (p < CAST_RELEASE) { const k = seg(p, 0.35, CAST_RELEASE) ** 2; return { arm: mixArm(ROD_BACK, ROD_OUT, k), rx: lerp(1.3, R, k), lean: lerp(0, 1.05, k), bend: lerp(-0.15, 0.45, k) }; }
+      const k = easeIO(seg(p, CAST_RELEASE, 1));
+      return { arm: mixArm(ROD_OUT, ROD_WAIT, k), rx: R, lean: lerp(1.05, 0.9, k), bend: 0.45 * (1 - k) + 0.05 * k };
+    }
+    case 'wait': return { arm: { ...ROD_WAIT, z: ROD_WAIT.z + Math.sin(t * 1.4) * 0.02 * sway }, rx: R, lean: 0.9 + Math.sin(t * 0.9) * 0.02 * sway, bend: 0.05 };
+    case 'bite': return { arm: { ...ROD_WAIT, z: ROD_WAIT.z + 0.05 }, rx: R, lean: 0.95 + Math.sin(t * 34) * 0.05 * sway, bend: 0.6 };
+    case 'reel': { // la caña en alto: se dobla más cuanto más tira (y tiembla un poco)
+      const k = s.tension ?? 0, shake = Math.sin(t * 38) * 0.025 * k * sway;
+      return { arm: { ...ROD_REEL, z: ROD_REEL.z + shake, ez: ROD_REEL.ez - 0.15 * k }, rx: R, lean: 0.45 + 0.15 * k + shake, bend: 0.2 + 0.9 * k };
+    }
+    case 'catch': return { arm: { ...ROD_HOLD, z: 1.05, ez: 1.25 }, rx: R, lean: 0.3, bend: 0 };
+    case 'lost': return { arm: ROD_HOLD, rx: R, lean: 0.75, bend: 0 };
+    default: return { arm: { ...ROD_HOLD, z: ROD_HOLD.z + Math.sin(t * 1.7) * 0.015 * sway }, rx: R, lean: 0.5 + Math.sin(t * 0.8) * 0.02 * sway, bend: 0 };
+  }
+}
+
 /** Contarlo él mismo, sin bocadillo ("Sobre mí"): el índice levantado que marca el ritmo mientras habla.
  *  beat: 0 = quieto (solo un vaivén suave) → 1 = hablando */
 export const TELL = (t: number, beat: number): Arm => ({
@@ -102,7 +188,7 @@ export const TELL = (t: number, beat: number): Arm => ({
 export function neutral(t: number, reduced: boolean, R: Arm, L: Arm, hand: Hand): Target {
   return {
     px: 0, py: 0, rz: 0, spin: 0, sy: 1 + (reduced ? 0 : Math.sin(t * 1.7) * 0.008), // respira
-    hx: 0, hy: 0, hz: 0, eye: 1, open: 1, browY: 0, browA: 0, mouthS: 1,
+    hx: 0, hy: 0, hz: 0, eye: 1, open: 1, browY: 0, browA: 0, browD: 0, mouthS: 1,
     gloves: 0, sil: 0, dissolve: 0, noise: 0, flash: 0,
     R: { ...R }, L: { ...L },
     eyes: 'open', mouth: 'smile', handR: hand, handL: hand, look: 1,
@@ -117,31 +203,54 @@ export interface TrickCtx {
   rest: { R: Arm; L: Arm };
   /** el contenido queda a la derecha de la mascota */
   contentRight: boolean;
+  /** altura (py) con la que solo asoman los ojos por el borde de abajo de la pantalla (el cucú) */
+  peek: number;
 }
+/** Un tiempo del baile (s): unos 110 por minuto, sin prisa (la música de sound.ts va a juego) */
+export const DANCE_BEAT = 0.55;
 
 /** Cambia la postura P según el truco y el segundo s (el saco de boxeo no va aquí: lo lleva Mascot.ts → box/punch) */
-export function choreograph(name: Trick, s: number, P: Target, ctx: TrickCtx) {
+export function choreograph(name: Move, s: number, P: Target, ctx: TrickCtx) {
   const { once, rest } = ctx;
   const both = (a: Arm, h: Hand) => { P.R = { ...a }; P.L = { ...a }; P.handR = h; P.handL = h; };
   switch (name) {
-    case 'dance': { // baila sin prisa: un brazo arriba y otro abajo, en diagonal, cambiando al compás; al final, una vuelta
+    case 'dance': { // baila sin prisa, al compás de su música (DANCE_BEAT): rebota en cada tiempo y se balancea de lado.
+      //               1) los puños delante, dando vueltas (4 tiempos) · 2) señala arriba en diagonal, un brazo y luego
+      //               el otro (3 tiempos) · 3) una vuelta entera sobre sí mismo · 4) termina con las manos abiertas
+      //               junto a la cara ("¡tachán!")
       once('m', 0, sfx.dance);
       P.eyes = 'happy'; P.mouth = 'grin';
-      const BEAT = 0.8;                     // cambios de brazos por segundo / 2 (más bajo = más lento)
-      const groove = 1 - seg(s, 3.5, 3.8);  // se para para dar la vuelta
-      const sw = Math.sin(s * Math.PI * BEAT);
-      P.py = Math.abs(Math.sin(s * Math.PI * BEAT * 2)) * 0.12 * groove + 0.1 * bell(s, 3.7, 4.9);
-      P.rz = sw * 0.1 * groove;
-      P.hz = -P.rz * 0.8; P.hy = sw * 0.22 * groove;
-      if (s < 3.6) {
-        const up: Arm = { x: -0.25, y: 0, z: 2.1, ex: 0, ez: 0.2 }, down: Arm = { x: -0.45, y: 0, z: 0.85, ex: -0.25, ez: 0.35 };
-        P.R = sw > 0 ? up : down; P.L = sw > 0 ? down : up;
-        P.handR = 'point'; P.handL = 'point';
-      } else { // la vuelta sobre sí mismo, con los brazos un poco abiertos
-        once('spin', 3.7, sfx.whoosh);
+      const B = DANCE_BEAT, b = s / B, A = 4 * B, D = A + 3 * B; // fin de los puños · fin de señalar
+      const groove = 1 - seg(s, D - 0.1, D + 0.1);
+      const dip = Math.abs(Math.cos(b * Math.PI)) ** 3;   // 1 justo en cada tiempo: ahí baja (y se aplasta un poco)
+      const sway = Math.sin((b * Math.PI) / 2);           // de lado a lado, cada dos tiempos
+      P.py = -0.05 * dip * groove;
+      P.sy = 1 - 0.035 * dip * groove;
+      P.px = 0.07 * sway * groove; P.rz = -0.05 * sway * groove;
+      P.hz = 0.06 * Math.sin((b * Math.PI) / 2 + 0.6) * groove; P.hx = 0.05 * dip * groove; // la cabeza, al compás
+      if (s < A) { // los puños junto a los hombros, uno arriba y otro abajo, que se turnan en cada tiempo
+        const a = easeIO(easeIO(0.5 + 0.5 * Math.cos(b * Math.PI))); // 1 = el derecho arriba
+        const hi: Arm = { x: -0.8, y: 0, z: 1.6, ex: 0, ez: 2.0 }, lo: Arm = { x: -0.8, y: 0, z: 0.7, ex: 0, ez: 1.6 };
+        P.R = mixArm(lo, hi, a); P.L = mixArm(lo, hi, 1 - a);
+        P.handR = P.handL = 'fist';
+      } else if (s < D) { // señala arriba en diagonal: un brazo y luego el otro, que llegan en cada tiempo
+        const v = (s - A) / B;
+        const a = easeIO(easeIO(0.5 + 0.5 * Math.cos(v * Math.PI))); // 1 = el derecho arriba · 0 = el izquierdo
+        const up: Arm = { x: -0.2, y: 0, z: 2.4, ex: 0, ez: 0.15 }, down: Arm = { x: -0.3, y: 0, z: 0.6, ex: -0.2, ez: 0.3 };
+        P.R = mixArm(down, up, a); P.L = mixArm(down, up, 1 - a);
+        P.handR = a > 0.5 ? 'point' : 'open'; P.handL = a > 0.5 ? 'open' : 'point';
+        P.rz += -(a - 0.5) * 0.14; P.hy = (a - 0.5) * 0.6; P.hx -= 0.1; // se inclina hacia la mano de arriba y la mira
+      } else if (s < D + 1.1) { // la vuelta, con los brazos un poco abiertos
+        once('spin', D, sfx.whoosh);
         both({ x: -0.1, y: 0, z: 0.75, ex: 0, ez: 0.25 }, 'open');
-        P.spin = Math.PI * 2 * easeIO(seg(s, 3.7, 4.9));
-        if (s > 4.9) { P.R = rest.R; P.L = rest.L; }
+        P.spin = Math.PI * 2 * easeIO(seg(s, D + 0.05, D + 1.05));
+        P.py = 0.1 * bell(s, D, D + 1.1);
+      } else { // "¡tachán!": un saltito y las manos abiertas junto a la cara
+        once('ta', D + 1.1, sfx.tada);
+        P.spin = Math.PI * 2;
+        P.py = 0.12 * bell(s, D + 1.1, D + 1.4); P.browY = 0.05; P.mouthS = 1.15;
+        if (s < D + 1.7) both(CHEEKS(Math.sin(s * 15) * 0.12), 'wave');
+        else { P.R = rest.R; P.L = rest.L; }
       }
       break;
     }
@@ -160,14 +269,23 @@ export function choreograph(name: Trick, s: number, P: Target, ctx: TrickCtx) {
       }
       break;
     }
-    case 'peekaboo': {
-      if (s < 1.5) { P.py = -4.6 * easeIO(seg(s, 0, 0.5)); P.eyes = 'happy'; P.mouth = 'grin'; }
-      else {
-        once('boo', 1.5, sfx.surprise);
-        P.py = -4.6 * (1 - easeOutBack(seg(s, 1.5, 1.85)));
+    case 'peekaboo': { // se ríe y se esconde por debajo de la pantalla; asoma solo los ojos, mira a un lado y al otro…
+      //                  y sale de golpe: "¡cucú!", con las manos abiertas junto a las mejillas (no por encima)
+      const low = -4.6;
+      P.look = 0;
+      if (s < 0.7) { P.py = low * easeIO(seg(s, 0, 0.45)); P.eyes = 'happy'; P.mouth = 'grin'; }
+      else if (s < 1.65) {
+        P.py = lerp(low, ctx.peek, easeIO(seg(s, 0.7, 1.0)));
+        P.mouth = 'closed'; P.browY = 0.03;
+        const d = s < 1.3 ? -1 : 1;
+        P.gaze = [d * 0.95, 0.05]; P.hy = d * 0.12;
+      } else {
+        once('boo', 1.65, sfx.surprise);
+        P.py = lerp(ctx.peek, 0, easeOutBack(seg(s, 1.65, 1.95)));
         P.eye = 1.25; P.mouth = 'grin'; P.mouthS = 1.25; P.browY = 0.07;
-        both({ x: -0.55, y: 0, z: 2.2, ex: 0, ez: 1.05 }, 'open');
-        if (s > 2.9) { P.R = rest.R; P.L = rest.L; }
+        if (s > 2.4) P.eyes = 'happy'; // y se ríe
+        if (s < 3.0) both(CHEEKS(Math.sin(s * 16) * 0.12 * (1 - seg(s, 2.3, 2.7))), 'wave'); // los dedos tiemblan un momento
+        else { P.R = rest.R; P.L = rest.L; }
       }
       break;
     }
@@ -192,35 +310,54 @@ export function choreograph(name: Trick, s: number, P: Target, ctx: TrickCtx) {
       once('v', 0.35, sfx.vanish); once('a', 1.9, sfx.appear);
       break;
     }
-    case 'pose': { // posa para UNA foto: la V junto a la cara, los ojos abiertos y sonriendo
-      // mano junto a la cabeza, dedos hacia arriba y la palma hacia delante
-      const vSign = (k: number): Arm => ({ x: -0.35, y: 0, z: 2.6, ex: 0, ez: 0.8 + Math.sin(s * 9) * 0.04 * k });
-      const outer = ctx.contentRight ? 'L' : 'R'; // la mano del lado de fuera (no tapa el contenido)
-      const d = outer === 'R' ? 1 : -1;
+    case 'pose': { // posa para UNA foto con el pulgar arriba ("¡ok!"; más profesional que la V), los ojos abiertos y
+      //              sonriendo. Justo con el flash, un golpecito del puño
+      // con la mano del lado del contenido: el pulgar sale hacia un lado y por el otro, pegada al borde de la
+      // pantalla, se quedaría fuera
+      const arm = ctx.contentRight ? 'R' : 'L';
+      const d = arm === 'R' ? 1 : -1;
       P.look = 0; P.eyes = 'open'; P.eye = 1.05; P.mouth = 'grin'; P.mouthS = 1.1; // ojos abiertos aunque estuviera saludando
       if (s < 2.1) {
         const k = seg(s, 0.15, 0.5);
-        if (k > 0) { P[outer] = vSign(k); P[outer === 'R' ? 'handR' : 'handL'] = 'peace'; }
-        P.hz = -d * 0.14 * easeIO(k) * (1 - seg(s, 1.8, 2.1)); // se ladea un poco hacia la mano
+        if (k > 0) { P[arm] = THUMB(0.18 * bell(s, 0.95, 1.3)); P[arm === 'R' ? 'handR' : 'handL'] = 'thumb'; }
+        P.hz = -d * 0.12 * easeIO(k) * (1 - seg(s, 1.8, 2.1)); // se ladea un poco hacia la mano
+        P.browY = 0.03 * k;
         P.flash = bell(s, 1.05, 1.35);
         once('c1', 1.05, sfx.shutter);
       } else { P.R = rest.R; P.L = rest.L; }
       break;
     }
-    case 'sulk': { // se da la vuelta y mira por encima del hombro
-      once('h', 0.15, sfx.hmpf);
-      P.spin = Math.PI * (easeIO(seg(s, 0, 0.6)) - easeIO(seg(s, 3.7, 4.3)));
-      P.hy = -Math.PI * 0.5 * bell(s, 2.3, 3.4);
-      P.sy = 1 + 0.03 * Math.sin(s * 3.5);
-      P.browA = -0.35; P.open = 0.7; P.mouth = 'flat'; P.look = 0;
+    case 'sulk': { // se enfurruña: "¡hmpf!", brazos en jarras, la cabeza hacia el otro lado con la barbilla alta y los ojos
+      //              cerrados. Al rato mira de reojo si le haces caso; lo pillas y vuelve a girarse ("¡hmpf!"). Al
+      //              final se le pasa: vuelve de frente con una sonrisa pequeña (su segunda frase)
+      const away = ctx.contentRight ? -1 : 1;              // hacia el lado contrario al contenido
+      once('h', 0.08, sfx.hmpf); once('h2', 2.35, sfx.hmpf);
+      const on = easeIO(seg(s, 0.05, 0.35)) * (1 - easeIO(seg(s, 3.1, 3.5)));
+      const peek = easeIO(seg(s, 1.55, 1.8)) * (1 - easeIO(seg(s, 2.25, 2.4)));
+      P.spin = away * 0.3 * on;
+      P.hy = away * 0.8 * on * (1 - 0.6 * peek); P.hx = -0.15 * on * (1 - peek);
+      P.sy = 1 - 0.05 * bell(s, 0.08, 0.32) - 0.05 * bell(s, 2.35, 2.6); // al resoplar, se encoge de golpe
+      if (on > 0.01) { P.R = mixArm(REST, AKIMBO, on); P.L = mixArm(REST, AKIMBO, on); P.handR = P.handL = 'fist'; }
+      P.look = 0;
+      if (s < 3.1) {
+        P.mouth = 'flat'; P.browA = -0.35 * on;
+        if (peek > 0.3) { P.eyes = 'open'; P.open = 0.6; P.gaze = [-away * 0.95, 0]; } // de reojo, hacia ti
+        else P.eyes = 'closed';
+      } else { P.eyes = 'happy'; P.mouth = 'smile'; P.hz = away * 0.06 * bell(s, 3.2, 4.4); }
       break;
     }
-    case 'panic': {
-      once('a', 0, sfx.panic); once('b', 1.4, sfx.panic);
-      P.eye = 1.3; P.browY = 0.08; P.browA = 0.4; P.mouth = 'o'; P.mouthS = 1.25;
-      P.px = Math.sin(s * 45) * 0.04; P.hz = Math.sin(s * 20) * 0.06;
-      P.R = { x: -0.35, y: 0, z: 2.4, ex: 0, ez: 0.4 + Math.sin(s * 18) * 0.5 };
-      P.L = { x: -0.35, y: 0, z: 2.4, ex: 0, ez: 0.4 + Math.sin(s * 18 + 1.5) * 0.5 };
+    case 'panic': { // pánico: UN brazo en alto agitando la mano, pasitos de un lado a otro y mirando a todas partes
+      once('a', 0, sfx.panic); once('b', 1.1, sfx.panic); once('c', 2.2, sfx.panic);
+      const k = 1 - easeIO(seg(s, 2.75, 3.2));            // al final se calma
+      const up = ctx.contentRight ? 'R' : 'L';            // el del lado del contenido (el de fuera, con la mascota
+      //                                                     pegada al borde, sacaría la mano de la pantalla)
+      const st = Math.sin(s * Math.PI * 2.6);             // de un lado a otro (1,3 veces por segundo)
+      P.eye = 1.3; P.browY = 0.08; P.browA = 0.4; P.mouth = 'o'; P.mouthS = 1.1 + 0.15 * Math.abs(Math.sin(s * 11)); P.look = 0;
+      P.px = st * 0.16 * k; P.rz = -st * 0.05 * k; P.py = Math.abs(Math.cos(s * Math.PI * 2.6)) * 0.05 * k;
+      P.hy = st * 0.4 * k; P.gaze = [st * 0.9, 0];       // mira hacia donde va
+      P[up] = mixArm(REST, { x: -0.3, y: 0, z: 2.5, ex: 0, ez: 0.4 + Math.sin(s * 17) * 0.4, wy: Math.PI, wz: Math.sin(s * 17 - 0.9) * 0.3 }, k); // casi de pie, por encima de la cabeza
+      P[up === 'R' ? 'handR' : 'handL'] = 'wave';
+      P[up === 'R' ? 'L' : 'R'] = { x: 0, y: 0, z: 0.3 + Math.sin(s * 23) * 0.04, ex: 0, ez: 0.25 };
       break;
     }
     case 'hiccup': {
@@ -241,6 +378,36 @@ export function choreograph(name: Trick, s: number, P: Target, ctx: TrickCtx) {
         P.hz = Math.sin(w) * 0.22; P.hx = Math.cos(w) * 0.14; P.rz = Math.sin(w + 1) * 0.07;
         P.eyes = 'dizzy'; P.browA = 0.3; P.mouth = 'o'; P.mouthS = 0.6; P.look = 0;
       } else { P.hy = Math.sin(s * 32) * 0.3 * (1 - seg(s, 2.9, 3.7)); P.eye = 1.15; P.mouth = 'smile'; }
+      break;
+    }
+    // ── Movimientos que no salen en el menú (tricks.ts → MOVES) ──
+    case 'dive': { // se tira al agua (el anzuelo del contacto): se agacha con los brazos juntos por encima de la cabeza,
+      //              da un saltito y cae por debajo de la pantalla, donde sube el agua (scripts/dive.ts)
+      P.look = 0;
+      both(DIVE, 'open');
+      if (s < 0.3) { const k = easeIO(seg(s, 0, 0.3)); P.sy = 1 - 0.1 * k; P.py = -0.1 * k; P.eyes = 'happy'; P.mouth = 'grin'; }
+      else if (s < 0.55) {
+        once('j', 0.3, sfx.whoosh);
+        P.py = -0.1 + 0.6 * Math.sin(seg(s, 0.3, 0.55) * Math.PI / 2); P.sy = 1.04;
+        P.eye = 1.15; P.mouth = 'o'; P.mouthS = 0.7; P.browY = 0.05;
+      } else { // aguanta la respiración y cae, cada vez más deprisa
+        const k = seg(s, 0.55, 1.15);
+        P.py = 0.5 - 8 * k * k; P.eyes = 'closed'; P.mouth = 'closed'; P.mouthS = 0.8; P.browY = 0.03;
+      }
+      break;
+    }
+    case 'emerge': { // sale del agua (llega al río desde el contacto, con las gafas de buceo puestas; la subida desde
+      //                abajo es la de siempre, enter): los brazos aún juntos por encima de la cabeza y los ojos cerrados,
+      //                aguantando la respiración; los baja, se sacude el agua (¡brrr!) y se queda contenta. Guide le cambia
+      //                las gafas por el gorro de pescar
+      P.look = 0;
+      const k = easeIO(seg(s, 0.55, 1.1));
+      P.R = mixArm(DIVE, ctx.rest.R, k); P.L = mixArm(DIVE, ctx.rest.L, k);
+      if (s < 1.05) { P.eyes = 'closed'; P.mouth = 'closed'; P.mouthS = 0.8; P.browY = 0.03; }
+      else if (s < 1.75) {
+        once('b', 1.05, sfx.swish);
+        P.hy = Math.sin(s * 34) * 0.3 * (1 - seg(s, 1.45, 1.75)); P.eyes = 'closed'; P.mouth = 'o'; P.mouthS = 0.7;
+      } else { P.eyes = 'happy'; P.mouth = 'grin'; }
       break;
     }
   }
