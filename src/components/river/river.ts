@@ -1,53 +1,52 @@
 // ─────────────────────────────────────────────────────────────
-//  La playa (v3, la zona personal; por dentro aún se llama "river"): el
-//  minijuego de pesca, en un lienzo.
+//  El laguito (v3, la zona personal; por dentro aún se llama "river"): el
+//  minijuego de pesca, en un lienzo. Mezcla la pesca de Animal Crossing con la
+//  de Wii Play (pedido por Alex):
 //
-//  · EL PAISAJE (un shader, en pixel art de colores planos sacados de los de la
-//    playa, global.css → --river-*, sin dithering: Alex, con todo en puntos
-//    quedaba recargado), AL ATARDECER y visto desde la orilla, en perspectiva:
-//    el cielo por franjas (de casi noche arriba a naranja en el horizonte) con
-//    las primeras estrellas, nubes alargadas encendidas por debajo y gaviotas;
-//    el sol poniéndose, a rayas; a la izquierda, un cabo con su faro (la luz da
-//    vueltas); un velero a contraluz; el mar, con el reflejo del sol y las
-//    crestas de las olas viniendo hacia aquí; abajo a la izquierda, la arena
-//    (las olas suben y bajan; en escritorio, una sombrilla cerrada y un
-//    castillo de arena) y a la derecha EL MUELLE de madera, que se mete en el
-//    mar (con sus postes y un farol en la punta): la mascota pesca desde ahí.
-//    Encima, lo del juego: el sedal, el corcho, las ondas, las gotas y las
-//    sombras de lo que nada debajo (más pequeñas cuanto más lejos).
+//  · EL LAGUITO (un shader, en pixel art de colores planos, sin dithering;
+//    los colores, de global.css → --river-*), visto desde arriba y un poco de
+//    lado: la hierba con matojos y florecillas, árboles en las esquinas, el
+//    agua más clara en la orilla y más oscura en lo hondo, con brillos,
+//    nenúfares (alguno con flor), juncos que se mecen y piedras. Encima, lo
+//    del juego: las sombras de lo que nada debajo, el sedal, el corcho, las
+//    ondas y las gotas.
+//  · LA MANO de la mascota con su caña es el cursor (hand.ts, como el guante
+//    del saco de boxeo): el corcho cuelga de la punta, sobre su sombra en el
+//    agua. Clic → la caña baja y el corcho cae al agua (si es agua). En el
+//    agua, el corcho va detrás de la caña con el sedal flojo: si la mueves
+//    mucho, lo arrastras (y lo que estaba picando se asusta).
+//  · LAS SOMBRAS (como en Animal Crossing): más grandes cuanto más difícil
+//    (catalog.ts → level; la forma, según lo que es). Pasean; si ven el corcho
+//    delante, se acercan (lo difícil, que es lo más raro, se lo piensa más:
+//    se para por el camino) y lo mordisquean unas cuantas veces, "pim, pim"
+//    (el corcho cabecea; nunca sabes cuántas), hasta que pican de verdad: el
+//    corcho se hunde y sale un "!". Hay que hacer clic justo entonces: el
+//    margen depende de la dificultad (en lo difícil, casi hay que adivinarlo:
+//    vale adelantarse un pelín, si lo ves venir). Antes de tiempo o tarde, se
+//    escapa. Si el corcho les cae encima, se asustan. Los tesoros son sombras
+//    quietas que brillan: hay que dejar el corcho justo encima.
 //  · LO QUE SALE DEL AGUA (models.ts): en 3D, en color y con dithering
-//    (cel.ts). Salta del agua y se queda girando mientras se lee su ficha;
-//    luego vuela al cuaderno. La mascota y su caña, en puntos (como en toda la
-//    web).
-//  · EL JUEGO: clic en el agua → la mascota lanza (el corcho sale de la punta
-//    de su caña: evento 'guide-fish', que contesta dónde está la punta). Espera:
-//    si es un pez, su sombra se acerca y mordisquea (el corcho cabecea); si es
-//    un tesoro, algo brilla debajo. Cuando el corcho se hunde, ¡clic! Y empieza
-//    LA BARRA (como en Stardew Valley, pedido por Alex): una caja alta con lo
-//    que has enganchado, que sube y baja a su manera (catalog.ts: según su
-//    dificultad y su especial), y una barra verde que sube mientras mantienes
-//    pulsado (o Espacio) y cae al soltar. Con lo pescado dentro de la barra,
-//    la línea de al lado se llena; fuera, se vacía. Llena: ¡fuera! Vacía: se
-//    escapa. Mientras, el corcho se acerca a la orilla.
-//  · Píxeles de 2 px en escritorio y de 1 px en móvil (como la mascota). Se
-//    pausa con la pestaña oculta. En modo calma: el agua va más despacio, nada
-//    vuela (aparece y se funde), hay más margen para picar y en la barra todo
-//    va más despacio (y la barra verde es más grande).
+//    (cel.ts). Salta del agua y, si es nuevo, se queda girando en el marco de
+//    su ficha; luego vuela al cuaderno.
+//  · Puntos de 2 px en escritorio y de 1 px en móvil. Se pausa con la pestaña
+//    oculta. En modo calma: lo del agua va más despacio, nada vuela (aparece y
+//    se funde) y hay más margen para picar.
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
 import { addCatchLights, createCel } from './cel';
-import { CAST_RELEASE, type FishState } from '../mascot/motion';
-import { CATCHES, pickCatch, type CatchId, type Level, type Move } from './catalog';
+import { createHand } from './hand';
+import { CATCHES, SHAPES, pickCatch, type CatchId, type Level } from './catalog';
 import { buildCatch, disposeCatch, type CatchModel } from './models';
 import { sfx } from '../../lib/sound';
 
-export type LineKey = 'wait' | 'reel' | 'early' | 'missed' | 'escaped' | 'tough' | 'rewind';
+/** Las frases del juego (content.ts → river.lines) */
+export type LineKey = 'wait' | 'early' | 'late' | 'scared' | 'spooked' | 'big' | 'shiny';
 interface Opts {
   canvas: HTMLCanvasElement;
   reduced: boolean;
   /** lo que llevas pescado (el cuaderno, journal.ts) */
   got: () => Partial<Record<CatchId, number>>;
-  /** la mascota dice una de sus frases del juego */
+  /** una frase del juego (River.astro la pone en el bocadillo de abajo) */
   line: (key: LineKey) => void;
   /** ha salido algo del agua: se apunta ya en el cuaderno (contesta si es nuevo) */
   onCatch: (id: CatchId) => boolean;
@@ -60,300 +59,293 @@ interface Opts {
   onDismiss?: () => void;
   /** ya está en el cuaderno (ha llegado volando al botón) */
   onStored: (id: CatchId, isNew: boolean) => void;
-  /** el primer lanzamiento (el saludo de la mascota ya no vuelve) */
+  /** el primer lanzamiento (el saludo ya no hace falta) */
   onFirstCast: () => void;
   /** el botón del cuaderno (a donde vuela lo que pescas) */
   book: () => DOMRect | null;
   /** el "!" cuando pica (HTML, encima del lienzo: aquí solo se coloca) */
   bang: HTMLElement;
-  /** la barra del minijuego (HTML, River.astro): aquí se coloca y se mueve lo de dentro */
-  gauge: HTMLElement;
-  /** el nombre de cada dificultad (encima de la barra) */
-  level: (l: Level) => string;
+  /** s hasta que aparece la mano (llegando del contacto, cuando el agua ya se ha ido) */
+  delay?: number;
 }
 
 const NARROW = '(max-width: 720px)';
-// ── Ajustes (segundos; las distancias, en px de pantalla) ──
-const CAST = 0.62;             // el lanzamiento entero (el corcho sale en CAST_RELEASE)
-const WAIT: [number, number] = [1.7, 4.4]; // hasta que pica
-const BITE = 0.95;             // margen para hacer clic cuando se hunde el corcho (en calma, BITE_CALM)
-const BITE_CALM = 1.6;
-const DEEP = 0.3;              // mar adentro (lo que queda más cerca del horizonte): ahí puede picar el siluro
-// La barra (todo en "alturas de la caja": 0 = abajo · 1 = arriba). Por dificultad: lo rápido que se mueve (speed), cada
-// cuánto cambia de idea (every, s), lo lejos que va (reach), lo que llena y vacía la línea por segundo (gain, drain) y lo
-// que mide la barra verde (bar)
-const LEVEL: Record<Level, { speed: number; every: [number, number]; reach: number; gain: number; drain: number; bar: number }> = {
-  easy: { speed: 0.6, every: [1.0, 1.9], reach: 0.4, gain: 0.3, drain: 0.12, bar: 0.34 },
-  normal: { speed: 1.0, every: [0.55, 1.25], reach: 0.65, gain: 0.22, drain: 0.18, bar: 0.28 },
-  hard: { speed: 1.15, every: [0.45, 1.05], reach: 0.75, gain: 0.2, drain: 0.17, bar: 0.26 },
+// ── Ajustes (segundos; las distancias, en px de pantalla en escritorio: en móvil, × SMALL) ──
+const BASE = 46;               // lo que mide una sombra normal
+const SMALL = 0.72;            // en móvil, todo lo del agua algo más pequeño
+const SWIMMERS = { wide: 6, narrow: 4 }; // cuántas sombras hay a la vez…
+const TREASURES = { wide: 2, narrow: 1 }; // …y, de ellas, cuántos tesoros como mucho
+const LOWER = 0.28;            // lo que tarda el corcho en llegar al agua al bajar la caña
+const RAISE = 0.34;            // y en volver a colgar al recogerla
+const SLACK = 12;              // en el agua, el corcho no se mueve hasta que la punta se aleja esto (el sedal, flojo)
+const DRAG = 5;                // y luego va detrás de ella así de rápido
+const STIR = 14;               // si lo arrastras esto mientras pican, se asustan
+const HOOKED = 0.8;            // el tirón y recogerlo, hasta que sale del agua
+const LURE = 9;                // con el corcho quieto en el agua, lo que nada a menos de esto (× BASE) va acercándose a curiosear
+const CALM = { speed: 0.6, window: 1.6, early: 1.3 }; // en calma: más despacio y con más margen
+// Por dificultad (como en Animal Crossing): lo grande de la sombra (size, × BASE), desde dónde ve el corcho (range,
+// × BASE) y las ganas que tiene (notice, por segundo), lo rápido que se acerca (speed, px/s), cuántas veces se para a
+// pensárselo (hes) y cuánto (hesT), cuántos mordisquitos da antes de picar (nib) y lo que espera entre uno y otro (gap),
+// la pausa justo antes de picar (windup: la intriga), el margen para hacer clic cuando se hunde el corcho (window) y lo
+// que se puede adelantar (early: si lo ves venir, vale)
+const LEVEL: Record<Level, {
+  size: number; range: number; notice: number; speed: number; hes: [number, number]; hesT: [number, number];
+  nib: [number, number]; gap: [number, number]; windup: [number, number]; window: number; early: number;
+}> = {
+  easy: { size: 0.72, range: 5.5, notice: 2.4, speed: 78, hes: [0, 1], hesT: [0.3, 0.7], nib: [0, 2], gap: [0.45, 1.1], windup: [0.25, 0.5], window: 0.95, early: 0.12 },
+  normal: { size: 1, range: 5, notice: 1.3, speed: 66, hes: [0, 2], hesT: [0.4, 1.0], nib: [1, 3], gap: [0.4, 1.5], windup: [0.3, 0.75], window: 0.6, early: 0.14 },
+  hard: { size: 1.4, range: 4.5, notice: 0.65, speed: 56, hes: [1, 3], hesT: [0.5, 1.5], nib: [1, 5], gap: [0.35, 2.2], windup: [0.35, 1.0], window: 0.36, early: 0.18 },
 };
-const LIFT = 3.4, FALL = 3.1, BAR_MAX = 1.5; // la barra verde: lo que acelera al subir y al caer, y su velocidad máxima
-const START = 0.3;             // la línea, al empezar
-const CALM_SPEED = 0.68, CALM_BAR = 0.07, CALM_DRAIN = 0.75; // en calma: más despacio, la barra más grande, se vacía menos
-const MAX_RIP = 8, MAX_DROP = 16, MAX_FISH = 4, LINE_N = 14;
+const MAX_FISH = 8, MAX_PADS = 6, MAX_TREES = 4, MAX_ROCKS = 5, MAX_RIP = 10, MAX_DROP = 18, LINE_N = 14;
 
 const VERT = /* glsl */ `void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 const FRAG = /* glsl */ `
   precision highp float;
   uniform vec2 uRes;
-  uniform float uTime, uPix, uHz, uDim, uBobAir, uLineN, uLineHot, uNarrow, uPierY;
-  uniform vec3 uSky, uDusk, uHaze, uSun, uDeep, uSea, uTurq, uDark, uSand, uWet, uFoam, uAccent, uInk, uWood;
-  uniform vec4 uBob, uPier;
-  uniform vec2 uShoreS;
+  uniform float uTime, uPix, uDim, uK, uBobAir, uLineN, uLineHot;
+  uniform vec4 uPond;
+  uniform vec3 uBands;
+  uniform vec3 uGrass, uGrass2, uLeaf, uLeaf2, uMud, uShallow, uWater, uDeep, uDark, uFoam, uFloat, uInk, uPink, uSun, uStone, uWood;
+  uniform vec4 uBob, uHandSh, uRodSh, uLineBox;
+  uniform vec3 uBobSh;
   uniform vec4 uFish[${MAX_FISH}];
   uniform float uFishA[${MAX_FISH}];
   uniform float uFishK[${MAX_FISH}];
+  uniform vec4 uPads[${MAX_PADS}];
+  uniform vec4 uTrees[${MAX_TREES}];
+  uniform vec4 uRocks[${MAX_ROCKS}];
+  uniform vec4 uReeds[2];
   uniform vec4 uRip[${MAX_RIP}];
   uniform vec4 uDrop[${MAX_DROP}];
   uniform vec2 uLine[${LINE_N}];
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-  float noise(float x) { float i = floor(x), f = fract(x); return mix(hash(vec2(i, 0.0)), hash(vec2(i + 1.0, 0.0)), f * f * (3.0 - 2.0 * f)); }
+  float vnoise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+  }
   float seg(vec2 p, vec2 a, vec2 b) { vec2 ab = b - a; float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 0.001), 0.0, 1.0); return length(p - a - ab * t); }
-  // la ola que sube por la arena: deprisa al subir, despacio al bajar (0 → 1)
-  float wash(float y) {
-    float w = fract(uTime / 5.5 + 0.06 * sin(y * 0.01));
-    return w < 0.3 ? sin(w / 0.3 * 1.5708) : 1.0 - smoothstep(0.3, 1.0, w);
+  // el borde del laguito: un óvalo con ondas (el mismo que en river.ts → wob / depth)
+  float wob(float a) { return 0.055 * sin(3.0 * a + 1.1) + 0.035 * sin(5.0 * a + 2.3) + 0.02 * sin(9.0 * a + 0.4); }
+  // lo que hay desde el borde hacia dentro (px; en la hierba, negativo)
+  float depth(vec2 c) {
+    vec2 q = (c - uPond.xy) / uPond.zw;
+    float r = length(q);
+    return (1.0 + wob(atan(q.y, q.x)) - r) * length(c - uPond.xy) / max(r, 1e-3);
   }
   void main() {
     vec2 px = floor(gl_FragCoord.xy);
-    vec2 c = vec2(px.x, uRes.y - 1.0 - px.y) * uPix; // en px de pantalla, desde arriba a la izquierda
-    float H = uRes.y * uPix, W = uRes.x * uPix, hz = uHz;
-    bool nar = uNarrow > 0.5;
-    float sunR = nar ? W * 0.12 : H * 0.085;
-    vec2 sunC = vec2(W * (nar ? 0.42 : 0.47), hz - sunR * 0.18);
-    float pp = clamp((c.y - hz) / (H - hz), 0.0, 1.0);             // en el agua: 0 = el horizonte · 1 = abajo del todo
+    vec2 c = (vec2(px.x, uRes.y - 1.0 - px.y) + 0.5) * uPix; // en px de pantalla, desde arriba a la izquierda
+    float k = uK, d = depth(c);
     vec3 col;
-    if (c.y < hz) {
-      // ── el cielo: por franjas, de casi noche arriba a naranja junto al horizonte ──
-      float k = floor(pow(c.y / hz, 1.25) * 9.0) / 8.0;
-      col = k < 0.45 ? mix(uSky, uDusk, k / 0.45) : k < 0.8 ? mix(uDusk, uHaze, (k - 0.45) / 0.35) : mix(uHaze, uSun, (k - 0.8) / 0.4);
-      // las primeras estrellas (arriba), titilando
-      if (c.y < hz * 0.4) {
-        vec2 cell = floor(c / (6.0 * uPix));
-        float h = hash(cell);
-        if (h > 0.986 && length(c - (cell + 0.5) * 6.0 * uPix) < uPix * 0.8 && sin(uTime * (1.5 + 3.0 * h) + h * 40.0) > -0.3) col = mix(col, uFoam, 0.85);
+    // ── la hierba: dos verdes a manchas, matojos y florecillas ──
+    {
+      float m = vnoise(c * 0.011) * 0.65 + vnoise(c * 0.037 + 17.0) * 0.35;
+      col = m > 0.57 ? uGrass2 : uGrass;
+      vec2 cs = vec2(15.0, 12.0) * k, cell = floor(c / cs);
+      vec2 o = c - (cell + vec2(0.25 + 0.5 * hash(cell + 3.0), 0.75)) * cs;
+      if (hash(cell) > 0.78 && o.y <= 0.0 && o.y > -4.5 * k && abs(abs(o.x) + o.y * 0.55) < 0.75 * uPix) col = mix(uGrass2, uLeaf2, 0.55);
+      vec2 fs = vec2(29.0, 25.0) * k, fc = floor(c / fs);
+      vec2 fo = floor((c - (fc + vec2(0.2 + 0.6 * hash(fc + 5.0), 0.2 + 0.6 * hash(fc + 9.0))) * fs) / uPix);
+      if (hash(fc) > 0.84) {
+        float h2 = hash(fc + 1.7);
+        vec3 pc = h2 < 0.4 ? uFoam : h2 < 0.72 ? uSun : uPink;
+        if (abs(fo.x) + abs(fo.y) < 1.5 && !(fo.x == 0.0 && fo.y == 0.0)) col = pc;
+        if (fo.x == 0.0 && fo.y == 0.0) col = h2 < 0.4 ? uSun : uFoam;
       }
-      // el sol, poniéndose: con su halo y a rayas por abajo (las rayas, más gordas cuanto más abajo)
-      float sd = length(c - sunC);
-      if (sd < sunR * 2.6) col = mix(col, uSun, 0.12);
-      if (sd < sunR * 1.7) col = mix(col, uSun, 0.22);
-      if (sd < sunR) {
-        float yy = (c.y - (sunC.y - sunR * 0.05)) / sunR;           // 0 = un poco por encima del centro · 1 = abajo
-        bool gap = yy > 0.0 && fract(yy * 4.0) < 0.12 + 0.35 * yy;
-        if (!gap) col = sd < sunR * 0.6 ? mix(uSun, uFoam, 0.45) : uSun;
-      }
-      // las nubes: alargadas, oscuras por arriba y encendidas por debajo (pasan despacio)
-      for (int i = 0; i < 5; i++) {
-        float fi = float(i);
-        float len = W * (nar ? 0.22 : 0.12) * (0.7 + 0.8 * hash(vec2(fi, 3.0)));
-        float span = W + 2.0 * len;
-        vec2 cc = vec2(mod(hash(vec2(fi, 5.0)) * span + uTime * (1.5 + 2.0 * hash(vec2(fi, 8.0))), span) - len, hz * (0.2 + 0.6 * hash(vec2(fi, 11.0))));
-        float th = (nar ? 3.0 : 5.0) * (0.8 + 0.6 * hash(vec2(fi, 13.0))) * (1.0 - pow((c.x - cc.x) / len, 2.0));
-        float dy = c.y - cc.y;
-        if (th > 0.0 && abs(dy) < th) col = dy > th * 0.25 ? mix(uHaze, uSun, 0.35) : mix(uDusk, uSky, 0.35);
-      }
-      // el cabo, a la izquierda, a contraluz (con su faro)
-      float cw = W * (nar ? 0.42 : 0.3);
-      float cq = c.x / cw, bump = 1.0 - cq * cq;
-      float capeTop = hz - hz * (nar ? 0.07 : 0.085) * max(bump, 0.0) - 1.5 * uPix * noise(c.x / 7.0);
-      if (bump > 0.0 && c.y > capeTop) col = c.y < capeTop + 2.0 * uPix ? mix(uDark, uDusk, 0.45) : mix(uDark, uDusk, 0.22);
-      // el faro: blanco a rayas rojas, el balcón y la linterna, que se enciende cuando la luz mira hacia aquí; el haz da
-      // vueltas (largo cuando va de lado, corto cuando mira hacia nosotros)
-      float s = nar ? 0.75 : 1.0;
-      float lx = W * (nar ? 0.12 : 0.1), lb = hz - hz * (nar ? 0.07 : 0.085) * (1.0 - pow(lx / cw, 2.0));
-      float lh = 46.0 * s, ly = lb - lh;                             // la base y lo alto de la torre
-      float ang = uTime * 0.8, beam = cos(ang);
-      vec2 lamp = vec2(lx, ly - 7.0 * s);
-      vec2 bd = c - lamp;
-      float along = bd.x * sign(beam), reach = abs(beam) * W * (nar ? 0.5 : 0.35);
-      if (along > 0.0 && along < reach && abs(bd.y) < along * 0.09 + 2.0 * s) col = mix(col, uSun, 0.32 * (1.0 - along / max(reach, 1.0)));
-      float tw = (5.5 - 1.5 * (c.y - ly) / lh) * s;                  // la torre, más estrecha arriba
-      if (c.y > ly && c.y < lb && abs(c.x - lx) < tw) col = mod(floor((c.y - ly) / (9.0 * s)), 2.0) < 1.0 ? mix(uAccent, uDark, 0.15) : mix(uFoam, uHaze, 0.25);
-      if (c.y > ly - 2.0 * s && c.y < ly && abs(c.x - lx) < 6.0 * s) col = uDark;                  // el balcón
-      if (c.y > ly - 10.0 * s && c.y < ly - 2.0 * s && abs(c.x - lx) < 3.5 * s) col = mix(uSun, uFoam, 0.4 + 0.6 * max(0.0, -sin(ang))); // la linterna
-      if (c.y > ly - 14.0 * s && c.y < ly - 10.0 * s && abs(c.x - lx) < (c.y - (ly - 14.0 * s)) * 1.1) col = uDark;   // el tejadito
-      // gaviotas: una "v" oscura que bate las alas
-      for (int i = 0; i < 3; i++) {
-        float fi = float(i);
-        vec2 g = vec2(mod(hash(vec2(fi, 21.0)) * (W + 80.0) + uTime * (6.0 + 4.0 * fi), W + 80.0) - 40.0, hz * (0.25 + 0.4 * hash(vec2(fi, 23.0))) + sin(uTime * 0.7 + fi * 2.0) * 6.0);
-        float w = nar ? 4.0 : 6.5, h = w * (0.15 + 0.5 * (0.5 + 0.5 * sin(uTime * (5.0 + fi) + fi)));
-        if (min(seg(c, g, g + vec2(-w, -h)), seg(c, g, g + vec2(w, -h))) < 0.7 * uPix) col = uDark;
-      }
-    } else {
-      // ── el mar: oscuro a lo lejos (refleja el cielo) y más claro cerca ──
-      float pw = pp + 0.012 * sin(c.x * 0.011 + uTime * 0.6 + pp * 9.0);
-      col = pw < 0.14 ? uDeep : pw < 0.38 ? mix(uDeep, uSea, 0.6) : pw < 0.68 ? uSea : mix(uSea, uTurq, 0.7);
-      if (c.y - hz < 2.0 * uPix) col = mix(uHaze, uSun, 0.3);       // la línea del horizonte, encendida
-      // el reflejo del sol: rayitas doradas que titilan debajo de él, cada vez más anchas hacia aquí
-      float gw = sunR * 0.9 + (nar ? 50.0 : 120.0) * pp;
-      if (abs(c.x - sunC.x) < gw * (0.55 + 0.45 * noise(c.y * 0.05 + uTime * 0.7))) {
-        float h = hash(floor(c / vec2(7.0 * uPix, 2.0 * uPix)) + floor(uTime * 2.5) * 17.0);
-        if (h > 0.55 + 0.35 * pp) col = mix(uHaze, uSun, 0.35 + 0.5 * h);
-      }
-      // las crestas de las olas: rayitas que vienen hacia aquí, más pequeñas y juntas cuanto más lejos
-      float z = 1.0 / (pp + 0.07);
-      float rowF = z * 2.6 + uTime * 0.3, row = floor(rowF);
-      float th = clamp(uPix * 1.1 / max((pp + 0.07) * (pp + 0.07) / 2.6 * (H - hz), 0.01), 0.0, 0.5);
-      float dashL = 14.0 + 110.0 * pp;
-      float u = (c.x + hash(vec2(row, 3.0)) * 900.0 + sin(uTime * 0.5 + row) * 6.0) / dashL;
-      if (fract(rowF) < th && hash(vec2(row, floor(u))) > 0.5 && fract(u) > 0.12 && fract(u) < 0.88) col = mix(col, mix(uHaze, uFoam, 0.5), 0.2 + 0.35 * pp);
-      // las sombras de lo que nada debajo (aplastadas por la perspectiva): un pez, la raya o algo redondo
+    }
+    // la sombra de los árboles (las copas, más abajo)
+    for (int i = 0; i < ${MAX_TREES}; i++) {
+      vec4 t = uTrees[i];
+      if (t.z <= 0.0) continue;
+      vec2 o = c - t.xy - vec2(0.14, 0.22) * t.z;
+      if (abs(o.x) > t.z * 1.1 || abs(o.y) > t.z * 1.1) continue; // lejos: ni se mira
+      float an = atan(o.y, o.x);
+      if (length(o) < t.z * (1.0 + 0.07 * sin(an * 7.0 + t.w))) col = mix(col, uDark, 0.26);
+    }
+    // ── el agua: la orilla (barro), lo poco hondo, lo de en medio y lo hondo; con bordes ondulados y brillos ──
+    if (d > -2.0 * k && d < 0.0) col = mix(col, uLeaf2, 0.35); // la hierba de la orilla, más oscura
+    if (d >= 0.0) {
+      float n = (2.5 * sin(c.x * 0.05 + c.y * 0.021) + 1.8 * sin(c.y * 0.063 - c.x * 0.017 + 1.7)) * k;
+      float dd = d + n;
+      col = dd < uBands.x ? uMud : dd < uBands.y ? uShallow : dd < uBands.z ? uWater : uDeep;
+      if (dd >= uBands.x && dd < uBands.x + 2.0 * k && sin(uTime * 1.6 + atan(c.y - uPond.y, c.x - uPond.x) * 9.0) > 0.2) col = mix(col, uFoam, 0.45);
+      vec2 gs = vec2(17.0, 7.0) * k, gc = floor(c / gs);
+      float gt = floor(uTime * 0.9 + hash(gc) * 9.0);
+      vec2 go = c - (gc + 0.5) * gs;
+      if (dd > uBands.x + 5.0 * k && hash(gc + gt * 3.1) > 0.962 && abs(go.y) < 0.6 * uPix && abs(go.x) < gs.x * (0.18 + 0.15 * hash(gc + gt))) col = mix(col, uFoam, dd < uBands.y ? 0.7 : 0.5);
+      // las sombras de lo que nada debajo
       for (int i = 0; i < ${MAX_FISH}; i++) {
         float a = uFishA[i];
         if (a <= 0.01) continue;
         vec4 f = uFish[i];
-        float sq = 0.45 + 0.4 * clamp((f.y - hz) / (H - hz), 0.0, 1.0);
-        vec2 d = (c - f.xy) / vec2(1.0, sq);
+        vec2 dv = c - f.xy;
+        if (abs(dv.x) > f.w + 8.0 || abs(dv.y) > f.w + 8.0) continue;
+        float kind = floor(uFishK[i] + 0.001), seed = fract(uFishK[i]) * 10.0;
         float ca = cos(f.z), sa = sin(f.z);
-        vec2 q = vec2(d.x * ca + d.y * sa, -d.x * sa + d.y * ca); // en su sentido: x hacia la cabeza
-        float L = f.w, k2 = uFishK[i];
+        vec2 q = vec2(dv.x * ca + dv.y * sa, -dv.x * sa + dv.y * ca); // en su sentido: x hacia la cabeza
+        float L = f.w;
         bool on = false;
-        if (k2 < 0.5) {
-          q.y -= sin(uTime * 9.0 + q.x * 0.08) * L * 0.035 * clamp(-q.x / L, 0.0, 1.0); // la cola se mueve
-          vec2 e = q / vec2(L * 0.5, L * 0.16);
-          on = dot(e, e) < 1.0 || (q.x < -0.4 * L && q.x > -0.68 * L && abs(q.y) < (-0.4 * L - q.x) * 0.75 + 0.02 * L);
-        } else if (k2 < 1.5) {
-          float wing = 0.5 * L * (1.0 + 0.12 * sin(uTime * 3.0));
-          on = abs(q.x) / (0.32 * L) + abs(q.y) / wing < 1.0 || (q.x < -0.2 * L && q.x > -0.8 * L && abs(q.y) < max(0.025 * L, 0.6 * uPix));
-        } else {
-          on = length(q) < 0.24 * L * (1.0 + 0.3 * max(0.0, sin(atan(q.y, q.x) * 8.0 + uTime * 3.0)));
+        if (kind < 0.5 || (kind > 2.5 && kind < 5.5)) { // un pez (con espada, con martillo o con su lucecita)
+          q.y -= sin(uTime * 8.0 + q.x * 0.09 + seed) * L * 0.045 * clamp(-q.x / L, 0.0, 1.0); // la cola se mueve
+          vec2 e = q / vec2(L * 0.5, L * (kind > 4.5 ? 0.22 : 0.16));
+          on = dot(e, e) < 1.0 || (q.x < -0.4 * L && q.x > -0.68 * L && abs(q.y) < (-0.4 * L - q.x) * 0.8 + 0.02 * L);
+          if (kind > 2.5 && kind < 3.5) on = on || (q.x > 0.4 * L && q.x < 0.92 * L && abs(q.y) < max(0.022 * L, 0.6 * uPix));
+          if (kind > 3.5 && kind < 4.5) on = on || (q.x > 0.3 * L && q.x < 0.45 * L && abs(q.y) < 0.25 * L);
+        } else if (kind < 1.5) { // la raya: un rombo con su cola larga
+          float wing = 0.5 * L * (1.0 + 0.12 * sin(uTime * 3.0 + seed));
+          on = abs(q.x) / (0.32 * L) + abs(q.y) / wing < 1.0 || (q.x < -0.2 * L && q.x > -0.85 * L && abs(q.y) < max(0.025 * L, 0.6 * uPix));
+        } else if (kind < 2.5) { // algo redondo, con bultitos (los brazos del pulpo, las patas del cangrejo, los pinchos)
+          on = length(q) < 0.27 * L * (1.0 + 0.22 * max(0.0, sin(atan(q.y, q.x) * 8.0 + uTime * 2.5 + seed)));
+        } else { // un tesoro: algo quieto en el fondo
+          vec2 r = abs(q) - vec2(0.2, 0.14) * L;
+          on = length(max(r, 0.0)) + min(max(r.x, r.y), 0.0) < 0.08 * L;
         }
-        if (on) col = mix(col, uDark, a * 0.5);
-      }
-      // ── la arena, abajo a la izquierda: la orilla en diagonal; la ola sube y baja por ella ──
-      if (c.y > uShoreS.x) {
-        float sx = uShoreS.y * (c.y - uShoreS.x) / (H - uShoreS.x);   // hasta dónde llega la arena seca
-        float reach = (nar ? 14.0 : 30.0) * (0.4 + 0.6 * pp);         // lo que sube la ola (en x)
-        float edge = sx - reach * wash(c.y);
-        if (c.x < edge) {
-          float h = hash(floor(c / (2.0 * uPix)));
-          col = c.x > sx - reach * 1.15 ? mix(uWet, uHaze, 0.15) : (h > 0.88 ? mix(uSand, uWet, 0.5) : h < 0.05 ? mix(uSand, uFoam, 0.5) : uSand);
-          if (edge - c.x < 2.0 * uPix) col = mix(uFoam, uSun, 0.15);  // la espuma, en el borde
-        } else if (c.x - edge < (nar ? 5.0 : 9.0) * uPix) {
-          if (hash(floor(c / (2.0 * uPix)) + floor(uTime * 3.0) * 7.0) > 0.5) col = mix(uFoam, uHaze, 0.2);
-        }
-        // conchas y piedrecitas
-        for (int i = 0; i < 5; i++) {
-          float fi = float(i);
-          float yy = uShoreS.x + (H - uShoreS.x) * (0.35 + 0.6 * hash(vec2(fi, 37.0)));
-          vec2 sc = vec2(uShoreS.y * (yy - uShoreS.x) / (H - uShoreS.x) * (0.1 + 0.55 * hash(vec2(fi, 31.0))), yy);
-          float R = (nar ? 2.5 : 4.5) * (0.8 + 0.5 * hash(vec2(fi, 41.0)));
-          vec2 d = c - sc;
-          if (mod(fi, 2.0) < 0.5) { if (length(d * vec2(1.0, 1.4)) < R && d.y < 0.3 * R) col = d.x + d.y > 0.0 ? mix(uFoam, uAccent, 0.2) : mix(uFoam, uAccent, 0.45); }
-          else if (length(d * vec2(1.0, 1.6)) < R * 0.7) col = mix(uWet, uDark, 0.35);
-        }
-        // (escritorio) una sombrilla cerrada, clavada, y un castillo de arena
-        if (!nar) {
-          vec2 base = vec2(W * 0.075, H * 0.985), top = vec2(W * 0.09, H * 0.74);
-          if (seg(c, base, top) < 1.3 * uPix) col = mix(uWood, uDark, 0.3);
-          vec2 a = top + (base - top) * 0.06, b = top + (base - top) * 0.42;     // la tela, plegada
-          float t2 = clamp(dot(c - a, b - a) / dot(b - a, b - a), 0.0, 1.0);
-          if (length(c - a - (b - a) * t2) < (2.0 + 9.0 * sin(t2 * 3.1416) * (1.0 - 0.35 * t2)) * 1.0) col = mod(floor(t2 * 6.0), 2.0) < 1.0 ? uAccent : uFoam;
-          vec2 cb = (c - vec2(W * 0.17, H * 0.955)) / 1.3;                     // el castillo: tres torres y la muralla
-          float wall = abs(cb.x) < 22.0 && cb.y > -8.0 && cb.y < 10.0 ? 1.0 : 0.0;
-          float tw2 = (abs(cb.x) < 7.0 && cb.y > -22.0 && cb.y < 10.0) || (abs(abs(cb.x) - 20.0) < 6.0 && cb.y > -16.0 && cb.y < 10.0) ? 1.0 : 0.0;
-          float cren = (abs(cb.x) < 7.0 && cb.y > -26.0 && cb.y < -22.0 && mod(floor((cb.x + 7.0) / 3.5), 2.0) < 1.0) ? 1.0 : 0.0;
-          if (wall + tw2 + cren > 0.0) col = cb.x > 3.0 ? mix(uSand, uWet, 0.45) : mix(uSand, uSun, 0.25);
-          if (abs(cb.x) < 2.0 && cb.y > -8.0 && cb.y < 10.0 && cb.y > 3.0) col = mix(uWet, uDark, 0.4);   // la puerta
-          if (seg(cb, vec2(0.0, -26.0), vec2(0.0, -36.0)) < 0.8) col = uDark;                            // la banderita
-          if (cb.x > 0.0 && cb.x < 7.0 && cb.y > -36.0 && cb.y < -31.0 + cb.x * 0.0) col = uAccent;
+        if (on && dd > uBands.x) col = mix(col, uDark, a * 0.42);
+        if (kind > 4.5 && kind < 5.5 && length(q - vec2(0.64 * L, 0.0)) < max(1.2 * uPix, 0.05 * L)) col = mix(col, uSun, a * (0.65 + 0.35 * sin(uTime * 4.0 + seed))); // la luz del rape
+        if (kind > 5.5) { // el brillo del tesoro: una estrellita que se enciende de vez en cuando
+          float tw = sin(uTime * 2.1 + seed * 7.0);
+          float s = (tw - 0.55) / 0.45 * (3.5 * k + 1.0 * uPix);
+          if (tw > 0.55 && ((abs(dv.x) < 0.6 * uPix && abs(dv.y) < s) || (abs(dv.y) < 0.6 * uPix && abs(dv.x) < s))) col = mix(col, uFoam, a);
         }
       }
-      // las ondas en el agua (óvalos que se abren y se apagan; más aplastados cuanto más lejos)
+      // las ondas (un poco achatadas: se ven de lado)
       for (int i = 0; i < ${MAX_RIP}; i++) {
         vec4 r = uRip[i];
         if (r.w <= 0.0) continue;
-        float rp = clamp((r.y - hz) / (H - hz), 0.0, 1.0);
-        float d = length((c - r.xy) * vec2(1.0, 1.0 / (0.3 + 0.25 * rp)));
-        if (abs(d - r.z) < 1.6 * uPix) col = mix(col, mix(uFoam, uHaze, 0.2), clamp(r.w, 0.0, 1.0) * 0.85);
+        float rr = length((c - r.xy) * vec2(1.0, 1.6));
+        if (abs(rr - r.z) < 0.9 * uPix + 0.3) col = mix(col, uFoam, clamp(r.w, 0.0, 1.0) * 0.8);
       }
-      // ── el muelle, a la derecha: se mete en el mar hasta su punta (uPierY). Se ve la tabla de arriba (los tablones de
-      // lado a lado, cada vez más juntos a lo lejos), el canto de la izquierda y los postes que bajan al agua ──
-      if (c.y > uPierY - 40.0) {
-        float span = H - uPierY;
-        float t = (c.y - uPierY) / span;                               // 0 = la punta · 1 = abajo del todo
-        float L = mix(uPier.z, uPier.x, t), R = mix(uPier.w, uPier.y, t);
-        float thick = (nar ? 2.0 : 3.0) + (nar ? 8.0 : 14.0) * t;         // el canto (más gordo cerca)
-        // los postes, en el borde de la izquierda (a lo lejos, más juntos)
-        for (int i = 1; i < 9; i++) {
-          float u = pow(float(i) / 8.0, 1.7);
-          float py = uPierY + span * u, pl = mix(uPier.z, uPier.x, u);
-          float pw = (nar ? 1.5 : 2.5) + (nar ? 3.0 : 6.0) * u, ph = thick * 0.0 + (nar ? 3.0 : 4.0) + (nar ? 14.0 : 30.0) * u;
-          float ptop = py + (nar ? 2.0 : 3.0) + (nar ? 8.0 : 14.0) * u;
-          if (abs(c.x - pl - pw) < pw && c.y > py && c.y < ptop + ph) col = c.x - pl - pw > pw * 0.3 ? mix(uWood, uDark, 0.55) : mix(uWood, uDark, 0.25);
-          if (abs(c.x - pl - pw) < pw * 2.2 && abs(c.y - ptop - ph) < 1.0 * uPix + 0.5 && hash(vec2(floor(c.x / (2.0 * uPix)), floor(uTime * 3.0))) > 0.3) col = mix(uFoam, uHaze, 0.2);
+      // los nenúfares (alguno con su flor)
+      for (int i = 0; i < ${MAX_PADS}; i++) {
+        vec4 p = uPads[i];
+        if (p.z <= 0.0 || abs(c.x - p.xy.x) > p.z * 1.2 || abs(c.y - p.xy.y) > p.z * 1.2) continue;
+        vec2 o = (c - p.xy - vec2(0.0, sin(uTime * 0.8 + float(i) * 1.7) * 0.7 * k)) * vec2(1.0, 1.25);
+        float r = length(o);
+        if (r < p.z) {
+          float an = mod(atan(o.y, o.x) - p.w + 3.14159, 6.28318) - 3.14159;
+          if (abs(an) > 0.34 || r < p.z * 0.1) {
+            col = r > p.z - 1.2 * uPix ? uLeaf2 : (o.x + o.y < -p.z * 0.3 ? mix(uLeaf, uGrass, 0.55) : uLeaf);
+            if (abs(mod(atan(o.y, o.x) + 0.3, 1.2) - 0.6) < 0.06 && r > p.z * 0.25 && r < p.z * 0.85) col = mix(col, uLeaf2, 0.5); // las venas
+          }
         }
-        // el canto: debajo del borde izquierdo (que va en diagonal)
-        float ye = uPierY + (c.x - uPier.z) / max(uPier.x - uPier.z, 1.0) * span;   // la y del borde a esta x
-        if (c.x >= uPier.z - 2.0 && c.y > ye && c.y < ye + mix((nar ? 2.0 : 3.0), (nar ? 10.0 : 17.0), clamp((ye - uPierY) / span, 0.0, 1.0)) && c.x < L + 1.0) col = mix(uWood, uDark, 0.45);
-        // la tabla de arriba: los tablones (claros y oscuros, con la rendija entre uno y otro)
-        if (c.y >= uPierY && c.x >= L && c.x <= R) {
-          float zz = 1.0 / (t + 0.18), pl = fract(zz * 2.2);
-          col = mod(floor(zz * 2.2), 2.0) < 1.0 ? uWood : mix(uWood, uSun, 0.12);
-          if (pl < 0.08 + 0.05 * t) col = mix(uWood, uDark, 0.5);
-          if (c.x - L < 2.0 * uPix) col = mix(uWood, uSun, 0.3);       // el borde, con la luz del sol
+        if (mod(float(i), 3.0) < 0.5) {
+          vec2 fo = o - vec2(-0.12, -0.18) * p.z;
+          float fr = length(fo), pa = atan(fo.y, fo.x);
+          if (fr < 0.38 * p.z * (0.5 + 0.5 * abs(cos(pa * 2.0 + 0.8)))) col = fr < 0.12 * p.z ? uSun : (fo.x + fo.y < 0.0 ? mix(uPink, uFoam, 0.45) : uPink);
         }
-        // el farol de la punta: un palo y la luz (con su halo)
-        float fx = mix(uPier.z, uPier.w, 0.3), fh = nar ? 22.0 : 34.0;
-        if (abs(c.x - fx) < (nar ? 1.0 : 1.5) * uPix && c.y > uPierY - fh && c.y < uPierY + 2.0) col = uDark;
-        vec2 lamp = vec2(fx, uPierY - fh - (nar ? 3.0 : 5.0));
-        float ld = length(c - lamp);
-        if (ld < (nar ? 14.0 : 24.0)) col = mix(col, uSun, 0.18);
-        if (ld < (nar ? 3.0 : 5.0)) col = mix(uSun, uFoam, 0.5);
       }
     }
-    // el velero, en el horizonte, a contraluz
-    {
-      float s = nar ? 0.7 : 1.0;
-      float bx = mod(W * 0.66 + uTime * 3.0, W + 60.0) - 30.0;
-      vec2 d = (c - vec2(bx, hz)) / s;
-      if (d.y > -3.0 && d.y < 0.5 && abs(d.x) < 7.0 + d.y * 0.8) col = uDark;
-      if (d.y > -18.0 && d.y < -3.0 && d.x < 1.0 && d.x > -6.5 * (d.y + 18.0) / 15.0) col = d.x > -1.5 ? mix(uHaze, uSun, 0.4) : mix(uDark, uDusk, 0.3);
+    // las piedras de la orilla
+    for (int i = 0; i < ${MAX_ROCKS}; i++) {
+      vec4 r = uRocks[i];
+      if (r.z <= 0.0 || abs(c.x - r.x) > r.z * 1.3 || abs(c.y - r.y) > r.z * 1.3) continue;
+      vec2 o = (c - r.xy) / vec2(1.0, 0.8);
+      float an = atan(o.y, o.x), l = length(o);
+      float rr = r.z * (1.0 + 0.12 * sin(an * 3.0 + r.w) + 0.06 * sin(an * 5.0 + r.w * 2.0));
+      if (l < rr) col = l > rr - 1.2 * uPix ? mix(uStone, uInk, 0.5) : (o.x + o.y < -rr * 0.25 ? mix(uStone, uFoam, 0.35) : (o.y > rr * 0.3 ? mix(uStone, uInk, 0.22) : uStone));
     }
+    // las copas de los árboles: redondas, a bultos, con luz arriba a la izquierda
+    for (int i = 0; i < ${MAX_TREES}; i++) {
+      vec4 t = uTrees[i];
+      if (t.z <= 0.0) continue;
+      vec2 o = c - t.xy;
+      if (abs(o.x) > t.z * 1.15 || abs(o.y) > t.z * 1.15) continue;
+      float an = atan(o.y, o.x), l = length(o);
+      float rr = t.z * (1.0 + 0.07 * sin(an * 7.0 + t.w) + 0.04 * sin(an * 13.0 + t.w * 2.0));
+      if (l < rr) {
+        col = uLeaf;
+        float lit = dot(o / max(l, 1.0), vec2(-0.6, -0.8)) * (l / rr) + (vnoise(c * 0.045 + t.w) - 0.5) * 0.7;
+        if (lit > 0.25) col = mix(uLeaf, uGrass, 0.5);
+        if (lit > 0.62) col = mix(uLeaf, uGrass, 0.85);
+        if (l > rr - 2.0 * uPix * (1.0 + k) && dot(o / max(l, 1.0), vec2(0.6, 0.8)) > 0.1) col = uLeaf2;
+      }
+    }
+    // los juncos: tallos que se mecen, con su espiga
+    for (int j = 0; j < 2; j++) {
+      vec4 r = uReeds[j];
+      if (r.z <= 0.0 || abs(c.x - r.x) > r.z * 0.5 + 6.0 * k || c.y > r.y + r.z * 0.18 + 2.0 || c.y < r.y - r.z * 0.18 - r.w - 2.0) continue;
+      for (int i = 0; i < 9; i++) {
+        float fi = float(i) + float(j) * 10.0;
+        float bx = r.x + (hash(vec2(fi, 1.0)) - 0.5) * r.z;
+        float by = r.y + (hash(vec2(fi, 2.0)) - 0.5) * r.z * 0.35;
+        float hh = r.w * (0.55 + 0.45 * hash(vec2(fi, 3.0)));
+        float t = clamp((by - c.y) / hh, 0.0, 1.0);
+        float sx = bx + sin(uTime * 1.3 + fi) * 2.0 * k * t * t;
+        if (c.y <= by && c.y >= by - hh && abs(c.x - sx) < 0.6 * uPix + 0.25) col = mix(uLeaf2, uLeaf, 0.25 + 0.5 * t);
+        vec2 eo = (c - vec2(sx, by - hh + 4.5 * k)) / vec2(1.4 * k + 0.6 * uPix, 4.5 * k);
+        if (hash(vec2(fi, 4.0)) > 0.3 && dot(eo, eo) < 1.0) col = mix(uWood, uInk, eo.x > 0.2 ? 0.25 : 0.0);
+      }
+    }
+    // la sombra de la mano y de la caña, en el agua (o en la hierba)
+    if (uHandSh.w > 0.0) {
+      if (length((c - uHandSh.xy) / vec2(1.0, 0.62)) < uHandSh.z) col = mix(col, uDark, 0.24 * uHandSh.w);
+      if (seg(c, uRodSh.xy, uRodSh.zw) < (0.9 * uPix + 0.6 * k)) col = mix(col, uDark, 0.2 * uHandSh.w);
+    }
+    // la sombra del corcho colgando
+    if (uBobSh.z > 0.0 && length((c - uBobSh.xy) / vec2(1.0, 0.55)) < uBob.z * 0.95) col = mix(col, uDark, 0.32 * uBobSh.z);
     // el sedal: de la punta de la caña al corcho
-    for (int i = 0; i < ${LINE_N - 1}; i++) {
+    if (c.x > uLineBox.x && c.y > uLineBox.y && c.x < uLineBox.z && c.y < uLineBox.w) for (int i = 0; i < ${LINE_N - 1}; i++) {
       if (float(i) >= uLineN - 1.0) break;
-      if (seg(c, uLine[i], uLine[i + 1]) < 0.55 * uPix + 0.1) col = uLineHot > 0.5 ? uAccent : mix(uFoam, uSun, 0.2);
+      if (seg(c, uLine[i], uLine[i + 1]) < 0.55 * uPix + 0.1) col = uLineHot > 0.5 ? uFloat : mix(uFoam, uSun, 0.15);
     }
-    // el corcho: arriba rojo, abajo claro, con borde de tinta y su palito; en el agua se le ve solo lo de arriba (y se
-    // hunde: uBob.w)
+    // el corcho: arriba rojo y abajo claro, con borde de tinta y su palito. En el agua se le ve lo de arriba, con un
+    // aro de espuma (y se hunde: uBob.w); hundido del todo, se le adivina debajo
     if (uBob.z > 0.0) {
-      vec2 d = c - uBob.xy;
-      float r = uBob.z;
-      float wl = uBobAir > 0.5 ? 1e9 : uBob.y + r * mix(0.3, -1.6, uBob.w);
+      vec2 o = c - uBob.xy;
+      float r = uBob.z, q = length(o);
+      float wl = uBobAir > 0.5 ? 1e9 : uBob.y + r * mix(0.25, -1.75, uBob.w);
       if (c.y < wl) {
-        float q = length(d);
-        if (q < r) col = q > r - 1.2 * uPix ? uInk : (d.y < -0.1 * r ? uAccent : uFoam);
-        if (abs(d.x) < 0.6 * uPix && d.y < -r + 0.5 && d.y > -r * 1.9) col = uInk;
+        if (q < r) col = q > r - 1.1 * uPix ? uInk : (o.y < -0.08 * r ? uFloat : uFoam);
+        if (q < r * 0.5 && o.y < -0.25 * r && o.x < -r * 0.05 && o.x > -r * 0.55) col = mix(uFloat, uFoam, 0.55);
+        if (abs(o.x) < 0.55 * uPix && o.y < -r + 0.5 && o.y > -r * 1.8) col = uInk;
+      } else if (uBobAir < 0.5 && q < r) col = mix(col, uDark, 0.3);
+      if (uBobAir < 0.5) {
+        vec2 w = (c - vec2(uBob.x, wl)) * vec2(1.0, 2.6);
+        if (abs(length(w) - r * 1.2) < 0.9 * uPix) col = mix(col, uFoam, 0.7);
       }
     }
     // gotas que salpican
     for (int i = 0; i < ${MAX_DROP}; i++) {
       vec4 g = uDrop[i];
       if (g.w <= 0.0) continue;
-      vec2 d = abs(c - g.xy);
-      if (max(d.x, d.y) < g.z) col = uFoam;
+      vec2 dd = abs(c - g.xy);
+      if (max(dd.x, dd.y) < g.z) col = uFoam;
     }
-    // detrás de la ficha de lo que acabas de pescar, la playa se oscurece
-    col = mix(col, uDark, uDim * 0.62);
+    // detrás de la ficha de lo que acabas de pescar, el laguito se oscurece
+    col = mix(col, uDark, uDim * 0.55);
     gl_FragColor = vec4(col, 1.0);
   }
 `;
 
-type Phase = 'arrive' | 'idle' | 'cast' | 'fly' | 'wait' | 'bite' | 'reel' | 'retrieve' | 'catch' | 'show' | 'store';
+type Phase = 'idle' | 'lower' | 'wait' | 'bite' | 'hooked' | 'raise' | 'catch' | 'show' | 'store';
 type Pt = { x: number; y: number };
-/** Una sombra en el agua: kind 0 = un pez · 1 = la raya · 2 = algo redondo (el pulpo, el cangrejo, el pez globo) */
-type Shadow = { x: number; y: number; len: number; base: number; ang: number; vx: number; vy: number; wan: number; seed: number; alpha: number; flee: number; kind: number };
+/** Una sombra: lo que es, cómo es y qué hace (pasea, se acerca, mordisquea, huye o está enganchada) */
+type Swimmer = {
+  id: CatchId; level: Level; treasure: boolean; shape: number; seed: number; len: number;
+  x: number; y: number; ang: number; wan: number; turnT: number; cruise: number;
+  alpha: number; on: boolean; life: number; respawn: number;
+  state: 'wander' | 'approach' | 'nibble' | 'flee' | 'hooked';
+  hes: number; hesAt: number; hesT: number; nib: number; last: boolean; windT: number;
+  step: 'pause' | 'lunge' | 'back'; st: number; stT: number; dist: number; from: number; anchor: Pt;
+};
 
 const cssColor = (name: string, fallback: string) => {
   const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
   return new THREE.Color(v).convertLinearToSRGB();
 };
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+const rndInt = ([a, b]: [number, number]) => Math.floor(rnd(a, b + 0.999));
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 const ease = (k: number) => { const c = clamp(k, 0, 1); return c * c * (3 - 2 * c); };
 const easeOutBack = (k: number) => { const c = 1.7; return 1 + (c + 1) * (k - 1) ** 3 + c * (k - 1) ** 2; };
+/** La diferencia entre dos ángulos (−π → π) */
+const angDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+/** Gira a hacia b, como mucho max */
+const turnTo = (a: number, b: number, max: number) => a - clamp(angDiff(a, b), -max, max);
+/** El borde del laguito: el mismo que el del shader (wob / depth) */
+const wob = (a: number) => 0.055 * Math.sin(3 * a + 1.1) + 0.035 * Math.sin(5 * a + 2.3) + 0.02 * Math.sin(9 * a + 0.4);
 
 export function startRiver(o: Opts) {
   const { canvas, reduced } = o;
@@ -363,22 +355,26 @@ export function startRiver(o: Opts) {
   renderer.autoClear = false;
   renderer.setClearColor(0x000000, 0);
 
-  // ── El paisaje ──
-  const rip = Array.from({ length: MAX_RIP }, () => new THREE.Vector4(0, 0, 0, 0));
-  const drop = Array.from({ length: MAX_DROP }, () => new THREE.Vector4(0, 0, 0, 0));
-  const fishU = Array.from({ length: MAX_FISH }, () => new THREE.Vector4(0, 0, 0, 0));
+  // ── El laguito ──
+  const v4 = (n: number) => Array.from({ length: n }, () => new THREE.Vector4(0, 0, 0, 0));
+  const rip = v4(MAX_RIP), drop = v4(MAX_DROP), fishU = v4(MAX_FISH), padU = v4(MAX_PADS), treeU = v4(MAX_TREES), rockU = v4(MAX_ROCKS), reedU = v4(2);
   const lineU = Array.from({ length: LINE_N }, () => new THREE.Vector2(0, 0));
   const u = {
-    uRes: { value: new THREE.Vector2(2, 2) }, uTime: { value: 0 }, uPix: { value: 2 }, uHz: { value: 200 },
-    uDim: { value: 0 }, uBobAir: { value: 1 }, uLineN: { value: 0 }, uLineHot: { value: 0 }, uNarrow: { value: 0 },
-    uPier: { value: new THREE.Vector4(0, 0, 0, 0) }, uPierY: { value: 500 }, uShoreS: { value: new THREE.Vector2(800, 300) },
-    uSky: { value: cssColor('--river-sky', '#24306e') }, uDusk: { value: cssColor('--river-dusk', '#c4618f') }, uHaze: { value: cssColor('--river-haze', '#f39a62') },
-    uSun: { value: cssColor('--river-sun', '#ffe2a0') }, uDeep: { value: cssColor('--river-deep', '#2c3780') }, uSea: { value: cssColor('--river-sea', '#2f5ea8') },
-    uTurq: { value: cssColor('--river-light', '#2a8aa6') }, uDark: { value: cssColor('--river-dark', '#141a3f') }, uSand: { value: cssColor('--river-sand', '#eab88a') },
-    uWet: { value: cssColor('--river-wet', '#b8876a') }, uWood: { value: cssColor('--river-wood', '#7a4a2e') },
-    uFoam: { value: cssColor('--paper', '#fbfaf7') }, uAccent: { value: cssColor('--river-float', '#ef5a3c') }, uInk: { value: cssColor('--river-dark', '#141a3f') },
-    uBob: { value: new THREE.Vector4(0, 0, 0, 0) },
+    uRes: { value: new THREE.Vector2(2, 2) }, uTime: { value: 0 }, uPix: { value: 2 }, uDim: { value: 0 }, uK: { value: 1 },
+    uBobAir: { value: 1 }, uLineN: { value: 0 }, uLineHot: { value: 0 },
+    uPond: { value: new THREE.Vector4(0, 0, 1, 1) }, uBands: { value: new THREE.Vector3(5, 20, 60) },
+    uGrass: { value: cssColor('--river-grass', '#8fcf6e') }, uGrass2: { value: cssColor('--river-grass2', '#74bb5e') },
+    uLeaf: { value: cssColor('--river-leaf', '#3f8f4e') }, uLeaf2: { value: cssColor('--river-leaf2', '#2b6a3e') },
+    uMud: { value: cssColor('--river-mud', '#cdb57c') }, uShallow: { value: cssColor('--river-light', '#5fc6d4') },
+    uWater: { value: cssColor('--river-sea', '#3f9fd0') }, uDeep: { value: cssColor('--river-deep', '#2d74b3') },
+    uDark: { value: cssColor('--river-dark', '#16324a') }, uFoam: { value: cssColor('--paper', '#fbfaf7') },
+    uFloat: { value: cssColor('--river-float', '#ef5a3c') }, uInk: { value: cssColor('--river-dark', '#16324a') },
+    uPink: { value: cssColor('--river-pink', '#f28fb8') }, uSun: { value: cssColor('--river-sun', '#ffe07a') },
+    uStone: { value: cssColor('--river-stone', '#a3a59c') }, uWood: { value: cssColor('--river-wood', '#7a4a2e') },
+    uBob: { value: new THREE.Vector4(0, 0, 0, 0) }, uBobSh: { value: new THREE.Vector3(0, 0, 0) },
+    uHandSh: { value: new THREE.Vector4(0, 0, 0, 0) }, uRodSh: { value: new THREE.Vector4(0, 0, 0, 0) }, uLineBox: { value: new THREE.Vector4(0, 0, 0, 0) },
     uFish: { value: fishU }, uFishA: { value: new Array(MAX_FISH).fill(0) }, uFishK: { value: new Array(MAX_FISH).fill(0) },
+    uPads: { value: padU }, uTrees: { value: treeU }, uRocks: { value: rockU }, uReeds: { value: reedU },
     uRip: { value: rip }, uDrop: { value: drop }, uLine: { value: lineU },
   };
   const bgScene = new THREE.Scene();
@@ -391,464 +387,412 @@ export function startRiver(o: Opts) {
   const camera = new THREE.OrthographicCamera(0, 1, 0, -1, -2000, 2000);
   const cel = createCel(renderer);
   const fx = { sil: 0, dissolve: 0 };
-  // las medidas del paisaje (px de pantalla): el horizonte, el muelle (sus bordes cerca, abajo del todo, y lejos, en su
-  // punta) y la arena (dónde empieza por la izquierda y dónde acaba abajo)
-  let W = 1, H = 1, PIX = 2, hz = 200;
-  const pier = { nl: 0, nr: 0, fl: 0, fr: 0, y: 0 }, sand = { y: 0, x: 0 };
 
-  /** Lo cerca que está un punto del agua: 0 = en el horizonte · 1 = abajo del todo */
-  const persp = (y: number) => clamp((y - hz) / Math.max(1, H - hz), 0, 1);
-  /** Lo que mide algo en el agua según lo lejos que está (el corcho, las gotas, las ondas) */
-  const near = (y: number) => 0.5 + 0.5 * persp(y);
-  /** El borde izquierdo del muelle a la altura y (más allá de su punta, fuera de la pantalla) */
-  const pierLeft = (y: number) => (y < pier.y ? W * 2 : lerp(pier.fl, pier.nl, (y - pier.y) / Math.max(1, H - pier.y)));
-  /** Hasta dónde llega la arena a la altura y */
-  const sandRight = (y: number) => (y < sand.y ? -1 : (sand.x * (y - sand.y)) / Math.max(1, H - sand.y));
+  // ── La mano con la caña (el cursor) ──
+  const hand = createHand(renderer, reduced);
+
+  // ── Las medidas: el laguito (centro y radios), lo que mide todo (K) y dónde van los nenúfares, las piedras… ──
+  let W = 1, H = 1, PIX = 2, K = 1;
+  const P = { cx: 0, cy: 0, rx: 1, ry: 1 };
+  type Pad = { x: number; y: number; r: number };
+  const pads: Pad[] = [];
+  /** Lo que hay desde el borde del laguito hacia dentro (px; en la hierba, negativo) */
+  const depth = (x: number, y: number) => {
+    const qx = (x - P.cx) / P.rx, qy = (y - P.cy) / P.ry, r = Math.hypot(qx, qy);
+    return ((1 + wob(Math.atan2(qy, qx)) - r) * Math.hypot(x - P.cx, y - P.cy)) / Math.max(r, 1e-3);
+  };
+  /** Lo hondo que es (0 = en el borde · 1 = en medio del todo) */
+  const deepness = (x: number, y: number) => {
+    const qx = (x - P.cx) / P.rx, qy = (y - P.cy) / P.ry;
+    return 1 - Math.hypot(qx, qy) / (1 + wob(Math.atan2(qy, qx)));
+  };
+  /** Un punto del borde (a = ángulo; f = 1 en el borde, menos hacia dentro) */
+  const rim = (a: number, f: number): Pt => ({ x: P.cx + Math.cos(a) * P.rx * (1 + wob(a)) * f, y: P.cy + Math.sin(a) * P.ry * (1 + wob(a)) * f });
+  const onPad = (x: number, y: number, m = 0) => pads.some((p) => Math.hypot(x - p.x, (y - p.y) * 1.25) < p.r + m);
+  /** El punto del agua más cercano (si está fuera, hacia el centro hasta que haya esto de agua) */
+  const toWater = (x: number, y: number, m: number): Pt => {
+    if (depth(x, y) >= m) return { x, y };
+    let a = 0, b = 1;
+    for (let i = 0; i < 16; i++) { const t = (a + b) / 2; if (depth(lerp(x, P.cx, t), lerp(y, P.cy, t)) >= m) b = t; else a = t; }
+    return { x: lerp(x, P.cx, b), y: lerp(y, P.cy, b) };
+  };
+  /** Un sitio al azar en el agua (lejos del borde, de lo hondo que se pida y lejos del corcho si está en el agua) */
+  const spot = (margin: number, minDeep = 0, away?: Pt | null): Pt => {
+    let best: Pt = { x: P.cx, y: P.cy };
+    for (let i = 0; i < 40; i++) {
+      const a = rnd(0, Math.PI * 2), r = Math.sqrt(Math.random());
+      const x = P.cx + Math.cos(a) * P.rx * r, y = P.cy + Math.sin(a) * P.ry * r;
+      if (depth(x, y) < margin || deepness(x, y) < minDeep) continue;
+      best = { x, y };
+      if (!away || Math.hypot(x - away.x, y - away.y) > 140 * K) break;
+    }
+    return best;
+  };
 
   const resize = () => {
     const nar = narrow.matches;
-    PIX = nar ? 1 : 2;
+    PIX = nar ? 1 : 2; K = nar ? SMALL : 1;
     W = canvas.clientWidth || innerWidth; H = canvas.clientHeight || innerHeight;
     const w = Math.max(2, Math.ceil(W / PIX)), h = Math.max(2, Math.ceil(H / PIX));
     renderer.setSize(w, h, false);
     cel.setSize(w, h);
-    hz = Math.round(H * (nar ? 0.3 : 0.34));
-    Object.assign(pier, nar
-      ? { nl: W * 0.6, nr: W * 1.1, fl: W * 0.66, fr: W * 0.77, y: Math.round(hz + (H - hz) * 0.42) }
-      : { nl: W * 0.7, nr: W * 1.06, fl: W * 0.6, fr: W * 0.67, y: Math.round(hz + (H - hz) * 0.3) });
-    Object.assign(sand, nar ? { y: Math.round(H * 0.84), x: W * 0.3 } : { y: Math.round(hz + (H - hz) * 0.6), x: W * 0.36 });
-    u.uRes.value.set(w, h); u.uPix.value = PIX; u.uNarrow.value = nar ? 1 : 0; u.uHz.value = hz;
-    u.uPier.value.set(pier.nl, pier.nr, pier.fl, pier.fr); u.uPierY.value = pier.y; u.uShoreS.value.set(sand.y, sand.x);
+    hand.setSize(W, H, w, h, nar);
+    // el laguito: casi toda la pantalla (arriba, el botón de volver y el cuaderno; abajo, los bocadillos)
+    if (nar) Object.assign(P, { cx: W * 0.5, cy: H * 0.47, rx: W * 0.44, ry: H * 0.3 });
+    else Object.assign(P, { cx: W * 0.5, cy: H * 0.53, rx: Math.min(W * 0.38, 620), ry: Math.min(H * 0.33, 340) });
+    const minR = Math.min(P.rx, P.ry);
+    u.uRes.value.set(w, h); u.uPix.value = PIX; u.uK.value = K;
+    u.uPond.value.set(P.cx, P.cy, P.rx, P.ry);
+    u.uBands.value.set(5 * K, Math.max(16 * K, minR * 0.14), minR * 0.42);
+    // los nenúfares (ángulo, lo cerca del borde, tamaño), las piedras y los juncos, en el borde; los árboles, en las esquinas
+    pads.length = 0;
+    const PADS: [number, number, number][] = [[0.75, 0.8, 1], [2.25, 0.78, 0.85], [3.6, 0.82, 1.1], [4.45, 0.8, 0.9], [5.55, 0.79, 1], [1.5, 0.84, 0.75]];
+    PADS.forEach(([a, f, s], i) => {
+      if (nar && i >= 4) { padU[i].set(0, 0, 0, 0); return; }
+      const p = rim(a, f), r = BASE * 0.42 * s * K;
+      pads.push({ x: p.x, y: p.y, r });
+      padU[i].set(p.x, p.y, r, a * 2.1 + i);
+    });
+    [[1.95, 1.1], [3.05, 0.9], [5.15, 1.25], [0.2, 0.8], [4.0, 1]].forEach(([a, s], i) => {
+      const p = rim(a, 1.0);
+      rockU[i].set(p.x, p.y, 11 * K * s, i * 1.7);
+    });
+    [[3.3, 1], [5.95, 0.85]].forEach(([a, s], i) => {
+      const p = rim(a, 1.01);
+      reedU[i].set(p.x, p.y, 40 * K * s, 46 * K * s);
+    });
+    const TREES: [number, number, number][] = nar
+      ? [[0.02, 0.05, 0.27], [1.0, 0.13, 0.2], [0.0, 0.97, 0.22], [0, 0, 0]]
+      : [[0.04, 0.1, 0.19], [0.965, 0.08, 0.16], [0.03, 0.94, 0.15], [0.985, 0.98, 0.12]];
+    TREES.forEach(([x, y, r], i) => treeU[i].set(x * W, y * H, r * (nar ? W : H), i * 2.3 + 0.7));
     camera.right = W; camera.bottom = -H; camera.updateProjectionMatrix();
+    // lo que nadaba, de vuelta al agua (si se ha quedado fuera)
+    for (const s of swimmers) { const p = toWater(s.x, s.y, s.len * 0.6 + 12 * K); s.x = p.x; s.y = p.y; s.len = sizeOf(s.id); }
+    if (!ptr.has) hand.to(P.cx - P.rx * 0.12, P.cy - P.ry * 0.1, true); // hasta que muevas el ratón: en medio del laguito
     if (g.phase === 'show') { const at = o.showAt?.(); if (at) g.show = at; } // la ficha se ha movido: el marco, con ella
-    else if (g.phase !== 'arrive' && g.phase !== 'idle') reset(); // al cambiar de tamaño, vuelta a empezar
+    else if (g.phase !== 'idle' && g.phase !== 'catch' && g.phase !== 'store') reelIn(true); // al cambiar de tamaño, se recoge
   };
 
   // ── El estado del juego ──
   const g = {
-    phase: 'arrive' as Phase, t: 0, castT: -1,
-    target: { x: 0, y: 0 } as Pt, from: { x: 0, y: 0 } as Pt, bob: { x: 0, y: 0 } as Pt, air: true, sub: 0,
-    id: null as CatchId | null, waitFor: 0, nibbles: [] as number[], hook: { x: 0, y: 0 } as Pt, wig: 0, splashT: 0,
-    isNew: false, model: null as CatchModel | null, born: 0, show: { x: 0, y: 0, size: 100 }, flyFrom: { x: 0, y: 0 } as Pt,
-    lost: false, // se ha escapado: mientras recoge, cara de fastidio
+    phase: 'idle' as Phase, t: 0,
+    F: { x: 0, y: 0 } as Pt, from: { x: 0, y: 0 } as Pt, air: true, sub: 0, fs: 0, still: 0, wake: 0, at: { x: 0, y: 0 } as Pt,
+    id: null as CatchId | null, isNew: false, model: null as CatchModel | null, born: 0,
+    show: { x: 0, y: 0, size: 100 }, flyFrom: { x: 0, y: 0 } as Pt,
   };
-  // la barra (el minijuego): dónde está lo enganchado (fish, su velocidad fv y a dónde va ft; cuándo cambia de idea), la
-  // barra verde (bar = su borde de abajo, bv = su velocidad, bh = lo que mide), la línea (prog) y lo de los especiales
-  const mg = {
-    fish: 0.3, fv: 0, ft: 0.3, next: 0, stiff: 1, bar: 0, bv: 0, bh: 0.3, prog: START, inside: false,
-    spT: 0, spOn: 0, warn: 0, hidden: 0, puff: 0, ink: 0, inkY: 0.5, bumped: 0, rewound: false, menace: 0, note: 0, pop: 0, lastGood: false,
-  };
-  let pressing = false;
-  let first = true, tip: Pt | null = null, lastTipT = 0, blockUntil = 0;
+  let eng: Swimmer | null = null; // lo que se está acercando, picando o enganchado
+  let first = true, blockUntil = 0, time = 0, shinyT = 0, appear = Math.max(0.01, o.delay ?? 0.4);
   const said = new Map<LineKey, number>();
-  /** Una frase de la mascota, pero no la misma muy seguido */
+  /** Una frase, pero no la misma muy seguido (once: solo la primera vez) */
   const line = (k: LineKey, once = false) => {
     const last = said.get(k);
-    if (last !== undefined && (once || performance.now() - last < 15000)) return;
+    if (last !== undefined && (once || performance.now() - last < 12000)) return;
     said.set(k, performance.now());
     o.line(k);
   };
   const go = (p: Phase) => { g.phase = p; g.t = 0; };
 
-  // ── Ondas, gotas y sombras ──
+  // ── Ondas y gotas ──
   type Ripple = { x: number; y: number; r: number; v: number; a: number; fade: number };
   const ripples: Ripple[] = [];
-  const ripple = (x: number, y: number, v = 34, fade = 1.1, r = 2) => {
+  const ripple = (x: number, y: number, v = 30, fade = 1.1, r = 2) => {
     if (ripples.length >= MAX_RIP) ripples.shift();
-    const k = near(y);
-    ripples.push({ x, y, r: r * k, v: v * k, a: 1, fade });
+    ripples.push({ x, y, r: r * K, v: v * K, a: 1, fade });
   };
-  type Drop = { x: number; y: number; vx: number; vy: number; s: number; life: number };
+  type Drop = { x: number; y: number; vx: number; vy: number; s: number; life: number; fall: boolean };
   const drops: Drop[] = [];
   const splash = (x: number, y: number, n: number, power = 1) => {
-    if (reduced) { ripple(x, y, 40, 1); return; }
-    const k = near(y);
+    if (reduced) { ripple(x, y, 36, 1); return; }
     for (let i = 0; i < n; i++) {
       if (drops.length >= MAX_DROP) drops.shift();
-      drops.push({ x: x + rnd(-8, 8) * k, y, vx: rnd(-140, 140) * power * k, vy: -rnd(160, 340) * power * k, s: rnd(1, 2) * (PIX > 1 ? 1.4 : 1.2), life: 1 });
+      drops.push({ x: x + rnd(-6, 6) * K, y, vx: rnd(-110, 110) * power * K, vy: -rnd(140, 300) * power * K, s: rnd(1, 2) * (PIX > 1 ? 1.4 : 1.2), life: 1, fall: true });
     }
   };
-  const shadows: Shadow[] = [];
-  const AMBIENT = narrow.matches ? 2 : 3;
-  for (let i = 0; i < AMBIENT; i++) {
-    const seed = Math.random(), base = 70 + 40 * seed;
-    shadows.push({ x: rnd(0.2, 0.5) * innerWidth, y: rnd(0.5, 0.7) * innerHeight, len: base, base, ang: 0, vx: 0, vy: 0, wan: Math.random() * 6, seed, alpha: 0.75, flee: 0, kind: i === 2 ? 1 : 0 });
-  }
-  /** La sombra de lo que va a picar (la última; con alfa 0 si no hay) */
-  const biter: Shadow = { x: 0, y: 0, len: 90, base: 90, ang: 0, vx: 0, vy: 0, wan: 0, seed: 0.5, alpha: 0, flee: 0, kind: 0 };
-  shadows.push(biter);
-  const scareAll = (x: number, y: number, r = 220) => {
-    for (const s of shadows) if (s !== biter && Math.hypot(s.x - x, s.y - y) < r) { s.flee = 1; s.wan = Math.atan2(s.y - y, s.x - x); }
+  /** Destellos quietos (un tesoro que tintinea, lo celebra…) */
+  const sparkle = (x: number, y: number, n: number, r = 14) => {
+    if (reduced) return;
+    for (let i = 0; i < n; i++) {
+      if (drops.length >= MAX_DROP) drops.shift();
+      drops.push({ x: x + rnd(-r, r) * K, y: y + rnd(-r, r) * 0.6 * K, vx: 0, vy: -rnd(8, 20) * K, s: PIX > 1 ? 1.2 : 1, life: rnd(0.3, 0.6), fall: false });
+    }
   };
 
-  // ── Dónde se puede lanzar y a dónde se acerca lo que pica ──
-  /** Un punto del agua (ni en la arena, ni en el muelle, ni encima de la mascota) */
-  const water = (p: Pt): Pt => {
-    let y = clamp(p.y, hz + (H - hz) * 0.08, H - 30);
-    let x = clamp(p.x, Math.max(W * 0.04, sandRight(y) + 40 * near(y)), pierLeft(y) - 30 * near(y));
-    const fig = document.querySelector('.g-figure')?.getBoundingClientRect();
-    if (fig && fig.width && x > fig.left - 30 && x < fig.right + 30 && y > fig.top - 40) { y = Math.min(y, fig.top - 40); x = Math.min(x, fig.left - 60); }
-    return { x: Math.max(W * 0.04, x), y };
+  // ── Las sombras ──
+  const swimmers: Swimmer[] = [];
+  const sizeOf = (id: CatchId) => BASE * K * LEVEL[CATCHES[id].level].size * (CATCHES[id].size ?? 1);
+  /** Hasta dónde llega lo que pica para morder el corcho (su cabeza; un tesoro, justo debajo) */
+  const touchOf = (s: Swimmer) => (s.treasure ? 0 : s.shape === SHAPES.round ? s.len * 0.27 : s.shape === SHAPES.ray ? s.len * 0.34 : s.len * 0.5) + 2 * K;
+  /** Una sombra nueva (o la misma, otra vez: otra cosa en otro sitio) */
+  const spawn = (s?: Swimmer): Swimmer => {
+    const nar = narrow.matches;
+    const others = swimmers.filter((x) => x !== s && (x.on || x.alpha > 0));
+    const nT = others.filter((x) => x.treasure).length;
+    const id = pickCatch(o.got(), true, (k) => others.some((x) => x.id === k) || (CATCHES[k].kind === 'treasure' && nT >= TREASURES[nar ? 'narrow' : 'wide']));
+    const def = CATCHES[id], len = sizeOf(id);
+    const treasure = def.kind === 'treasure';
+    let at = spot(len * 0.6 + 14 * K, def.deep ? 0.55 : 0, g.air ? null : g.F);
+    if (treasure) for (let i = 0; i < 6 && onPad(at.x, at.y, len * 0.5); i++) at = spot(len * 0.6 + 14 * K, 0, g.air ? null : g.F);
+    const n: Swimmer = s ?? ({} as Swimmer);
+    Object.assign(n, {
+      id, level: def.level, treasure, shape: SHAPES[def.shape], seed: Math.random(), len,
+      x: at.x, y: at.y, ang: rnd(0, Math.PI * 2), wan: 0, turnT: 0, cruise: rnd(0.6, 1),
+      alpha: 0, on: true, life: rnd(24, 48), respawn: 0, state: 'wander',
+      hes: 0, hesAt: 0, hesT: 0, nib: 0, last: false, windT: 0, step: 'pause', st: 0, stT: 0, dist: 0, from: 0, anchor: { x: 0, y: 0 },
+    } satisfies Swimmer);
+    n.wan = n.ang;
+    return n;
   };
-  /** Donde acaba lo que recoges: junto al muelle, abajo, bajo la punta de la caña */
-  const landing = (): Pt => {
-    const y = H - (H - hz) * 0.14;
-    const t = tip ?? fallbackTip();
-    return { x: clamp(Math.min(t.x - W * 0.04, pierLeft(y) - 36), Math.max(W * 0.08, sandRight(y) + 30), W * 0.94), y };
-  };
-  const fallbackTip = (): Pt => {
-    const r = document.querySelector('.g-figure')?.getBoundingClientRect();
-    return r && r.width ? { x: r.left + r.width * 0.05, y: r.top + r.height * 0.1 } : { x: W * 0.7, y: H * 0.5 };
+  /** Se va (y al rato sale otra cosa en otro sitio) */
+  const leave = (s: Swimmer, flee: boolean, from?: Pt) => {
+    if (eng === s) eng = null;
+    s.on = false; s.respawn = rnd(2.5, 5);
+    if (flee && !s.treasure) {
+      s.state = 'flee';
+      s.ang = s.wan = from ? Math.atan2(s.y - from.y, s.x - from.x) + rnd(-0.4, 0.4) : s.ang + Math.PI;
+    } else s.state = 'wander';
   };
 
-  // ── Lanzar y picar ──
-  const cast = (at: Pt) => {
-    g.target = water(at);
-    go('cast'); g.castT = 0;
-    g.id = null;
-    if (first) { first = false; o.onFirstCast(); }
-  };
-  /** Lo suelta: el corcho sale de la punta de la caña hacia el sitio */
-  const release = () => {
-    g.from = tip ?? fallbackTip();
-    g.bob = { ...g.from }; g.air = true; g.sub = 0;
-    go('fly');
-    sfx.whoosh();
+  // ── Lanzar, esperar, picar ──
+  /** El corcho, a donde apuntas: si es agua (y no un nenúfar), la caña baja; si no, "ahí no" */
+  const cast = () => {
+    const G = hand.ground;
+    if (depth(G.x, G.y) < 10 * K || onPad(G.x, G.y, 3 * K)) { hand.shake(); return; }
+    g.at = { ...G };
+    g.from = { ...g.F };
+    hand.lower(true);
+    go('lower');
+    if (!reduced) sfx.whoosh();
   };
   const land = () => {
-    g.air = false; g.sub = 0;
-    ripple(g.bob.x, g.bob.y, 40, 1.2); ripple(g.bob.x, g.bob.y, 22, 0.9);
-    splash(g.bob.x, g.bob.y, 5, 0.5);
+    g.F = { ...g.at }; g.air = false; g.sub = 0.3; g.still = 0; g.wake = 0;
+    ripple(g.F.x, g.F.y, 34, 1.2); ripple(g.F.x, g.F.y, 20, 0.9);
+    splash(g.F.x, g.F.y, 4, 0.45);
     sfx.plop();
-    scareAll(g.bob.x, g.bob.y);
-    // qué va a picar: mar adentro (lo más cerca del horizonte) puede salir el siluro
-    g.id = pickCatch(o.got(), persp(g.bob.y) < DEEP);
-    const def = CATCHES[g.id];
-    g.waitFor = rnd(WAIT[0], WAIT[1]) * (def.deep ? 1.25 : 1);
-    g.nibbles = def.kind === 'fish' ? Array.from({ length: Math.floor(rnd(0, 2.99)) }, () => rnd(0.9, g.waitFor - 0.4)).sort((a, b) => a - b) : [];
-    if (def.kind === 'fish') { // su sombra llega de lejos, por un lado
-      const a = rnd(0, Math.PI * 2), d = (160 + 60 * def.size) * near(g.bob.y);
-      const base = 80 * def.size;
-      Object.assign(biter, { x: g.bob.x + Math.cos(a) * d, y: clamp(g.bob.y + Math.sin(a) * d * 0.4, hz + 10, H - 30), base, len: base * (0.3 + 0.7 * persp(g.bob.y)), alpha: 0, flee: 0, kind: def.shadow ?? 0 });
+    // si le cae encima a algo que nada, se asusta
+    let spooked = false;
+    for (const s of swimmers) {
+      if (s.treasure || !s.on || s.alpha < 0.3) continue;
+      if (Math.hypot(s.x - g.F.x, s.y - g.F.y) < s.len * 0.45 + 8 * K) { leave(s, true, g.F); spooked = true; }
     }
     go('wait');
-    line('wait', true);
+    if (first) { first = false; o.onFirstCast(); line('wait', true); }
+    else if (spooked) line('spooked', true);
   };
-  const scareBiter = () => { biter.flee = 1; biter.wan = Math.atan2(biter.y - g.bob.y, biter.x - g.bob.x); };
-  const bite = () => {
+  /** Recoge el sedal: el corcho vuelve a colgar de la punta */
+  const reelIn = (quiet = false) => {
+    if (eng) { if (eng.state === 'approach' || eng.treasure) eng.state = 'wander'; else leave(eng, true, g.F); eng = null; }
+    hand.lower(false); hand.bend(0); hand.reel(false);
+    o.bang.classList.remove('on');
+    g.from = { ...g.F };
+    go('raise');
+    if (!quiet) sfx.reel();
+  };
+  /** Cuánto falta para que pique de verdad (para dejar adelantarse un pelín); si aún faltan mordisquitos, nada */
+  const toBite = (s: Swimmer) => {
+    if (s.state !== 'nibble' || s.nib > 0) return Infinity;
+    const lunge = 0.12;
+    if (s.step === 'back') return s.stT - s.st + s.windT + lunge;
+    if (s.step === 'pause') return s.last ? s.stT - s.st + lunge : Infinity;
+    return s.last ? s.stT - s.st : Infinity;
+  };
+  const nibble = (s: Swimmer) => {
+    s.nib--;
+    g.sub = 0.62;
+    ripple(g.F.x, g.F.y, 24, 0.9);
+    if (s.treasure) { sparkle(s.x, s.y, 4, s.len * 0.4); sfx.tink(); } else sfx.nibble();
+    hand.bend(0.16); setTimeout(() => { if (g.phase === 'wait') hand.bend(0); }, 120);
+  };
+  const bite = (s: Swimmer) => {
     go('bite');
-    ripple(g.bob.x, g.bob.y, 55, 1.3); ripple(g.bob.x, g.bob.y, 30, 1);
-    splash(g.bob.x, g.bob.y, 6, 0.6);
+    g.sub = 1;
+    ripple(g.F.x, g.F.y, 50, 1.2); ripple(g.F.x, g.F.y, 28, 1);
+    splash(g.F.x, g.F.y, 6, 0.6);
+    if (s.treasure) sparkle(s.x, s.y, 6, s.len * 0.5);
     sfx.bite();
+    hand.bend(0.45);
   };
-
-  // ── La barra (el minijuego) ──
-  const gaugeEls = {
-    track: o.gauge.querySelector<HTMLElement>('[data-track]')!, zone: o.gauge.querySelector<HTMLElement>('[data-zone]')!,
-    icon: o.gauge.querySelector<HTMLElement>('[data-icon]')!, fill: o.gauge.querySelector<HTMLElement>('[data-fill]')!,
-    ink: o.gauge.querySelector<HTMLElement>('[data-ink]')!, lvl: o.gauge.querySelector<HTMLElement>('[data-lvl]')!,
-  };
-  const lv = () => LEVEL[CATCHES[g.id!].level];
-  /** ¡Enganchado! Empieza la barra */
+  /** ¡Enganchado! Un tirón y a recogerlo */
   const hook = () => {
-    const def = CATCHES[g.id!], L = lv();
-    g.hook = { ...g.bob }; g.wig = 0; g.splashT = 0;
-    Object.assign(mg, {
-      fish: rnd(0.2, 0.45), fv: 0, ft: rnd(0.3, 0.7), next: 0.6, stiff: 1, bar: 0, bv: 0, bh: L.bar + (reduced ? CALM_BAR : 0), prog: START,
-      inside: false, spT: rnd(1.4, 2.4), spOn: 0, warn: 0, hidden: 0, puff: 0, ink: 0, bumped: 0, rewound: false, menace: 0, note: 0, pop: 0, lastGood: false,
-    });
-    o.gauge.dataset.kind = def.kind; o.gauge.dataset.special = def.special; o.gauge.dataset.level = def.level;
-    gaugeEls.lvl.textContent = o.level(def.level);
-    placeGauge();
-    go('reel');
-    if (!said.has('reel')) line('reel', true); else if (def.level === 'hard') line('tough');
-    ripple(g.bob.x, g.bob.y, 50, 1); splash(g.bob.x, g.bob.y, 5, 0.6);
+    const s = eng!;
+    s.state = 'hooked';
+    g.id = s.id; g.from = { ...g.F };
+    hand.jerk(1); hand.reel(true); hand.bend(0.8);
+    o.bang.classList.remove('on');
+    splash(g.F.x, g.F.y, 7, 0.8); ripple(g.F.x, g.F.y, 44, 1);
+    sfx.swish();
+    go('hooked');
   };
-  /** La caja, a la izquierda de la caña (de su punta y de la mascota: que no tape nada ni la tapen), a media pantalla */
-  const placeGauge = () => {
-    const fig = document.querySelector('.g-figure')?.getBoundingClientRect();
-    const gw = o.gauge.offsetWidth || 70, gh = o.gauge.offsetHeight || 300;
-    const right = Math.min(tip ? tip.x : W * 0.6, fig && fig.width ? fig.left + fig.width * 0.1 : W);
-    const x = right - gw - (narrow.matches ? 16 : 44);
-    // (en móvil, algo más arriba: abajo están la mascota y su bocadillo)
-    const y = clamp(narrow.matches ? H * 0.33 : (H - gh) * 0.5, 64, H - gh - 16);
-    o.gauge.style.transform = `translate(${Math.round(clamp(x, 10, W - gw - 10))}px, ${Math.round(y)}px)`;
-  };
-  /** A dónde va ahora (cada cierto tiempo cambia de idea, según cómo se mueve) */
-  const retarget = (move: Move, L: (typeof LEVEL)[Level]) => {
-    const r = L.reach;
-    const pick = move === 'mixed' ? (['smooth', 'dart', 'sinker', 'floater'] as Move[])[Math.floor(Math.random() * 4)] : move;
-    if (pick === 'dart') mg.ft = Math.random() < 0.6 ? (mg.fish > 0.5 ? rnd(0.02, 0.35) : rnd(0.65, 0.98)) : mg.fish + rnd(-r, r) * 0.5;
-    else if (pick === 'sinker') mg.ft = Math.random() < 0.7 ? rnd(0.02, 0.4) : mg.fish + rnd(-r, r);
-    else if (pick === 'floater') mg.ft = Math.random() < 0.7 ? rnd(0.6, 0.98) : mg.fish + rnd(-r, r);
-    else mg.ft = mg.fish + rnd(-r, r);
-    mg.ft = clamp(mg.ft, 0.02, 0.98);
-    mg.stiff = pick === 'dart' ? 1.6 : 1;
-    mg.next = rnd(L.every[0], L.every[1]) * (reduced ? 1 / CALM_SPEED : 1);
-  };
-  /** Un paso de la barra (dt en s) */
-  const reelStep = (dt: number) => {
-    const def = CATCHES[g.id!], L = lv(), sp = def.special;
-    const speed = L.speed * (reduced ? CALM_SPEED : 1);
-    // la barra verde: sube mientras mantienes pulsado, cae al soltar (y rebota un poco abajo del todo)
-    mg.bv = clamp(mg.bv + (pressing ? LIFT : -FALL) * dt, -BAR_MAX, BAR_MAX);
-    mg.bar += mg.bv * dt;
-    if (mg.bar < 0) { mg.bar = 0; mg.bv = mg.bv < -0.4 ? -mg.bv * 0.3 : 0; }
-    if (mg.bar > 1 - mg.bh) { mg.bar = 1 - mg.bh; mg.bv = Math.min(0, mg.bv); }
-    // lo enganchado: va hacia su sitio (un muelle) y cada poco cambia de idea
-    if ((mg.next -= dt) <= 0) retarget(def.move, L);
-    // los especiales
-    mg.spT -= dt;
-    mg.warn = Math.max(0, mg.warn - dt); mg.hidden = Math.max(0, mg.hidden - dt); mg.bumped = Math.max(0, mg.bumped - dt);
-    mg.ink = Math.max(0, mg.ink - dt / 2.2); mg.note = Math.max(0, mg.note - dt * 2); mg.pop = Math.max(0, mg.pop - dt * 3);
-    let k = 26 * speed * speed * mg.stiff, damp = 7;
-    let free = false; // se mueve solo (la rueda bota: sin muelle)
-    switch (sp) {
-      case 'dash': // coge carrerilla (tiembla) y cruza la caja de golpe
-        if (mg.spT <= 0 && mg.spOn <= 0) { mg.warn = 0.45; mg.spOn = 0.45 + 0.3; mg.spT = rnd(2.4, 3.6) / speed; sfx.creak(); }
-        if (mg.spOn > 0) { mg.spOn -= dt; if (mg.spOn < 0.3 && mg.spOn + dt >= 0.3) { mg.ft = clamp(mg.fish + (mg.fish > 0.5 ? -1 : 1) * rnd(0.4, 0.6), 0.03, 0.97); mg.next = 0.5; } if (mg.spOn < 0.3) { k *= 3; damp = 9; } else { mg.fv *= 0.8; } }
-        break;
-      case 'ram': // va a por la barra verde y, si la toca, la hunde
-        if (mg.spT <= 0) { mg.ft = clamp(mg.bar + mg.bh / 2, 0.05, 0.95); mg.next = 0.9; mg.spOn = 0.9; mg.spT = rnd(3.0, 4.2) / speed; mg.warn = 0.3; }
-        if (mg.spOn > 0) { mg.spOn -= dt; k *= 2; if (mg.inside && mg.bumped <= 0) { mg.bv = -1.0; mg.bumped = 0.6; mg.spOn = 0; o.gauge.classList.remove('hit'); void o.gauge.offsetWidth; o.gauge.classList.add('hit'); sfx.punch(); } }
-        break;
-      case 'puff': // se hincha y sube flotando; al deshincharse, cae
-        if (mg.spT <= 0) { mg.spOn = 1.8; mg.spT = rnd(3.2, 4.4); sfx.boing(); }
-        if (mg.spOn > 0) { mg.spOn -= dt; mg.ft = 0.96; mg.next = 0.3; k *= 0.25; if (mg.spOn <= 0) { mg.ft = 0.06; mg.next = 0.7; mg.stiff = 2.2; } }
-        mg.puff += ((mg.spOn > 0 ? 1 : 0) - mg.puff) * Math.min(1, dt * 6);
-        break;
-      case 'glide': // planea despacio y, a veces, se entierra en el fondo un rato
-        k *= 0.6;
-        if (mg.spT <= 0) { mg.ft = 0.03; mg.next = 1.6; mg.spT = rnd(3.5, 5); }
-        break;
-      case 'ink': // suelta tinta: tapa un trozo de la caja
-        if (mg.spT <= 0) { mg.ink = 1; mg.inkY = clamp(mg.fish + rnd(-0.1, 0.2), 0.2, 0.8); mg.spT = rnd(3.2, 4.6); splash(g.bob.x, g.bob.y, 3, 0.4); sfx.squirt(); }
-        break;
-      case 'cling': // agarrado al fondo, a pasitos (tiembla de lado a lado)
-        mg.fish += Math.sin(time * 26) * 0.004;
-        break;
-      case 'plunge': // tirones enormes hacia el fondo
-        if (mg.spT <= 0) { mg.ft = 0.02; mg.next = 0.8; mg.stiff = 2.4; mg.spT = rnd(2.2, 3.2) / speed; mg.warn = 0.25; splash(g.bob.x, g.bob.y, 6, 0.8); sfx.creak(); }
-        break;
-      case 'bounce': // bota como una pelota (la definitiva de Junkrat)
-        free = true;
-        mg.fv -= 2.6 * speed * dt;
-        if (mg.fish <= 0.03 && mg.fv < 0) { mg.fish = 0.03; mg.fv = rnd(1.0, 1.55) * Math.sqrt(speed); mg.pop = 1; sfx.boing(); }
-        if (mg.fish >= 0.97 && mg.fv > 0) { mg.fish = 0.97; mg.fv = -mg.fv * 0.5; }
-        break;
-      case 'blocky': break; // se mueve a bloques: se ve (y cuenta) en escalones, abajo
-      case 'reroll': // cada poco, ¡tirada!: tiembla y aparece en otro sitio
-        if (mg.spT <= 0 && mg.warn <= 0 && mg.spOn <= 0) { mg.warn = 0.4; mg.spOn = 0.4; mg.spT = rnd(2.2, 3.2) / Math.sqrt(speed); }
-        if (mg.spOn > 0) { mg.spOn -= dt; if (mg.spOn <= 0) { const d = rnd(0.25, 0.5); let to = mg.fish + (Math.random() < 0.5 ? d : -d); if (to < 0.05 || to > 0.95) to = mg.fish * 2 - to; mg.fish = mg.ft = clamp(to, 0.05, 0.95); mg.fv = 0; mg.pop = 1; sfx.card(); } }
-        break;
-      case 'menace': // se queda quieto, amenazando (ゴゴゴ)… y sale disparado
-        if (mg.spT <= 0 && mg.menace <= 0) { mg.menace = rnd(1.0, 1.7); mg.spT = rnd(2.6, 3.6); sfx.rumble(); }
-        if (mg.menace > 0) { mg.menace -= dt; mg.ft = mg.fish; mg.fv *= 0.85; mg.next = 0.5; if (mg.menace <= 0) { mg.ft = mg.fish > 0.5 ? rnd(0.12, 0.3) : rnd(0.7, 0.88); mg.stiff = 2.2; mg.next = 0.7; } }
-        break;
-      case 'whistle': // cuando silba, pega un salto hacia arriba
-        if (mg.spT <= 0) { mg.ft = clamp(mg.fish + rnd(0.3, 0.42), 0.1, 0.97); mg.stiff = 2.6; mg.next = 0.8; mg.note = 1; mg.spT = rnd(2.6, 3.6); sfx.whistle(); }
-        break;
-      case 'rewind': break; // (al escaparse: ver abajo)
-      case 'playful': // rebota sin parar, como un juguete de gato
-        if (mg.next > 0.45) mg.next = rnd(0.25, 0.45);
-        break;
-      case 'stealth': // el camuflaje de Twitch: invisible un rato
-        if (mg.spT <= 0) { mg.hidden = 1.5; mg.spT = rnd(3.0, 4.2); sfx.vanish(); }
-        break;
-      case 'sink': // se hunde poco a poco
-        k *= 0.5;
-        if (mg.next > 0.2 && Math.random() < dt * 0.5) mg.ft = Math.max(0.02, mg.ft - 0.2);
-        break;
-    }
-    if (!free) mg.fv += ((mg.ft - mg.fish) * k - mg.fv * damp) * dt;
-    mg.fish = clamp(mg.fish + mg.fv * dt, 0.02, 0.98);
-    // dentro o fuera de la barra verde; la línea se llena o se vacía
-    const at = sp === 'blocky' ? Math.round(mg.fish * 7) / 7 : mg.fish;
-    mg.inside = at >= mg.bar && at <= mg.bar + mg.bh;
-    mg.prog = clamp(mg.prog + (mg.inside ? L.gain * (sp === 'plunge' ? 0.85 : 1) : -L.drain * (reduced ? CALM_DRAIN : 1)) * dt, 0, 1);
-    if (mg.inside !== mg.lastGood) { mg.lastGood = mg.inside; if (mg.inside && !reduced) sfx.reelTick(); }
-    if (mg.prog >= 1) { landed(); return; }
-    if (mg.prog <= 0) {
-      if (sp === 'rewind' && !mg.rewound) { // el reloj de arena: vuelta a empezar (una vez)
-        mg.rewound = true; mg.prog = 0.45; mg.fish = 0.5; mg.fv = 0; mg.bar = 0.5 - mg.bh / 2; mg.bv = 0;
-        o.gauge.classList.remove('rewind'); void o.gauge.offsetWidth; o.gauge.classList.add('rewind');
-        line('rewind'); sfx.rewind();
-      } else { line('escaped'); scareBiter(); retrieve(); g.lost = true; return; }
-    }
-    // el corcho: se acerca a la orilla según la línea, y se menea con lo que tira (y salpica si da un tirón)
-    g.wig += dt * (5 + 10 * Math.abs(mg.fv));
-    if ((g.splashT -= dt) <= 0) { g.splashT = rnd(0.25, 0.5); if (Math.abs(mg.fv) > 0.6) splash(g.bob.x, g.bob.y, 3, 0.45); ripple(g.bob.x, g.bob.y, 30, 0.8); }
-  };
-  /** Lo de la caja (HTML): la barra verde, lo enganchado, la línea y los especiales */
-  const drawGauge = () => {
-    const on = g.phase === 'reel';
-    o.gauge.classList.toggle('on', on);
-    if (!on) return;
-    const at = g.id && CATCHES[g.id].special === 'blocky' ? Math.round(mg.fish * 7) / 7 : mg.fish;
-    const s = o.gauge.style;
-    s.setProperty('--bar', mg.bar.toFixed(4)); s.setProperty('--bh', mg.bh.toFixed(4));
-    s.setProperty('--fy', at.toFixed(4)); s.setProperty('--prog', mg.prog.toFixed(4));
-    s.setProperty('--puff', mg.puff.toFixed(3)); s.setProperty('--ink', mg.ink.toFixed(3)); s.setProperty('--ink-y', mg.inkY.toFixed(3));
-    o.gauge.classList.toggle('in', mg.inside);
-    o.gauge.classList.toggle('low', mg.prog < 0.22);
-    o.gauge.classList.toggle('warn', mg.warn > 0);
-    o.gauge.classList.toggle('hidden', mg.hidden > 0);
-    o.gauge.classList.toggle('menace', mg.menace > 0);
-    o.gauge.classList.toggle('note', mg.note > 0.5);
-    o.gauge.classList.toggle('pop', mg.pop > 0.5);
-    o.gauge.classList.toggle('held', pressing);
+  /** Antes de tiempo (aún mordisqueaba) o tarde (se ha llevado el cebo): se escapa */
+  const escape = (key: 'early' | 'late') => {
+    const s = eng;
+    if (!s) return;
+    leave(s, true, g.F);
+    if (key === 'early') hand.jerk(0.45);
+    hand.bend(0);
+    o.bang.classList.remove('on');
+    g.sub = 0.2; g.still = 0;
+    ripple(g.F.x, g.F.y, 36, 1);
+    sfx.swish();
+    line(key);
+    go('wait');
   };
 
-  const retrieve = () => { go('retrieve'); g.lost = false; g.from = { ...g.bob }; g.air = false; biter.flee = Math.max(biter.flee, 0.8); sfx.reel(); };
+  // ── Lo que sale del agua ──
   const landed = () => { // ¡fuera del agua!
-    const id = g.id!, at = landing();
+    const s = eng, id = g.id!, at = { ...g.F };
+    if (s) { s.alpha = 0; leave(s, false); }
+    eng = null;
     g.isNew = o.onCatch(id);
     sfx.splash(); if (g.isNew) sfx.fanfare(); else sfx.tada();
-    splash(at.x, at.y, 12, 1); ripple(at.x, at.y, 60, 1.2); ripple(at.x, at.y, 34, 1);
-    biter.alpha = 0;
+    splash(at.x, at.y, 12, 1); ripple(at.x, at.y, 56, 1.2); ripple(at.x, at.y, 32, 1);
     if (g.model) { g.model.root.removeFromParent(); disposeCatch(g.model); }
     g.model = buildCatch(id);
     g.born = time;
     scene.add(g.model.root);
     g.flyFrom = at;
     const size = narrow.matches ? Math.min(W * 0.5, H * 0.3) : Math.min(260, Math.max(170, Math.min(W, H) * 0.27));
-    g.show = narrow.matches ? { x: W / 2, y: hz + (H - hz) * 0.25 + size * 0.2, size } : { x: Math.min(W * 0.42, W - 520), y: H * 0.42, size };
-    if (!narrow.matches) g.show.x = Math.max(g.show.x, size * 0.7 + 40);
+    g.show = { x: clamp(at.x, size * 0.7 + 20, W - size * 0.7 - 20), y: clamp(at.y - size * 0.8, size * 0.6 + 60, H - size * 0.6), size };
     if (g.isNew) { const to = o.showAt?.(); if (to) g.show = to; } // lo nuevo, al marco de su ficha
+    hand.reel(false); hand.bend(0); hand.lower(false);
+    if (g.isNew) hand.show(false); // la ficha: con la flecha de siempre
+    g.air = true; g.sub = 0;
     go('catch');
   };
   /** Cierra la ficha de lo nuevo: vuela al cuaderno */
-  const dismiss = () => { if (g.phase === 'show') { go('store'); g.flyFrom = { x: g.show.x, y: g.show.y }; o.onDismiss?.(); } };
-  const reset = () => {
-    if (g.model) { g.model.root.removeFromParent(); disposeCatch(g.model); g.model = null; }
-    biter.alpha = 0; g.sub = 0; g.air = true;
-    go('idle');
-  };
+  const dismiss = () => { if (g.phase === 'show') { go('store'); g.flyFrom = { x: g.show.x, y: g.show.y }; hand.show(true); o.onDismiss?.(); } };
 
-  // ── Ratón, dedo y teclado: un clic (o Espacio) lanza, engancha…; en la barra, mantener pulsado sube la barra verde ──
-  const ptr: Pt & { on: boolean } = { x: -1, y: -1, on: false };
-  const press = (at: Pt | null) => {
+  // ── Ratón, dedo y teclado: la mano va con el puntero (con el dedo, arrastrando); un clic (o Espacio) baja la caña,
+  //    engancha o la recoge ──
+  const ptr = { x: 0, y: 0, has: false, over: false, touch: false, mouse: false };
+  const isUi = (el: EventTarget | null) => !!(el as Element | null)?.closest?.('a, button, dialog, [data-river-ui]');
+  const press = () => {
     if (performance.now() < blockUntil) return;
     switch (g.phase) {
-      case 'idle': cast(at ?? { x: rnd(0.2, 0.5) * W, y: lerp(hz, H, rnd(0.25, 0.55)) }); break;
-      case 'fly': case 'wait': // ¡muy pronto! (si hay algo cerca, se asusta)
-        if (g.phase === 'wait' && g.t > 0.25) { line('early'); scareBiter(); retrieve(); }
+      case 'idle': cast(); break;
+      case 'wait': {
+        const s = eng;
+        if (s && s.state === 'nibble') {
+          if (toBite(s) <= LEVEL[s.level].early * (reduced ? CALM.early : 1)) { bite(s); hook(); } // ¡lo has visto venir!
+          else escape('early');
+        } else reelIn();
         break;
+      }
       case 'bite': hook(); break;
       case 'show': dismiss(); break;
     }
   };
   const onDown = (e: PointerEvent) => {
-    ptr.x = e.clientX; ptr.y = e.clientY; ptr.on = true;
-    if (e.button !== 0) return;
-    const el = e.target as Element | null;
-    if (el?.closest('a, button, dialog, .guide, [data-river-ui]')) return; // enlaces, botones, el cuaderno y la mascota van a lo suyo
+    if (e.button !== 0 || isUi(e.target)) return;
     e.preventDefault();
-    pressing = true;
-    press({ x: e.clientX, y: e.clientY });
+    ptr.mouse = e.pointerType === 'mouse';
+    if (appear > 0) { appear = 0; hand.show(true); } // aún no había salido: sale ya
+    if (e.pointerType !== 'mouse') {
+      ptr.touch = true;
+      // con el dedo: sin nada en el agua, la mano va a donde tocas (y ahí lanza)
+      if (g.phase === 'idle') { ptr.x = e.clientX; ptr.y = e.clientY; ptr.has = true; ptr.over = false; hand.to(ptr.x, ptr.y, true); hand.step(0); }
+    } else { ptr.x = e.clientX; ptr.y = e.clientY; ptr.has = true; ptr.over = false; }
+    press();
   };
-  const onUp = () => { pressing = false; };
-  const onMove = (e: PointerEvent) => { ptr.x = e.clientX; ptr.y = e.clientY; ptr.on = true; };
+  const onUp = () => { ptr.touch = false; };
+  const onMove = (e: PointerEvent) => {
+    if (e.pointerType !== 'mouse' && !ptr.touch) return;
+    ptr.mouse = e.pointerType === 'mouse';
+    ptr.over = isUi(e.target);
+    if (ptr.over) return; // encima de un botón, el cuaderno…: la mano se queda donde estaba
+    ptr.x = e.clientX; ptr.y = e.clientY; ptr.has = true;
+  };
+  const onOut = (e: MouseEvent) => { if (!e.relatedTarget) ptr.over = true; }; // el ratón sale de la ventana
   const typing = (e: KeyboardEvent) => { const t = e.target as Element | null; return !!t?.closest('a, button, input, textarea, dialog'); };
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== ' ' || typing(e)) return;
     e.preventDefault();
-    if (e.repeat) return;
-    pressing = true;
-    press(ptr.on && ptr.y > hz ? { x: ptr.x, y: ptr.y } : null);
+    if (!e.repeat) press();
   };
-  const onKeyUp = (e: KeyboardEvent) => { if (e.key === ' ') pressing = false; };
   addEventListener('pointerdown', onDown);
   addEventListener('pointerup', onUp);
   addEventListener('pointercancel', onUp);
-  addEventListener('blur', onUp);
   addEventListener('pointermove', onMove, { passive: true });
+  document.addEventListener('mouseout', onOut);
   addEventListener('keydown', onKey);
-  addEventListener('keyup', onKeyUp);
 
   // ── Un fotograma ──
-  let time = 0;
   const pts: Pt[] = [];
   const step = (dt: number) => {
     time += dt;
     g.t += dt;
-    u.uTime.value += dt * (reduced ? 0.35 : 1);
-    const def = g.id ? CATCHES[g.id] : null;
+    u.uTime.value += dt * (reduced ? 0.4 : 1);
+    const spd = reduced ? CALM.speed : 1;
 
-    // 1. La mascota: lo que pasa ahora, y dónde tiene la punta de la caña
-    const castP = g.castT >= 0 ? Math.min(1, g.castT / CAST) : 1;
-    if (g.castT >= 0) { g.castT += dt; if (castP >= 1) g.castT = -1; }
-    const st: FishState = { phase: 'idle' };
-    if (g.castT >= 0) { st.phase = 'cast'; st.p = castP; }
-    else if (g.phase === 'wait' || g.phase === 'fly') st.phase = 'wait';
-    else if (g.phase === 'bite') st.phase = 'bite';
-    else if (g.phase === 'reel') { st.phase = 'reel'; st.p = mg.bar / Math.max(0.01, 1 - mg.bh); st.reeling = pressing; st.tug = clamp((mg.fish - (mg.bar + mg.bh / 2)) * 2.5, -1, 1); st.good = mg.inside; }
-    else if (g.phase === 'retrieve') { st.phase = g.lost && g.t < 0.9 ? 'lost' : 'retrieve'; st.reeling = true; }
-    else if (g.phase === 'catch' || (g.phase === 'show' && g.t < 1.8)) st.phase = 'catch';
-    if (g.phase !== 'idle' && g.phase !== 'arrive' && !g.air) st.at = { ...g.bob };
-    const d: { state: FishState; tip?: Pt | null } = { state: st };
-    dispatchEvent(new CustomEvent('guide-fish', { detail: d }));
-    if (d.tip) { tip = d.tip; lastTipT = time; } else if (time - lastTipT > 0.4) tip = null;
+    // 1. La mano: aparece al llegar, sigue al puntero (encima de los botones, quieta) y, con algo en la ficha, se esconde
+    if (appear > 0 && (appear -= dt) <= 0) hand.show(g.phase !== 'show' && !(g.phase === 'catch' && g.isNew));
+    if (ptr.has && !ptr.over && g.phase !== 'hooked') hand.to(ptr.x, ptr.y);
+    hand.step(dt);
+    const aim = hand.shown > 0.5 && ptr.mouse; // con el ratón, la mano es el cursor (sin la flecha)
+    if (aim !== canvas.classList.contains('aim')) canvas.classList.toggle('aim', aim);
 
-    // 2. El juego
+    // 2. El corcho y el juego
     switch (g.phase) {
-      case 'arrive': if (g.t > (reduced ? 0.6 : 2.4)) go('idle'); break;
-      case 'cast': if (castP >= CAST_RELEASE) release(); break;
-      case 'fly': {
-        const dist = Math.hypot(g.target.x - g.from.x, g.target.y - g.from.y);
-        const T = 0.42 + dist * 0.0006, k = Math.min(1, g.t / T);
-        const arc = reduced ? 0 : (70 + dist * 0.22) * 4 * k * (1 - k);
-        g.bob = { x: lerp(g.from.x, g.target.x, k), y: lerp(g.from.y, g.target.y, ease(k) * 0.3 + k * 0.7) - arc };
+      case 'idle': g.F = { ...hand.air }; g.air = true; g.sub = 0; break;
+      case 'lower': { // la caña baja: el corcho, de donde colgaba al agua
+        const k = Math.min(1, g.t / (reduced ? 0.15 : LOWER));
+        const A = hand.air;
+        g.F = { x: lerp(A.x, g.at.x, ease(k)), y: lerp(A.y, g.at.y, k * k) };
         if (k >= 1) land();
         break;
       }
-      case 'wait': {
-        // los mordisquitos: el corcho cabecea
-        if (g.nibbles.length && g.t >= g.nibbles[0]) {
-          g.nibbles.shift();
-          g.sub = 0.45; ripple(g.bob.x, g.bob.y, 26, 1.1); sfx.nibble();
-        }
-        g.sub = Math.max(0, g.sub - dt * 2.4);
-        if (g.t >= g.waitFor) bite();
-        break;
-      }
-      case 'bite': {
-        g.sub = Math.min(1, g.sub + dt * 9);
-        if (g.t > (reduced ? BITE_CALM : BITE)) { line('missed'); scareBiter(); retrieve(); }
-        break;
-      }
-      case 'reel': {
-        if (!def) { reset(); break; }
-        reelStep(dt);
-        if (g.phase !== 'reel') break; // ya ha salido (o se ha escapado)
-        const L = landing(), k = near(g.bob.y), dist = 1 - mg.prog;
-        const side = reduced ? 0 : Math.sin(g.wig) * (10 + 22 * Math.min(1, Math.abs(mg.fv))) * k;
-        g.bob = { x: lerp(L.x, g.hook.x, dist) + side, y: lerp(L.y, g.hook.y, dist) };
-        g.sub = mg.inside ? 0.35 : 0.6 + 0.25 * Math.abs(Math.sin(g.wig * 1.7));
-        if (def.kind === 'fish') { // la sombra, debajo del corcho y tirando hacia fuera
-          const away = Math.atan2(g.hook.y - L.y, g.hook.x - L.x) + Math.sin(g.wig * 1.3) * 0.5;
-          biter.len = biter.base * (0.3 + 0.7 * persp(g.bob.y));
-          Object.assign(biter, { x: g.bob.x + Math.cos(away) * biter.len * 0.35, y: g.bob.y + Math.sin(away) * biter.len * 0.2, ang: away, alpha: mg.hidden > 0 ? 0.15 : 0.85, flee: 0 });
-        }
-        break;
-      }
-      case 'retrieve': { // el corcho vuelve a la punta de la caña, dando saltitos por el agua
-        const T = 0.5, k = Math.min(1, g.t / T), to = tip ?? fallbackTip();
-        g.bob = { x: lerp(g.from.x, to.x, ease(k)), y: lerp(g.from.y, to.y, ease(k)) - (reduced ? 0 : Math.abs(Math.sin(k * Math.PI * 3)) * 10 * (1 - k)) };
-        g.sub = 0; g.air = k > 0.6;
+      case 'raise': { // lo recoge: del agua a la punta, dando un saltito
+        const k = Math.min(1, g.t / RAISE), A = hand.air;
+        g.F = { x: lerp(g.from.x, A.x, ease(k)), y: lerp(g.from.y, A.y, ease(k)) - (reduced ? 0 : Math.sin(k * Math.PI) * 16 * K) };
+        g.air = k > 0.35; g.sub = 0;
         if (k >= 1) go('idle');
         break;
       }
+      case 'wait': case 'bite': {
+        // el corcho va detrás de la caña, con el sedal flojo (no se mueve hasta que la punta se aleja); al picar, lo sujeta
+        // lo que ha picado. Nunca sale del agua
+        const G = hand.ground, before = { ...g.F };
+        if (g.phase === 'wait') {
+          const dx = G.x - g.F.x, dy = G.y - g.F.y, dd = Math.hypot(dx, dy), slack = SLACK * K;
+          if (dd > slack) {
+            const m = (dd - slack) * Math.min(1, dt * DRAG);
+            const p = toWater(g.F.x + (dx / dd) * m, g.F.y + (dy / dd) * m, 8 * K);
+            g.F = p;
+          }
+        }
+        const moved = Math.hypot(g.F.x - before.x, g.F.y - before.y);
+        g.fs = lerp(g.fs, dt > 0 ? moved / dt : 0, Math.min(1, dt * 8));
+        g.still = g.fs < 22 * K ? g.still + dt : 0;
+        g.wake += moved;
+        if (g.wake > 34 * K) { g.wake = 0; ripple(g.F.x, g.F.y, 22, 0.8, 3); } // arrastrándolo, deja estela
+        if (g.phase === 'wait') {
+          g.sub = Math.max(0, g.sub - dt * 2.2);
+          if (Math.random() < dt * 0.5) ripple(g.F.x, g.F.y, 14, 1.4, 4); // flotando: una onda suave de vez en cuando
+        } else {
+          g.sub = 1;
+          if (g.t > LEVEL[eng?.level ?? 'normal'].window * (reduced ? CALM.window : 1)) escape('late');
+        }
+        break;
+      }
+      case 'hooked': { // ¡enganchado! Lo recoge un poco (el corcho va hacia la mano, salpicando) y sale del agua
+        const k = Math.min(1, g.t / HOOKED), to = hand.palm;
+        const shake = reduced ? 0 : Math.sin(g.t * 38) * 4 * K * (1 - k);
+        g.F = { x: lerp(g.from.x, lerp(g.from.x, to.x, 0.3), ease(k)) + shake, y: lerp(g.from.y, lerp(g.from.y, to.y, 0.3), ease(k)) };
+        g.sub = 0.9;
+        if (Math.random() < dt * 9) { splash(g.F.x, g.F.y, 2, 0.5); ripple(g.F.x, g.F.y, 26, 0.7); }
+        if (k >= 1) landed();
+        break;
+      }
       case 'catch': { // salta del agua y vuela, creciendo, hasta donde se enseña (o al cuaderno, si ya lo tenías)
-        const T = reduced ? 0.01 : 0.8, k = Math.min(1, g.t / T);
-        if (k >= 1) {
+        g.F = { ...hand.air };
+        if (g.t >= (reduced ? 0.01 : 0.8)) {
           if (g.isNew) { go('show'); o.onReveal(g.id!, { ...g.show }); } else { go('store'); g.flyFrom = { ...g.show }; }
         }
         break;
       }
+      case 'show': g.F = { ...hand.air }; break;
       case 'store': {
-        const T = reduced ? 0.35 : 0.6;
-        if (g.t >= T) {
+        g.F = { ...hand.air };
+        if (g.t >= (reduced ? 0.35 : 0.6)) {
           const id = g.id!, isNew = g.isNew;
           if (g.model) { g.model.root.removeFromParent(); disposeCatch(g.model); g.model = null; }
           go('idle');
@@ -859,36 +803,135 @@ export function startRiver(o: Opts) {
       }
     }
 
-    // 3. Las sombras: pasean (más despacio y más pequeñas a lo lejos), huyen del chapoteo; la que va a picar se acerca
-    // al corcho y lo mordisquea. No se meten en la arena ni debajo del muelle
-    const top = hz + (H - hz) * 0.15, bot = H - 40;
-    for (const s of shadows) {
-      if (s === biter) {
-        if (g.phase === 'wait' && def?.kind === 'fish') {
-          const dx = g.bob.x - s.x, dy = g.bob.y - s.y, dd = Math.hypot(dx, dy);
-          const want = s.len * (g.t > g.waitFor - 0.6 || g.sub > 0.2 ? 0.45 : 0.75); // al mordisquear, más cerca
-          const v = dd > want ? Math.min(90, (dd - want) * 1.5) : 0;
-          s.ang = Math.atan2(dy, dx);
-          s.x += Math.cos(s.ang) * v * dt; s.y += Math.sin(s.ang) * v * dt;
-          s.alpha = Math.min(0.85, s.alpha + dt * 0.8);
-        } else if (s.flee > 0 || (g.phase !== 'reel' && g.phase !== 'bite')) {
-          s.x += Math.cos(s.wan) * 260 * dt; s.y += Math.sin(s.wan) * 80 * dt; s.ang = s.wan;
-          s.alpha = Math.max(0, s.alpha - dt * 1.2); s.flee = Math.max(0, s.flee - dt);
-        }
+    // 3. Las sombras: pasean; si ven el corcho (quieto, en el agua, delante), se acercan, lo mordisquean y pican.
+    //    Los tesoros, quietos: pican si el corcho se queda justo encima
+    const want = narrow.matches ? SWIMMERS.narrow : SWIMMERS.wide;
+    while (swimmers.length < want) { const s = spawn(); s.alpha = 0; swimmers.push(s); s.respawn = swimmers.length * 0.35; s.on = false; }
+    for (let i = swimmers.length - 1; i >= 0 && swimmers.length > want; i--) if (swimmers[i] !== eng) swimmers.splice(i, 1); // la pantalla se ha estrechado
+    const inWater = g.phase === 'wait' && !g.air;
+    const lure = inWater && !eng && g.still > 1.2; // el corcho lleva un rato quieto: lo de cerca se acerca a curiosear
+    for (const s of swimmers) {
+      // aparecer y desaparecer
+      if (!s.on && s.alpha <= 0 && s.state !== 'hooked') {
+        if ((s.respawn -= dt) <= 0) spawn(s);
         continue;
       }
-      s.wan += (Math.sin(time * 0.3 + s.seed * 40) * 0.5 + Math.sin(time * 0.7 + s.seed * 13) * 0.3) * dt;
-      const k = 0.35 + 0.65 * persp(s.y);
-      const sp = (s.flee > 0.05 ? 260 : 28 + 18 * s.seed) * (reduced ? 0.6 : 1) * k;
-      let tx = Math.cos(s.wan) * sp, ty = Math.sin(s.wan) * sp * 0.4;
-      const lo = Math.max(40, sandRight(s.y) + 50), hi = Math.min(W - 40, pierLeft(s.y) - 50);
-      if (s.x < lo) { tx += 80; s.wan = 0; } if (s.x > hi) { tx -= 80; s.wan = Math.PI; }
-      if (s.y < top) { ty += 40; s.wan = Math.abs(s.wan); } if (s.y > bot) { ty -= 40; s.wan = -Math.abs(s.wan); }
-      s.vx += (tx - s.vx) * Math.min(1, dt * 2); s.vy += (ty - s.vy) * Math.min(1, dt * 2);
-      s.x += s.vx * dt; s.y += s.vy * dt;
-      s.ang = Math.atan2(s.vy, s.vx);
-      s.flee = Math.max(0, s.flee - dt * 0.7);
-      s.len = s.base * (0.3 + 0.7 * persp(s.y));
+      s.alpha = clamp(s.alpha + (s.on ? dt / 0.9 : -dt / (s.state === 'flee' ? 0.7 : 1.2)), 0, 1);
+      const L = LEVEL[s.level];
+      switch (s.state) {
+        case 'wander': {
+          if (s.on && s !== eng && (s.life -= dt) <= 0) { leave(s, false); break; }
+          if (s.treasure) break;
+          if ((s.turnT -= dt) <= 0) { s.wan += rnd(-1.3, 1.3); s.turnT = rnd(1.6, 4.2); s.cruise = Math.random() < 0.2 ? 0 : rnd(0.55, 1); }
+          const margin = s.len * 0.6 + 12 * K;
+          if (depth(s.x, s.y) < margin || (CATCHES[s.id].deep && deepness(s.x, s.y) < 0.45)) s.wan = turnTo(s.wan, Math.atan2(P.cy - s.y, P.cx - s.x), dt * 3);
+          if (lure && Math.hypot(g.F.x - s.x, g.F.y - s.y) < LURE * BASE * K) {
+            s.wan = turnTo(s.wan, Math.atan2(g.F.y - s.y, g.F.x - s.x), dt * 0.6);
+            s.cruise = Math.max(s.cruise, 0.75);
+          }
+          s.ang = turnTo(s.ang, s.wan, dt * 1.5);
+          const v = (12 + 14 * s.seed) * K * s.cruise * spd;
+          s.x += Math.cos(s.ang) * v * dt; s.y += Math.sin(s.ang) * v * dt;
+          break;
+        }
+        case 'flee': {
+          const v = 230 * K * spd;
+          s.x += Math.cos(s.ang) * v * dt; s.y += Math.sin(s.ang) * v * dt;
+          if (depth(s.x, s.y) < s.len * 0.5) s.on = false;
+          break;
+        }
+        case 'approach': { // se acerca al corcho (y se para a pensárselo)
+          const dx = g.F.x - s.x, dy = g.F.y - s.y, dd = Math.hypot(dx, dy);
+          const rest = touchOf(s) + 9 * K, left = dd - rest;
+          s.ang = turnTo(s.ang, Math.atan2(dy, dx), dt * (s.hesT > 0 ? 0.8 : 3.5));
+          if (g.fs > 320 * K) { leave(s, true, g.F); line('scared'); break; } // lo has arrastrado deprisa: ¡huye!
+          if (s.hesT > 0) { s.hesT -= dt; break; }
+          if (g.fs > 110 * K) { s.hesT = 0.5; break; } // se mueve el corcho: se para
+          if (s.hes > 0 && left < s.hesAt) { s.hes--; s.hesT = rnd(L.hesT[0], L.hesT[1]) * (reduced ? 1.2 : 1); s.hesAt = left * rnd(0.35, 0.7); s.ang += rnd(-0.6, 0.6); break; }
+          const v = Math.min(L.speed * K * spd, Math.max(left, 0) * 3 + 6 * K);
+          s.x += (dx / dd) * v * dt; s.y += (dy / dd) * v * dt;
+          if (left < 1.5 * K) { // ¡ya está! Empieza a mordisquear
+            s.state = 'nibble'; s.anchor = { ...g.F }; s.dist = rest; s.step = 'pause'; s.st = 0;
+            s.nib = rndInt(L.nib); s.last = s.nib === 0;
+            s.stT = s.last ? rnd(L.windup[0], L.windup[1]) : rnd(0.2, 0.6);
+          }
+          break;
+        }
+        case 'nibble': { // pim… pim… (el corcho cabecea) y, cuando toca, ¡pica!
+          if (Math.hypot(g.F.x - s.anchor.x, g.F.y - s.anchor.y) > STIR * K) { // lo has movido: se asusta (el tesoro se suelta)
+            if (s.treasure) { s.state = 'wander'; eng = null; } else { leave(s, true, g.F); line('scared'); }
+            break;
+          }
+          if (g.phase === 'bite') { s.dist = touchOf(s); }
+          else {
+            const touch = touchOf(s), rest = touch + 9 * K, wind = touch + 18 * K;
+            s.st += dt;
+            const gapK = reduced ? 1.2 : 1;
+            if (s.step === 'pause') {
+              if (s.st >= s.stT) { s.step = 'lunge'; s.st = 0; s.stT = s.last ? 0.12 : 0.1; s.from = s.dist; }
+            } else if (s.step === 'lunge') {
+              const k = Math.min(1, s.st / s.stT);
+              s.dist = lerp(s.from, touch, k * k);
+              if (k >= 1) {
+                if (s.last) bite(s);
+                else {
+                  nibble(s);
+                  s.step = 'back'; s.st = 0; s.stT = 0.22; s.from = touch;
+                  if (s.nib <= 0) s.windT = rnd(L.windup[0], L.windup[1]) * gapK;
+                }
+              }
+            } else {
+              const k = Math.min(1, s.st / s.stT);
+              s.dist = lerp(s.from, s.nib > 0 ? rest : wind, ease(k));
+              if (k >= 1) {
+                s.step = 'pause'; s.st = 0;
+                if (s.nib > 0) s.stT = rnd(L.gap[0], L.gap[1]) * gapK;
+                else { s.last = true; s.stT = s.windT; }
+              }
+            }
+          }
+          if (!s.treasure) { s.x = g.F.x - Math.cos(s.ang) * s.dist; s.y = g.F.y - Math.sin(s.ang) * s.dist; }
+          break;
+        }
+        case 'hooked': { // enganchado: debajo del corcho, dando coletazos
+          if (!s.treasure) {
+            s.ang += Math.sin(time * 17) * dt * 6 * (reduced ? 0 : 1);
+            s.x = g.F.x - Math.cos(s.ang) * touchOf(s); s.y = g.F.y - Math.sin(s.ang) * touchOf(s);
+          } else { s.x = g.F.x; s.y = g.F.y; }
+          break;
+        }
+      }
+    }
+    // ¿alguien ve el corcho? (quieto, en el agua y sin nada picando). Los tesoros: si se queda encima
+    if (inWater && !eng) {
+      for (const s of swimmers) {
+        if (s.state !== 'wander' || !s.on || s.alpha < 0.7) continue;
+        const dx = g.F.x - s.x, dy = g.F.y - s.y, dd = Math.hypot(dx, dy), L = LEVEL[s.level];
+        if (s.treasure) {
+          if (dd < s.len * 0.45 + 14 * K && g.still > 0.4) {
+            s.state = 'nibble'; s.anchor = { ...g.F }; s.step = 'pause'; s.st = 0; s.dist = 0;
+            s.nib = rndInt(L.nib); s.last = s.nib === 0; s.stT = s.last ? rnd(L.windup[0], L.windup[1]) : rnd(0.5, 1.1);
+            eng = s;
+            break;
+          }
+          continue;
+        }
+        const R = L.range * BASE * K;
+        const front = Math.abs(angDiff(Math.atan2(dy, dx), s.ang)) < 1.9;
+        if (dd < R && (front || dd < R * 0.45) && g.still > 0.2 && Math.random() < L.notice * dt * (reduced ? 1.3 : 1)) {
+          s.state = 'approach'; s.hes = rndInt(L.hes); s.hesAt = (dd - touchOf(s)) * rnd(0.4, 0.75); s.hesT = 0;
+          eng = s;
+          if (s.level === 'hard') line('big', true);
+          break;
+        }
+      }
+    }
+    // ¿algo que brilla y aún no tienes ningún tesoro? Una pista (una vez)
+    if (swimmers.some((s) => s.treasure && s.on && s.alpha > 0.8)) shinyT += dt;
+    if (shinyT > 22 && (g.phase === 'idle' || g.phase === 'wait') && !eng) {
+      const got = o.got();
+      if (!Object.keys(got).some((id) => CATCHES[id as CatchId].kind === 'treasure')) line('shiny', true);
+      shinyT = -1e9;
     }
 
     // 4. Ondas y gotas
@@ -899,51 +942,49 @@ export function startRiver(o: Opts) {
     }
     for (let i = drops.length - 1; i >= 0; i--) {
       const p = drops[i];
-      p.vy += 900 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt * 1.4;
+      if (p.fall) p.vy += 820 * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt * (p.fall ? 1.5 : 1.8);
       if (p.life <= 0 || p.y > H + 10) drops.splice(i, 1);
     }
-    // el corcho flotando: una onda suave de vez en cuando
-    if (g.phase === 'wait' && Math.random() < dt * 0.7) ripple(g.bob.x, g.bob.y, 16, 1.4, 4);
-    // un tesoro: algo brilla bajo el corcho
-    if (g.phase === 'wait' && def?.kind === 'treasure' && Math.random() < dt * 6 && !reduced) {
-      if (drops.length >= MAX_DROP) drops.shift();
-      const k = near(g.bob.y);
-      drops.push({ x: g.bob.x + rnd(-14, 14) * k, y: g.bob.y + rnd(4, 14) * k, vx: 0, vy: 0, s: PIX > 1 ? 1.2 : 1, life: 0.25 });
-    }
 
-    // 5. El sedal: de la punta al corcho, colgando si está flojo y recto si tira
-    const tp = tip ?? fallbackTip();
+    // 5. El sedal: de la punta al corcho (colgando, recto; en el agua, flojo; si pica o lo recoges, tenso)
+    const tp = hand.tip;
     pts.length = 0;
-    let showLine = g.phase !== 'arrive' && g.phase !== 'catch' && g.phase !== 'show' && g.phase !== 'store';
-    if (g.phase === 'idle' || (g.phase === 'cast' && g.castT >= 0)) { // en reposo, el corcho cuelga un poco por debajo de la punta
-      const sw = reduced ? 0 : Math.sin(time * 1.8) * 4;
-      g.bob = { x: tp.x + sw, y: tp.y + 26 }; g.air = true; g.sub = 0;
-      if (!tip) showLine = false;
-    }
-    if (showLine) {
-      const taut = g.phase === 'reel' ? (mg.inside ? 0.7 : 1) : 0;
-      const sag = taut ? (1 - taut) * 30 : g.air ? 4 : Math.min(90, Math.hypot(g.bob.x - tp.x, g.bob.y - tp.y) * 0.14);
-      const end = { x: g.bob.x, y: g.bob.y - (g.air ? 0 : 1) };
+    const lineOn = hand.shown > 0.05;
+    if (lineOn) {
+      const taut = g.phase === 'bite' || g.phase === 'hooked';
+      const dd = Math.hypot(g.F.x - tp.x, g.F.y - tp.y);
+      const sag = g.air || taut ? 1.5 * K : Math.min(46 * K, dd * 0.16);
       for (let i = 0; i < LINE_N; i++) {
         const k = i / (LINE_N - 1);
-        pts.push({ x: lerp(tp.x, end.x, k), y: lerp(tp.y, end.y, k) + sag * 4 * k * (1 - k) });
+        pts.push({ x: lerp(tp.x, g.F.x, k), y: lerp(tp.y, g.F.y - (g.air ? g.sub : 0), k) + sag * 4 * k * (1 - k) });
       }
     }
     u.uLineN.value = pts.length;
     for (let i = 0; i < LINE_N; i++) { const p = pts[i]; if (p) lineU[i].set(p.x, p.y); }
-    u.uLineHot.value = g.phase === 'reel' && mg.prog < 0.22 && Math.floor(time * 8) % 2 === 0 ? 1 : 0; // a punto de escaparse
+    if (pts.length) { // la caja del sedal (fuera de ella, el shader ni lo mira)
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const p of pts) { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); }
+      u.uLineBox.value.set(x0 - 4, y0 - 4, x1 + 4, y1 + 4);
+    } else u.uLineBox.value.set(0, 0, 0, 0);
+    u.uLineHot.value = g.phase === 'bite' && Math.floor(time * 10) % 2 === 0 ? 1 : 0;
 
     // 6. Uniformes
-    const bobOn = g.phase !== 'arrive' && g.phase !== 'catch' && g.phase !== 'show' && g.phase !== 'store' && (g.phase !== 'idle' || !!tip);
-    const bobR = (narrow.matches ? 7 : 8) * (g.air ? 1 : near(g.bob.y));
-    u.uBob.value.set(g.bob.x, g.bob.y, bobOn ? bobR : 0, g.sub);
+    const bobR = 7 * K + (narrow.matches ? 0.5 : 0);
+    u.uBob.value.set(g.F.x, g.F.y, lineOn ? bobR * (0.4 + 0.6 * Math.min(1, hand.shown)) : 0, g.air ? 0 : g.sub);
     u.uBobAir.value = g.air ? 1 : 0;
-    shadows.forEach((s, i) => {
+    // la sombra del corcho colgando: en el agua, justo debajo (con el balanceo)
+    const G = hand.ground;
+    u.uBobSh.value.set(g.F.x, G.y + (g.F.y - hand.air.y), g.air && lineOn ? 1 : 0);
+    u.uHandSh.value.set(hand.palm.x, hand.palm.y, hand.unit * 0.36 * hand.shown, hand.shown);
+    u.uRodSh.value.set(hand.palm.x, hand.palm.y, G.x, G.y);
+    swimmers.forEach((s, i) => {
       if (i >= MAX_FISH) return;
       fishU[i].set(s.x, s.y, s.ang, s.len);
       (u.uFishA.value as number[])[i] = s.alpha * (g.phase === 'show' ? 0.3 : 1);
-      (u.uFishK.value as number[])[i] = s.kind;
+      (u.uFishK.value as number[])[i] = s.shape + s.seed * 0.099;
     });
+    for (let i = swimmers.length; i < MAX_FISH; i++) (u.uFishA.value as number[])[i] = 0;
     for (let i = 0; i < MAX_RIP; i++) { const r = ripples[i]; if (r) rip[i].set(r.x, r.y, r.r, r.a); else rip[i].w = 0; }
     for (let i = 0; i < MAX_DROP; i++) { const p = drops[i]; if (p) drop[i].set(p.x, p.y, p.s * PIX * 0.5 + 0.5, p.life); else drop[i].w = 0; }
     const dimTo = g.phase === 'show' || (g.phase === 'catch' && g.isNew) ? 1 : 0;
@@ -961,7 +1002,7 @@ export function startRiver(o: Opts) {
         fx.dissolve = reduced ? 1 - Math.min(1, g.t / 0.3) : 0;
       } else if (g.phase === 'store') {
         const T = reduced ? 0.35 : 0.6, k = Math.min(1, g.t / T), b = o.book();
-        const to = b ? { x: b.left + b.width / 2, y: b.top + b.height / 2 } : { x: 60, y: H - 40 };
+        const to = b ? { x: b.left + b.width / 2, y: b.top + b.height / 2 } : { x: W - 60, y: 40 };
         if (reduced) { fx.dissolve = k; }
         else { x = lerp(g.flyFrom.x, to.x, ease(k)); y = lerp(g.flyFrom.y, to.y, ease(k)) - Math.sin(k * Math.PI) * 60; s = g.show.size * lerp(1, 0.12, ease(k)); fx.dissolve = 0; }
       } else fx.dissolve = 0;
@@ -975,43 +1016,34 @@ export function startRiver(o: Opts) {
       m.anim?.(reduced ? (m.pose ?? 0) : time - g.born);
     }
 
-    // 8. El "!" cuando pica y la caja de la barra (HTML)
+    // 8. El "!" cuando pica (HTML)
     const bangOn = g.phase === 'bite';
-    o.bang.classList.toggle('on', bangOn);
-    if (bangOn) o.bang.style.transform = `translate(${Math.round(g.bob.x)}px, ${Math.round(g.bob.y - 34)}px)`;
-    drawGauge();
+    if (bangOn !== o.bang.classList.contains('on')) o.bang.classList.toggle('on', bangOn);
+    if (bangOn) o.bang.style.transform = `translate(${Math.round(g.F.x)}px, ${Math.round(g.F.y - 16 * K)}px)`;
 
-    // 9. Pintar: la playa y, encima, lo que sale del agua
+    // 9. Pintar: el laguito, la mano con la caña y, encima, lo que sale del agua
     renderer.setRenderTarget(null);
     renderer.clear();
     renderer.render(bgScene, bgCam);
+    hand.render(time);
     if (m) cel.render(scene, camera, fx, false);
   };
 
-  const ro = new ResizeObserver(() => { resize(); if (g.phase === 'reel') placeGauge(); });
+  const ro = new ResizeObserver(() => resize());
   ro.observe(canvas);
   resize();
 
   // ── Bucle (en pausa con la pestaña oculta o con el cuaderno abierto: hold) ──
-  // Se pinta justo después de la mascota ('guide-frame', en cada fotograma suyo): así el sedal y el corcho salen de la
-  // punta de la caña de ese mismo fotograma. Si no hay mascota (aún no ha cargado, sin WebGL…), con su propio bucle
-  let raf = 0, last = performance.now(), held = false, ticked = -1e9, inStep = false;
-  const run = (now: number) => {
-    if (inStep) return; // la mascota se ha repintado desde dentro de un paso (p. ej. al cambiarse de ropa)
+  let raf = 0, last = performance.now(), held = false;
+  const loop = (now: number) => {
+    raf = requestAnimationFrame(loop);
     const dt = Math.min(0.05, Math.max(0, now - last) / 1000);
     last = now;
     if (document.hidden || held) return;
-    inStep = true;
-    try { step(dt); } finally { inStep = false; }
+    step(dt);
   };
-  const loop = (now: number) => {
-    raf = requestAnimationFrame(loop);
-    if (performance.now() - ticked > 250) run(now);
-  };
-  const onTick = () => { ticked = performance.now(); run(ticked); };
   raf = requestAnimationFrame(loop);
-  addEventListener('guide-frame', onTick);
-  const onVisible = () => { last = performance.now(); pressing = false; };
+  const onVisible = () => { last = performance.now(); };
   document.addEventListener('visibilitychange', onVisible);
   step(0.016);
 
@@ -1021,22 +1053,25 @@ export function startRiver(o: Opts) {
     /** ¿Está enseñando una ficha? */
     showing: () => g.phase === 'show',
     /** En pausa (el cuaderno abierto: que no pique nada mientras lees) */
-    hold(on: boolean) { held = on; pressing = false; },
-    /** No hace caso a los clics un rato (mientras la mascota baila al completar el cuaderno) */
+    hold(on: boolean) { held = on; ptr.touch = false; },
+    /** No hace caso a los clics un rato (mientras lo celebra) */
     block(sec: number) { blockUntil = performance.now() + sec * 1000; },
+    /** ¡Cuaderno completo! La mano lo celebra (y el agua brilla) */
+    cheer() {
+      hand.cheer(); sfx.tada();
+      for (let i = 0; i < 3; i++) setTimeout(() => sparkle(hand.ground.x, hand.ground.y, 6, 40), i * 260);
+    },
     stop() {
       cancelAnimationFrame(raf);
-      removeEventListener('guide-frame', onTick);
       ro.disconnect();
       removeEventListener('pointerdown', onDown);
       removeEventListener('pointerup', onUp);
       removeEventListener('pointercancel', onUp);
-      removeEventListener('blur', onUp);
       removeEventListener('pointermove', onMove);
+      document.removeEventListener('mouseout', onOut);
       removeEventListener('keydown', onKey);
-      removeEventListener('keyup', onKeyUp);
       document.removeEventListener('visibilitychange', onVisible);
-      renderer.dispose(); cel.dispose();
+      hand.dispose(); renderer.dispose(); cel.dispose();
     },
   };
 }

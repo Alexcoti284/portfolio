@@ -1,0 +1,17 @@
+---
+// /es/lago/, /ca/lago/ y /en/lago/: el laguito (v3, la zona personal: el minijuego de pesca, con la mano de la mascota
+// y su caña, y su cuaderno; antes fue un río y luego una playa, y por dentro aún se llama "river": River.astro, river/,
+// .t-river…). No sale en el menú ni en el sitemap: se llega con el corcho escondido del contacto (noindex, como la
+// 404). Las direcciones de antes (/rio/ y /playa/) llevan aquí (rio.astro y playa.astro)
+import Layout from '../../layouts/Layout.astro';
+import River from '../../components/River.astro';
+import { languages, type Lang } from '../../i18n/content';
+
+export function getStaticPaths() {
+  return Object.keys(languages).map((lang) => ({ params: { lang } }));
+}
+const lang = Astro.params.lang as Lang;
+---
+<Layout lang={lang} page="river">
+  <River lang={lang} />
+</Layout>

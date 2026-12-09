@@ -1,16 +1,23 @@
 ---
-// /es/playa/, /ca/playa/ y /en/playa/: la playa (v3, la zona personal: el minijuego de pesca y su cuaderno; antes era
-// un río, y por dentro aún se llama así: River.astro, river/, .t-river…). No sale en el menú ni en el sitemap: se llega
-// con el corcho escondido del contacto (noindex, como la 404). La dirección de antes (/rio/) lleva aquí (rio.astro)
-import Layout from '../../layouts/Layout.astro';
-import River from '../../components/River.astro';
-import { languages, type Lang } from '../../i18n/content';
+// /es/playa/, /ca/playa/ y /en/playa/: la segunda dirección de la zona personal (era una playa). Ahora es
+// el laguito (lago.astro):
+// lleva al momento a /{idioma}/lago/. Va como página y no en astro.config.mjs (redirects) porque ahí el destino no
+// puede llevar la barra del final, y sin ella nginx daría otro salto (de /lago a /lago/)
+import { languages } from '../../i18n/content';
 
 export function getStaticPaths() {
   return Object.keys(languages).map((lang) => ({ params: { lang } }));
 }
-const lang = Astro.params.lang as Lang;
+const lang = Astro.params.lang;
+const to = `/${lang}/lago/`;
 ---
-<Layout lang={lang} page="river">
-  <River lang={lang} />
-</Layout>
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <meta http-equiv="refresh" content={`0;url=${to}`} />
+    <title>{to}</title>
+  </head>
+  <body><a href={to}>{to}</a></body>
+</html>

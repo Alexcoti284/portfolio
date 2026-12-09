@@ -160,31 +160,21 @@ export const sfx = {
   /** Desaparece / vuelve */
   vanish() { blip(900, 0.3, 'sine', 0.06, 180); },
   appear() { blip(180, 0.3, 'sine', 0.06, 900); },
-  // ── La playa (v3, la zona personal) ──
+  // ── El laguito (v3, la zona personal) ──
   /** Un carrete que gira rápido: el corcho vuelve a la caña */
   reel() { for (let i = 0; i < 7; i++) blip(1400 + i * 90, 0.025, 'square', 0.02, undefined, i * 0.035); },
   /** ¡Chof! Se tira al agua · algo sale del agua */
   splash() { noise(0.55, 0.3, 1800, 300); blip(140, 0.25, 'sine', 0.08, 60); },
-  /** Se sacude el agua al salir (¡brrr!) · un tirón de la caña (la playa) */
+  /** Un tirón de la caña: ¡enganchado! (o se escapa) */
   swish() { noise(0.18, 0.12, 900, 2600); },
   /** El corcho cae al agua: "plop" (también al pasar por el corcho del contacto) */
   plop() { blip(320, 0.12, 'sine', 0.07, 900); },
-  /** Mordisquean el cebo: el corcho cabecea */
+  /** Mordisquean el cebo: "pim" (el corcho cabecea) */
   nibble() { blip(520, 0.05, 'sine', 0.035, 760); },
+  /** Un tesoro "mordisquea": tintinea (algo brilla en el fondo) */
+  tink() { blip(1760, 0.06, 'sine', 0.035, 2350); },
   /** ¡Ha picado! El corcho se hunde */
   bite() { blip(300, 0.14, 'sine', 0.09, 110); blip(1175, 0.09, 'square', 0.025, undefined, 0.06); },
-  /** Recogiendo: el clic del carrete */
-  reelTick() { blip(2200, 0.012, 'square', 0.01); },
-  /** La barra (el minijuego): lo enganchado tira fuerte (el siluro tira hacia el fondo, el pez espada coge carrerilla) */
-  creak() { blip(95, 0.14, 'sawtooth', 0.025, 70); },
-  /** El silbato pita (y pega un salto) */
-  whistle() { blip(1900, 0.22, 'sine', 0.045, 2500); blip(2500, 0.12, 'sine', 0.03, 2300, 0.2); },
-  /** El pulpo suelta tinta */
-  squirt() { noise(0.22, 0.14, 700, 250); },
-  /** La máscara amenaza: ゴゴゴ (un rumor grave) */
-  rumble() { blip(62, 0.6, 'sawtooth', 0.02, 55); },
-  /** El reloj de arena: vuelta a empezar (unas notas que bajan, como rebobinar) */
-  rewind() { [1568, 1319, 1047, 784, 659].forEach((f, i) => blip(f, 0.07, 'triangle', 0.04, undefined, i * 0.05)); },
   /** Algo nuevo para el cuaderno: un arpegio que sube */
   fanfare() { [523, 659, 784, 1047].forEach((f, i) => blip(f, 0.16, 'triangle', 0.06, undefined, i * 0.09)); },
   /** ¡Cuaderno completo! Un arpegio más largo y su "¡tachán!" */

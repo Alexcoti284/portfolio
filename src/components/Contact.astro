@@ -6,7 +6,7 @@ const { lang } = Astro.props;
 const c = t[lang].contact;
 const year = new Date().getFullYear();
 const lines = t[lang].guide.contact.length;
-// El corcho escondido (lleva a la playa, la zona personal): un corcho de pesca que asoma por abajo, entre "© … Alex
+// El corcho escondido (lleva al laguito, la zona personal): un corcho de pesca que asoma por abajo, entre "© … Alex
 // Correa" y "Vísteme". Con DITHERING, como la mascota: una bola (arriba roja, abajo clara) con su palito, con la luz
 // desde arriba a la izquierda; cada punto se enciende o no según lo iluminado que está y la matriz de Bayer 4×4 (la
 // de toda la web). Lo que no se enciende no se pinta: se ve el negro del fondo, como la tinta de la mascota.
@@ -49,9 +49,9 @@ for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) {
     </div>
   </div>
 
-  <!-- El corcho escondido: asoma por abajo, con sus ondas, cuando ya llevas un rato en el contacto. Lleva a la playa
+  <!-- El corcho escondido: asoma por abajo, con sus ondas, cuando ya llevas un rato en el contacto. Lleva al laguito
        (la zona personal: scripts/dive.ts) -->
-  <a class="float" href={`/${lang}/playa/`} aria-label={c.hook} data-hook style={`--fw:${FW};--fh:${FH};--wl:${WL}`}>
+  <a class="float" href={`/${lang}/lago/`} aria-label={c.hook} data-hook style={`--fw:${FW};--fh:${FH};--wl:${WL}`}>
     <span class="bob">
       <svg class="sprite" viewBox={`0 0 ${FW} ${FH}`} aria-hidden="true" shape-rendering="crispEdges">
         {dots.map((d) => <rect class={d.c} x={d.x} y={d.y} width="1" height="1" />)}

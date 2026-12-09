@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────
-//  Las casillas del cuaderno de la playa, como los iconos de un bestiario (de
+//  Las casillas del cuaderno del laguito, como los iconos de un bestiario (de
 //  Monster Hunter, que le encanta a Alex): cada cosa en 3D (models.ts), en
 //  color y con puntos, con el contorno gordo, sobre su pergamino (cel.ts: más
 //  oscuro hacia los bordes, también a puntos); y su silueta, para lo que aún no

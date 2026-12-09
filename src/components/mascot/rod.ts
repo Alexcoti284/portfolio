@@ -1,9 +1,10 @@
 // ─────────────────────────────────────────────────────────────
-//  La caña de pescar (la playa, la zona personal): va en la mano del lado del
-//  agua. Mango de corcho, carrete con su manivela y la caña, cada vez más fina,
-//  con anillas. Se dobla hacia donde tira el sedal (bend) y la manivela gira al
-//  recoger (crank). La punta (tip) es de donde sale el sedal: Mascot.rodTip la
-//  pasa a la pantalla y la playa dibuja el sedal desde ahí (river/river.ts).
+//  La caña de pescar (la zona personal): la de la mano del laguito
+//  (river/hand.ts, más corta) y la que llevaba la mascota en la playa (Mascot.ts,
+//  en la mano del lado del agua; desde el laguito, sin usar). Mango de corcho,
+//  carrete con su manivela y la caña, cada vez más fina, con anillas. Se dobla
+//  hacia donde tira el sedal (bend) y la manivela gira al recoger (crank). La
+//  punta (tip) es de donde sale el sedal (river/river.ts lo dibuja desde ahí).
 //  A lo largo de +y del grupo: el mango en el origen (donde la coge la mano).
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
@@ -21,7 +22,8 @@ export interface Rod {
  *  más grande; más, y al echarla atrás la punta se saldría del lienzo de la mascota) */
 export const ROD = { len: 3.4, segs: 8, scale: 1.15 };
 
-export function buildRod(): Rod {
+/** len: el largo (la mano del laguito, river/hand.ts, lleva una más corta: si no, la punta se saldría de la pantalla) */
+export function buildRod(len = ROD.len): Rod {
   const root = new THREE.Group();
   const mat = (c: string, rough = 0.6) => new THREE.MeshStandardMaterial({ color: c, roughness: rough });
   const cork = mat(ROPA.corcho, 0.9), blank = mat(ROPA.caña, 0.35), metal = mat(ROPA.anillas, 0.3), reelM = mat(ROPA.carrete, 0.45);
@@ -48,7 +50,7 @@ export function buildRod(): Rod {
   mesh(new THREE.BoxGeometry(0.02, 0.13, 0.025), metal, crank, [0.01, 0.05, 0]);
   mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.06, 10), cork, crank, [0.045, 0.11, 0], [0, 0, Math.PI / 2]);
   // la caña: trozos encadenados (cada uno cuelga del anterior) que se pueden doblar; cada vez más finos, con anillas
-  const n = ROD.segs, segL = (ROD.len - 0.25) / n;
+  const n = ROD.segs, segL = (len - 0.25) / n;
   const segs: THREE.Group[] = [];
   let parent: THREE.Object3D = root;
   for (let i = 0; i < n; i++) {

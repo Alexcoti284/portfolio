@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────
-//  Lo que sale del agua en la playa (y sus miniaturas del cuaderno): EN COLOR
+//  Lo que sale del agua en el laguito (y sus miniaturas del cuaderno): EN COLOR
 //  Y CON DITHERING (Alex: en color le gustan, pero los quería con puntos, como
 //  la mascota). La escena se pinta con luz suave (models.ts) en una textura y
 //  este filtro la pasa al lienzo:
@@ -98,7 +98,7 @@ export function createCel(renderer: THREE.WebGLRenderer, opts: CelOpts = {}) {
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   return {
     setSize(w: number, h: number) { target.setSize(w, h); u.uTexel.value.set(1 / w, 1 / h); },
-    /** Pinta la escena en la textura y la pasa al lienzo (clear = false: encima de lo que ya hay, la playa; el
+    /** Pinta la escena en la textura y la pasa al lienzo (clear = false: encima de lo que ya hay, el laguito; el
      *  renderer, con autoClear = false) */
     render(scene: THREE.Scene, camera: THREE.Camera, fx: CelFx, clear = true) {
       u.uSil.value = fx.sil;

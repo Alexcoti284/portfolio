@@ -2,9 +2,9 @@
 //  Lo que sale del agua, en 3D (modelos nuestros, hechos con piezas
 //  sencillas): EN COLOR y con luz suave; cel.ts los pasa a puntos (dithering de
 //  color, con la matriz de Bayer de la mascota) con su contorno.
-//    Peces (y lo demás que pica en la playa): pez espada, tiburón martillo,
-//    pez globo, rape abisal, raya, pulpo, cangrejo y el siluro (el favorito de
-//    Alex: es de río, pero aparece mar adentro).
+//    Peces (y lo demás que pica en el laguito, donde pica de todo): pez espada,
+//    tiburón martillo, pez globo, rape abisal, raya, pulpo, cangrejo y el siluro
+//    (el favorito de Alex: vive en lo más hondo).
 //    Tesoros (catalog.ts: qué cuenta cada uno de Alex): la rueda de Junkrat
 //    (Overwatch), un pico de cubos (Minecraft), el D6 (The Binding of Isaac),
 //    la máscara de piedra (JoJo's), un silbato de explorador (Made in Abyss),
@@ -93,7 +93,7 @@ const disc = (cx: number, cy: number, r: number, hole = 0) => {
 const seeded = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
 const easeIO = (k: number) => { const c = Math.min(1, Math.max(0, k)); return c * c * (3 - 2 * c); };
 
-// ── Peces (y lo demás que pica en la playa, aunque no sea un pez) ──
+// ── Peces (y lo demás que pica en el laguito, aunque no sea un pez) ──
 interface FishOpts {
   /** el perfil del cuerpo, de la cola (y = -0,5) a la cabeza (y = 0,5): [radio, y] */
   prof: [number, number][];
@@ -465,7 +465,7 @@ function octopus(): CatchModel { // un pulpo, de frente y con mucha cara (como l
   }
   return { root, tail: null, face: true, anim: (t) => arms.forEach((a) => a(t)) };
 }
-function crab(): CatchModel { // un cangrejo de las rocas de la playa (como el cranc pelut: rojizo, con la punta de las pinzas negra), visto desde arriba: el caparazón ancho con sus dientes en el borde, los ojos en sus palitos, las pinzas (las abre y las cierra) y cuatro patas a cada lado
+function crab(): CatchModel { // un cangrejo de las rocas (como el cranc pelut: rojizo, con la punta de las pinzas negra), visto desde arriba: el caparazón ancho con sus dientes en el borde, los ojos en sus palitos, las pinzas (las abre y las cierra) y cuatro patas a cada lado
   const root = new THREE.Group();
   const shell = mat('#c8563a'), rim = mat('#9f3f29'), leg = mat('#b84c31'), black = mat('#231511'), eye = mat('#120e0c'), speck = mat('#e39a73');
   // el caparazón: el contorno (con cuatro dientes a cada lado, delante), grueso y con el canto redondeado, y una cúpula encima

@@ -48,24 +48,26 @@
 .t-blue  { --bg: #2261e9; --accent: #f5cf4b; --bubble-hl: #2261e9; --ink: var(--ink-dark); --muted: rgba(243, 246, 248, .78); --grid: rgba(243, 246, 248, .12); }
 .t-navy  { --bg: #0e2a47; --accent: #f5cf4b; --bubble-hl: #1f6fb2; }
 .t-black { --ink: #4a4f57; --bg: #0b0b0c; --accent: #8fb8ff; --bubble-hl: #1d5fd1; }
-/* La playa (v3, zona personal; se llega con el corcho escondido del contacto; por dentro aún se llama "river"), AL
-   ATARDECER. Sus colores van en :root porque también los usa el salto al agua del contacto (scripts/dive.ts):
-   --river-sky = el cielo de arriba (casi de noche) · --river-dusk = el rosa de en medio · --river-haze = el naranja
-   del horizonte · --river-sun = el sol · --river-deep = el mar a lo lejos · --river-sea = el mar · --river-light = el
-   agua de la orilla · --river-dark = sombras · --river-sand y --river-wet = la arena, seca y mojada · --river-wood =
-   el muelle · --river-float = el corcho · --river-zone = la barra verde del minijuego · --river-parch y
-   --river-parch2 = el pergamino de las casillas del cuaderno. El lienzo de la playa (river/river.ts) los lee de aquí */
+/* El laguito (v3, zona personal; se llega con el corcho escondido del contacto; por dentro aún se llama "river"), de
+   día y visto desde arriba. Sus colores van en :root porque también los usa el salto al agua del contacto
+   (scripts/dive.ts): --river-grass y --river-grass2 = la hierba, a manchas · --river-leaf y --river-leaf2 = las copas
+   de los árboles, los nenúfares y los juncos (y su borde) · --river-mud = la orilla · --river-light = el agua poco
+   honda · --river-sea = el agua · --river-deep = lo hondo · --river-dark = sombras · --river-pink y --river-sun = las
+   flores (y la luz del rape) · --river-stone = las piedras · --river-wood = las espigas de los juncos y el cuaderno ·
+   --river-float = el corcho · --river-zone = lo fácil (en el cuaderno) · --river-parch y --river-parch2 = el
+   pergamino del cuaderno. El lienzo del laguito (river/river.ts) los lee de aquí */
 :root {
-  --river-sky: #24306e; --river-dusk: #c4618f; --river-haze: #f39a62; --river-sun: #ffe2a0; --river-deep: #2c3780;
-  --river-sea: #2f5ea8; --river-light: #2a8aa6; --river-dark: #141a3f; --river-sand: #eab88a; --river-wet: #b8876a;
-  --river-wood: #7a4a2e; --river-float: #ef5a3c; --river-zone: #5fd35a; --river-parch: #f1e4c3; --river-parch2: #d6bf8e;
+  --river-grass: #8fcf6e; --river-grass2: #74bb5e; --river-leaf: #3f8f4e; --river-leaf2: #2b6a3e; --river-mud: #cdb57c;
+  --river-light: #5fc6d4; --river-sea: #3f9fd0; --river-deep: #2d74b3; --river-dark: #16324a; --river-pink: #f28fb8;
+  --river-sun: #ffe07a; --river-stone: #a3a59c; --river-wood: #7a4a2e; --river-float: #ef5a3c; --river-zone: #5fd35a;
+  --river-parch: #f1e4c3; --river-parch2: #d6bf8e;
 }
 .t-river {
-  --bg: var(--river-sky); --accent: #ffc46b; --bubble-hl: #c0472e;
-  --text: var(--ink-light); --muted: rgba(243, 246, 248, .74); --line: rgba(243, 246, 248, .18);
+  --bg: var(--river-grass); --accent: #ffc46b; --bubble-hl: #c0472e;
+  --text: var(--ink-dark); --muted: rgba(11, 22, 32, .72); --line: rgba(11, 22, 32, .18);
   --ink: var(--river-dark); --grid: transparent; --on-accent: var(--ink-dark);
 }
-/* Entre el contacto y la playa (Layout.astro pone .water): el agua tapa la pantalla desde el primer pintado, hasta que
+/* Entre el contacto y el laguito (Layout.astro pone .water): el agua tapa la pantalla desde el primer pintado, hasta que
    scripts/dive.ts pone su lienzo encima. Si el script no llegara, se va sola */
 html.water::after {
   content: ''; position: fixed; inset: 0; z-index: 200;

@@ -13,18 +13,17 @@ import fontDisplay from '@fontsource-variable/funnel-display/files/funnel-displa
 import fontText from '@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2?url';
 import { t, sections, profile, type Lang } from '../i18n/content';
 
-// page: la web normal, la 404 ("Vísteme": la mascota pierde la ropa y hay que lanzársela) o la playa (v3, la zona
-// personal: el minijuego de pesca; se llega con el corcho escondido del contacto)
+// page: la web normal, la 404 ("Vísteme": la mascota pierde la ropa y hay que lanzársela) o el laguito (v3, la zona
+// personal: el minijuego de pesca, con la mano de la mascota y su caña; se llega con el corcho escondido del contacto)
 interface Props { lang: Lang; page?: 'home' | 'notfound' | 'river' }
 const { lang, page = 'home' } = Astro.props;
 const d = t[lang];
 const home = page === 'home', nf = page === 'notfound', river = page === 'river';
 const title = nf ? `${d.notfound.title} - ${profile.name}` : river ? `${d.river.title} - ${profile.name}` : d.meta.title;
-// la 404 y la playa: una sola pantalla. En la 404, sin frases del recorrido (las dice el juego); en la playa, solo la de
-// llegada (las demás, según cómo te va pescando: River.astro)
-const guideSections = nf ? [{ id: 'notfound', theme: 'blue' as const, side: 'right' as const }]
-  : river ? [{ id: 'river', theme: 'river' as const, side: 'right' as const }] : sections;
-const guideLines = nf ? { notfound: [] } : river ? { river: [d.river.lines.hello] } : d.guide;
+// la 404: una sola pantalla, sin frases del recorrido (las dice el juego). En el laguito no está la mascota: solo su mano
+// con la caña (river/hand.ts), y lo que dice va en un bocadillo de la página (River.astro)
+const guideSections = nf ? [{ id: 'notfound', theme: 'blue' as const, side: 'right' as const }] : sections;
+const guideLines = nf ? { notfound: [] } : d.guide;
 ---
 <!doctype html>
 <html lang={lang} data-away={d.meta.away} class:list={[{ 'page-nf': nf, 'page-river': river }]}>
@@ -33,7 +32,7 @@ const guideLines = nf ? { notfound: [] } : river ? { river: [d.river.lines.hello
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     {/* .calm = reducir movimiento (lib/motion.ts): lo pide el sistema y el visitante no ha pedido la web completa.
         .carry = la entrada con la mano (solo en el inicio, sin calma y cargando arriba del todo)
-        .water = entre el contacto y la playa, el agua tapa la pantalla desde el primer pintado (scripts/dive.ts la quita) */}
+        .water = entre el contacto y el laguito, el agua tapa la pantalla desde el primer pintado (scripts/dive.ts la quita) */}
     <script is:inline define:vars={{ carry: home }}>
       var h = document.documentElement, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
       try { if (localStorage.getItem('alex-motion') === 'on') calm = false; } catch (e) {}
@@ -50,11 +49,11 @@ const guideLines = nf ? { notfound: [] } : river ? { river: [d.river.lines.hello
     <meta name="description" content={d.meta.description} />
     {/* al compartir (también desde la 404): la tarjeta del inicio de este idioma */}
     <SocialMeta lang={lang} />
-    <meta name="theme-color" content={river ? '#24306e' : '#2261e9'} />
+    <meta name="theme-color" content={river ? '#8fcf6e' : '#2261e9'} />
     <Favicons />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    {/* para los buscadores: la dirección buena de esta página y la de los otros idiomas (la 404 y la playa, nada: noindex) */}
+    {/* para los buscadores: la dirección buena de esta página y la de los otros idiomas (la 404 y el laguito, nada: noindex) */}
     {home && <link rel="canonical" href={new URL(`/${lang}/`, Astro.site).href} />}
     {home && <Alternates />}
     <slot name="head" />
@@ -63,16 +62,17 @@ const guideLines = nf ? { notfound: [] } : river ? { river: [d.river.lines.hello
     <DitherDefs />
     <main id="content"><slot /></main>
 
-    <!-- Mascota guía y botón de sonido, fijos en pantalla -->
-    <Guide
-      client:load
-      sections={guideSections}
-      lines={guideLines}
-      back={home ? d.guideBack : ''}
-      tricks={d.tricks}
-      dressUp={nf ? { lost: d.notfound.lost, thanks: d.notfound.thanks, sneeze: d.notfound.sneeze } : undefined}
-      arrive={river ? 'emerge' : undefined}
-    />
+    <!-- Mascota guía (en el laguito no: allí solo está su mano) y botón de sonido, fijos en pantalla -->
+    {!river && (
+      <Guide
+        client:load
+        sections={guideSections}
+        lines={guideLines}
+        back={home ? d.guideBack : ''}
+        tricks={d.tricks}
+        dressUp={nf ? { lost: d.notfound.lost, thanks: d.notfound.thanks, sneeze: d.notfound.sneeze } : undefined}
+      />
+    )}
     <SoundToggle client:load on={d.sound.on} off={d.sound.off} motion={home ? d.motion : undefined} />
 
     <script>import '../scripts/page.ts';</script>

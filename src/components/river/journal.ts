@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────
-//  El cuaderno de pesca de la playa (un bestiario, como el de Monster Hunter):
+//  El cuaderno de pesca del laguito (un bestiario, como el de Monster Hunter):
 //  lo que llevas pescado, en este navegador (localStorage 'alex-rio': sin
 //  cuentas ni cookies de terceros; se puede seguir otro día). Se abre como un
 //  librito: a la izquierda, una casilla por cosa (su icono en puntos sobre
