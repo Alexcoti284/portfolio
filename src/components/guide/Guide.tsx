@@ -23,7 +23,7 @@
 //  la playa y se cambia las gafas por el gorro de pescar (prop arrive). En la playa, el juego
 //  le cuenta en cada fotograma qué pasa (evento 'guide-fish') y ella contesta dónde
 //  tiene la punta de la caña; tras el primer lanzamiento, 'guide-hush' quita el saludo.
-//  'guide-trick' con un nombre hace ese truco (p. ej. bailar al completar el cuaderno).
+//  'guide-trick' con un nombre hace ese truco (p. ej. 'dance').
 // ─────────────────────────────────────────────────────────────
 import { useEffect, useRef, useState } from 'react';
 import { sfx } from '../../lib/sound';
@@ -92,7 +92,7 @@ export default function Guide({ sections, lines, back, tricks, dressUp, arrive }
   const pendingMove = useRef<Move | null>(null); // un movimiento pedido antes de que cargue la mascota
   const dived = useRef(false); // se ha tirado al agua (si vuelves con 'atrás', se quita las gafas)
   // la playa: pescando no se toca (ni nariz, ni menú, ni trucos, ni arrastrarla): se mezclaba con la caña y se veía mal.
-  // Solo hace lo que le pide el juego (el baile al completar el cuaderno)
+  // Solo hace lo que le pide el juego (p. ej. bailar)
   const still = sections[0]?.id === 'river';
 
   // la ropa la lleva el recorrido (useTour → WEAR), salvo en la 404 (el juego) y en la playa (sale del agua con las gafas)

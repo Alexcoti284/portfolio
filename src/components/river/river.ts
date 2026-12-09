@@ -25,9 +25,12 @@
 //    hay que hacer clic antes de que se suelte. Si haces clic mientras solo
 //    mordisquea, se escapa; si tardas, se lleva el cebo. Los tesoros son sombras
 //    quietas que brillan: hay que dejar el corcho justo encima.
-//  · LO QUE SALE DEL AGUA (models.ts): en 3D, en color y con dithering
-//    (cel.ts). Salta del agua y, si es nuevo, se queda girando en el marco de
-//    su ficha; luego vuela al bestiario.
+//  · LO QUE SALE DEL AGUA salta del corcho al centro de la pantalla (como en
+//    Wii Play): detrás, el laguito más pálido y un resplandor de puntos
+//    amarillos; encima, su nombre (y si es nuevo o un récord) y, debajo, lo que
+//    mide (el cartel lo rellena River.astro). Los peces, en 2D (sprites.ts),
+//    coleteando; los tesoros, en 3D (models.ts, en color y con puntos: cel.ts),
+//    girando. Al rato (o con un clic) vuela a la pecera.
 //  Puntos de 2 px en escritorio y de 1 px en móvil. Se pausa con la pestaña
 //  oculta. En modo calma: lo del agua va más despacio, nada salta ni vuela
 //  (aparece y se funde) y hay más margen para picar.
@@ -35,34 +38,38 @@
 import * as THREE from 'three';
 import { addCatchLights, createCel } from './cel';
 import { createHand } from './hand';
-import { createWorld, WATER, MAX_FISH, MAX_RIP, MAX_DROP, type Fish, type Minnow, type Ripple, type Drop, type V2 } from './world';
-import { CATCHES, SHAPES, pickCatch, rollSize, type CatchId, type Home, type Level } from './catalog';
+import { createWorld, WATER, DEPTH, MAX_FISH, MAX_RIP, MAX_DROP, type Fish, type Minnow, type Ripple, type Drop, type V2 } from './world';
+import { CATCHES, SHAPES, isFish, pickCatch, rollSize, type CatchId, type Home, type Level } from './catalog';
 import { buildCatch, disposeCatch, type CatchModel } from './models';
+import { makeSprite, frameAt, ASPECT, type Sprite } from './sprites';
 import { sfx } from '../../lib/sound';
 
 /** Las frases del juego (content.ts → river.lines) */
 export type LineKey = 'wait' | 'early' | 'late' | 'scared' | 'spooked' | 'big' | 'shiny' | 'run' | 'loose';
 interface Opts {
   canvas: HTMLCanvasElement;
+  /** el lienzo de la mano (encima de todo: es el cursor) */
+  handCanvas: HTMLCanvasElement;
   reduced: boolean;
-  /** lo que llevas pescado (el bestiario, journal.ts) */
+  /** lo que llevas pescado (la pecera, journal.ts) */
   got: () => Partial<Record<CatchId, number>>;
   /** una frase del juego (River.astro la pone en el bocadillo de abajo) */
   line: (key: LineKey) => void;
-  /** ha salido algo del agua (size: lo grande que es, de 0 a 1): se apunta ya en el bestiario (contesta si es nuevo) */
+  /** ha salido algo del agua (size: lo grande que es, de 0 a 1): se apunta ya en la pecera (contesta si es nuevo) y se
+   *  rellena el cartel (card) */
   onCatch: (id: CatchId, size: number) => boolean;
-  /** algo nuevo: dónde se enseña (el marco de su ficha, en la página: centro y lo que mide). Se pregunta justo después
-   *  de onCatch, cuando la ficha ya está rellena (aún sin verse); si no contesta, en un sitio fijo */
-  showAt?: () => { x: number; y: number; size: number } | null;
-  /** algo nuevo: ya ha llegado a su marco. La ficha se queda hasta que llamas a dismiss() (o un clic en el agua) */
-  onReveal: (id: CatchId, at: { x: number; y: number; size: number }) => void;
-  /** se cierra la ficha (lo nuevo se va volando al bestiario) */
-  onDismiss?: () => void;
-  /** ya está en el bestiario (ha llegado volando al botón) */
+  /** el cartel de lo que sale del agua: el nombre encima y lo que mide debajo (aquí solo se coloca —--cx, --cy, --ah:
+   *  el centro y la mitad de lo alto de lo pescado— y se enseña, con .on) */
+  card: HTMLElement;
+  /** el lienzo del pez en 2D (dentro del cartel) */
+  art: HTMLCanvasElement;
+  /** ya ha llegado al centro de la pantalla */
+  onShow?: (id: CatchId, isNew: boolean) => void;
+  /** ya está en la pecera (ha llegado volando al botón) */
   onStored: (id: CatchId, isNew: boolean) => void;
   /** el primer lanzamiento (el saludo ya no hace falta) */
   onFirstCast: () => void;
-  /** el botón del bestiario (a donde vuela lo que pescas) */
+  /** el botón de la pecera (a donde vuela lo que pescas) */
   book: () => DOMRect | null;
   /** el "!" cuando pica (HTML, encima del lienzo: aquí solo se coloca) */
   bang: HTMLElement;
@@ -84,7 +91,11 @@ const STIR = 0.05;             // si lo arrastras esto mientras pican, se asusta
 const HOOKED = 0.75;           // el tirón y recogerlo, hasta que sale del agua
 const LURE = 1.5;              // con el corcho quieto, lo que nada a menos de esto va acercándose a curiosear
 const RUN_V = 0.62;            // lo rápido que sale corriendo con el corcho
+const ZONE = 0.3;              // lejos del laguito (más de esto fuera del borde) o encima de un botón, la mano deja la caña y señala
 const CALM = { speed: 0.6, window: 1.5, early: 1.3, run: 1.4 }; // en calma: más despacio y con más margen
+const JUMP = 0.75;             // lo que tarda lo pescado en saltar del corcho al centro de la pantalla
+const SHOW = { fresh: 2.8, again: 1.6 }; // lo que se queda en el centro (lo nuevo, más) antes de irse a la pecera
+const STORE = 0.55;            // y lo que tarda en llegar volando al botón
 // Por dificultad (como en Animal Crossing): lo grande de la sombra (size, × BASE), desde dónde ve el corcho (range) y
 // las ganas que tiene (notice, por segundo), lo rápido que se acerca (speed), cuántas veces se para a pensárselo (hes)
 // y cuánto (hesT), cuántos mordisquitos da antes de picar (nib) y lo que espera entre uno y otro (gap), la pausa justo
@@ -111,14 +122,14 @@ const TEMPER: Partial<Record<CatchId, Temper>> = {
   trout: { v: 0.09, burst: 0.24, beat: [0.5, 1.0], turn: 2.0, idle: 0.05, dart: 0.15, deep: [0.25, 0.65], run: 0.65 },
   koi: { v: 0.05, burst: 0.11, beat: [0.9, 1.6], turn: 1.1, idle: 0.08, dart: 0.02, deep: [0.08, 0.45], rise: 0.12 },
   eel: { v: 0.05, burst: 0.07, beat: [1.0, 2.0], turn: 1.3, idle: 0.05, dart: 0.03, deep: [0.6, 0.9], run: 0.5 },
-  axolotl: { v: 0.03, burst: 0.05, beat: [0.8, 1.6], turn: 1.2, idle: 0.3, dart: 0, deep: [0.55, 0.85], walk: true, run: 0.08 },
   pike: { v: 0.04, burst: 0.38, beat: [1.0, 2.0], turn: 1.0, idle: 0.3, dart: 0.18, deep: [0.3, 0.6], lurk: true, run: 0.7 },
   sturgeon: { v: 0.05, burst: 0.07, beat: [1.2, 2.2], turn: 0.7, idle: 0.04, dart: 0, deep: [0.6, 0.95] },
   wels: { v: 0.045, burst: 0.07, beat: [1.2, 2.4], turn: 0.7, idle: 0.06, dart: 0, deep: [0.65, 0.95] },
 };
 const STILL: Temper = { v: 0, burst: 0, beat: [9, 9], turn: 0, idle: 0, dart: 0, deep: [0.85, 0.95] }; // los tesoros
-/** Por dónde anda cada uno (lo hondo: 0 = en el borde · 1 = en medio del todo) */
-const HOME: Record<Home, [number, number]> = { shore: [0.07, 0.4], open: [0.22, 0.75], deep: [0.55, 1] };
+/** Por dónde anda cada uno (lo hondo: 0 = en el borde · 1 = en medio del todo), en su nivel del fondo (world.ts →
+ *  DEPTH: se ven en el agua), con un poco de margen hacia los de al lado */
+const HOME: Record<Home, [number, number]> = { shore: [0.06, DEPTH[0] + 0.04], open: [DEPTH[0] - 0.03, DEPTH[1] + 0.03], deep: [DEPTH[1] - 0.04, 1] };
 
 type Phase = 'idle' | 'lower' | 'wait' | 'bite' | 'run' | 'hooked' | 'raise' | 'catch' | 'show' | 'store';
 /** Una sombra: lo que es, cómo es y qué hace (pasea, se acerca, mordisquea, sale corriendo, huye o está enganchada) */
@@ -146,15 +157,16 @@ const turnTo = (a: number, b: number, max: number) => a - clamp(angDiff(a, b), -
 
 export function startRiver(o: Opts) {
   const { canvas, reduced } = o;
+  const stage = canvas.parentElement ?? canvas;
   const narrow = matchMedia(NARROW);
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: false, antialias: false });
   renderer.setPixelRatio(1);
   renderer.autoClear = false;
 
   // ── La escena, la mano con la caña y lo que sale del agua (3D, en px de pantalla: (x, y) → (x, -y)) ──
-  const world = createWorld(renderer);
+  const world = createWorld(renderer, reduced);
   const P = world.pond;
-  const hand = createHand(renderer, reduced, world.camera);
+  const hand = createHand(o.handCanvas, reduced, world.camera);
   const scene = new THREE.Scene();
   addCatchLights(scene);
   const camera = new THREE.OrthographicCamera(0, 1, 0, -1, -2000, 2000);
@@ -190,7 +202,8 @@ export function startRiver(o: Opts) {
     phase: 'idle' as Phase, t: 0,
     F: { x: 0, z: 0 } as V2, Fy: 0, from: { x: 0, z: 0 } as V2, fromY: 0, air: true, sub: 0, fs: 0, still: 0, wake: 0, at: { x: 0, z: 0 } as V2,
     id: null as CatchId | null, size: 0.5, isNew: false, model: null as CatchModel | null, born: 0,
-    show: { x: 0, y: 0, size: 100 }, flyFrom: { x: 0, y: 0 }, drag: 0,
+    sprite: null as Sprite | null, frame: null as HTMLCanvasElement | null,
+    show: { x: 0, y: 0, size: 100, h: 100 }, flyFrom: { x: 0, y: 0 }, drag: 0,
   };
   let eng: Swimmer | null = null; // lo que se está acercando, picando, corriendo o enganchado
   let first = true, blockUntil = 0, time = 0, shinyT = 0, appear = Math.max(0.01, o.delay ?? 0.4), jumpT = rnd(10, 18);
@@ -221,7 +234,13 @@ export function startRiver(o: Opts) {
   };
   /** Un destello en el agua (lo celebra) */
   let spark: { x: number; z: number; r: number; a: number } | null = null;
-  let veilK = 0; // el velo de detrás de la ficha de lo nuevo (0 → 1)
+  let veilK = 0, glowK = 0; // el velo y el resplandor de detrás de lo pescado (0 → 1)
+  // la rana se tira al agua (o sube a un nenúfar): ¡chof!
+  world.onSplash = (x, z, big) => {
+    ripple(x, z, big ? 0.12 : 0.08, big ? 1.1 : 0.8); if (big) ripple(x, z, 0.07, 0.9);
+    splash(x, z, big ? 5 : 2, big ? 0.5 : 0.3);
+    if (big) { sfx.plop(); scatter(x, z, 0.4); }
+  };
 
   // ── Los alevines: un grupo que va y viene (no se pescan); se dispersan si algo cae cerca o pasa algo grande ──
   const school = { x: 0, z: 0, ang: 0, wan: 0, turnT: 0, v: 0.12, on: false, scatter: 0, sx: 0, sz: 0 };
@@ -240,7 +259,7 @@ export function startRiver(o: Opts) {
   // ── Las sombras ──
   const swimmers: Swimmer[] = [];
   /** Hasta dónde llega lo que pica para morder el corcho (su cabeza; un tesoro, justo debajo) */
-  const touchOf = (s: Swimmer) => (s.treasure ? 0 : s.shape === SHAPES.axolotl ? s.len * 0.42 : s.len * 0.5) + 0.006;
+  const touchOf = (s: Swimmer) => (s.treasure ? 0 : s.len * 0.5) + 0.006;
   /** Una sombra nueva (o la misma, otra vez: otra cosa en otro sitio) */
   const spawn = (s?: Swimmer): Swimmer => {
     const nar = narrow.matches;
@@ -392,29 +411,53 @@ export function startRiver(o: Opts) {
     if (s) { s.alpha = 0; leave(s, false); }
     eng = null;
     g.isNew = o.onCatch(id, g.size);
-    sfx.splash(); if (g.isNew) sfx.fanfare(); else sfx.tada();
+    sfx.splash();
     splash(g.F.x, g.F.z, 12, 1); ripple(g.F.x, g.F.z, 0.18, 1.2); ripple(g.F.x, g.F.z, 0.1, 1);
     scatter(g.F.x, g.F.z, 0.7);
-    if (g.model) { g.model.root.removeFromParent(); disposeCatch(g.model); }
-    g.model = buildCatch(id);
-    g.born = time;
-    scene.add(g.model.root);
+    clearCatch();
+    // al centro de la pantalla: los peces, en 2D (con sus puntos, enteros); los tesoros, en 3D
+    if (isFish(id)) {
+      // lo largo, según la pantalla; y, si es alto (el carpín), que no pase de lo alto que cabe
+      const len = Math.min(narrow.matches ? Math.min(W * 0.74, 300) : clamp(W * 0.27, 270, 420), (H * (narrow.matches ? 0.22 : 0.28)) / ASPECT(id));
+      const sp = makeSprite(id, Math.round(len / PIX), PIX > 1 ? 1 : 2);
+      g.sprite = sp; g.frame = null;
+      o.art.width = sp.w; o.art.height = sp.h;
+      o.art.style.width = `${sp.w * PIX}px`; o.art.style.height = `${sp.h * PIX}px`;
+      o.art.classList.add('on');
+      g.show.size = sp.w * PIX; g.show.h = sp.h * PIX;
+    } else {
+      g.model = buildCatch(id);
+      g.born = time;
+      scene.add(g.model.root);
+      g.show.size = g.show.h = narrow.matches ? Math.min(W * 0.56, H * 0.3) : clamp(Math.min(W, H) * 0.34, 220, 320);
+    }
+    centre();
     g.flyFrom = at;
-    const size = narrow.matches ? Math.min(W * 0.5, H * 0.3) : Math.min(260, Math.max(170, Math.min(W, H) * 0.27));
-    g.show = { x: clamp(at.x, size * 0.7 + 20, W - size * 0.7 - 20), y: clamp(at.y - size * 0.8, size * 0.6 + 60, H - size * 0.6), size };
-    if (g.isNew) { const to = o.showAt?.(); if (to) g.show = to; } // lo nuevo, al marco de su ficha
     hand.reel(false); hand.bend(0); hand.lower(false);
-    if (g.isNew) hand.show(false); // la ficha: con la flecha de siempre
     g.air = true; g.sub = 0;
     go('catch');
   };
-  /** Cierra la ficha de lo nuevo: vuela al bestiario */
-  const dismiss = () => { if (g.phase === 'show') { go('store'); g.flyFrom = { x: g.show.x, y: g.show.y }; hand.show(true); o.onDismiss?.(); } };
+  /** Dónde se enseña lo pescado: en medio (en el móvil, algo más arriba: abajo está el bocadillo) */
+  const centre = () => {
+    g.show.x = W / 2; g.show.y = H * (narrow.matches ? 0.42 : 0.47);
+    o.card.style.setProperty('--cx', `${Math.round(g.show.x)}px`);
+    o.card.style.setProperty('--cy', `${Math.round(g.show.y)}px`);
+    o.card.style.setProperty('--ah', `${Math.round(g.show.h / 2)}px`);
+  };
+  /** Quita lo pescado (el pez 2D o el modelo 3D) */
+  const clearCatch = () => {
+    if (g.model) { g.model.root.removeFromParent(); disposeCatch(g.model); g.model = null; }
+    g.sprite = null; g.frame = null;
+    o.art.classList.remove('on');
+  };
+  /** Se acaba de enseñar: vuela a la pecera */
+  const dismiss = () => { if (g.phase === 'show') { go('store'); g.flyFrom = { x: g.show.x, y: g.show.y }; o.card.classList.remove('on'); } };
 
   // ── Ratón, dedo y teclado: la mano va con el puntero (con el dedo, arrastrando); un clic (o Espacio) baja la caña,
   //    engancha o la recoge ──
-  const ptr = { x: 0, y: 0, has: false, over: false, touch: false, mouse: false };
+  const ptr = { x: 0, y: 0, has: false, over: false, out: false, touch: false, mouse: false };
   const aimAt: V2 = { x: 0, z: 0 };
+  let inZone = true;
   const isUi = (el: EventTarget | null) => !!(el as Element | null)?.closest?.('a, button, dialog, [data-river-ui]');
   /** Del puntero al agua (dentro de lo razonable: la mano no se va muy lejos del laguito) */
   const aim = (x: number, y: number) => {
@@ -439,10 +482,13 @@ export function startRiver(o: Opts) {
     }
   };
   const onDown = (e: PointerEvent) => {
-    if (e.button !== 0 || isUi(e.target)) return;
-    e.preventDefault();
+    if (e.button !== 0) return;
     ptr.mouse = e.pointerType === 'mouse';
-    if (appear > 0) { appear = 0; hand.show(true); } // aún no había salido: sale ya
+    // señalando (encima de un botón o lejos del laguito): el dedo hace clic (y el botón, lo suyo)
+    const ui = isUi(e.target);
+    if (ui || (ptr.mouse && hand.mode === 'point')) { if (ptr.mouse) hand.tap(); if (!ui) e.preventDefault(); return; }
+    e.preventDefault();
+    appear = 0; // aún no había salido: sale ya
     if (e.pointerType !== 'mouse') {
       ptr.touch = true;
       // con el dedo: sin nada en el agua, la mano va a donde tocas (y ahí lanza)
@@ -455,10 +501,11 @@ export function startRiver(o: Opts) {
     if (e.pointerType !== 'mouse' && !ptr.touch) return;
     ptr.mouse = e.pointerType === 'mouse';
     ptr.over = isUi(e.target);
-    if (ptr.over) return; // encima de un botón, el bestiario…: la mano se queda donde estaba
+    ptr.out = false;
+    if (ptr.over && !ptr.mouse) return; // con el dedo, encima de un botón: la mano se queda donde estaba
     ptr.x = e.clientX; ptr.y = e.clientY; ptr.has = true;
   };
-  const onOut = (e: MouseEvent) => { if (!e.relatedTarget) ptr.over = true; }; // el ratón sale de la ventana
+  const onOut = (e: MouseEvent) => { if (!e.relatedTarget) ptr.out = true; }; // el ratón sale de la ventana: la mano se va
   const typing = (e: KeyboardEvent) => { const t = e.target as Element | null; return !!t?.closest('a, button, input, textarea, dialog'); };
   const onKey = (e: KeyboardEvent) => {
     if (e.key !== ' ' || typing(e)) return;
@@ -480,14 +527,14 @@ export function startRiver(o: Opts) {
     renderer.setSize(w, h, false);
     cel.setSize(w, h);
     world.resize(W, H, PIX, nar);
-    hand.setSize(w, h, P.rz);
+    hand.setSize(w, h, W, H, P.rz, nar);
     camera.right = W; camera.bottom = -H; camera.updateProjectionMatrix();
     // lo que nadaba, de vuelta al agua (si se ha quedado fuera)
     for (const s of swimmers) { const p = toWater(s.x, s.z, s.len * 0.55 + 0.03); s.x = p.x; s.z = p.z; }
     if (!ptr.has) hand.to(-P.rx * 0.18, -P.rz * 0.25, true); // hasta que muevas el ratón: en medio del laguito
     else if (aim(ptr.x, ptr.y)) hand.to(aimAt.x, aimAt.z, true);
-    if (g.phase === 'show') { const at = o.showAt?.(); if (at) g.show = at; } // la ficha se ha movido: el marco, con ella
-    else if (g.phase !== 'idle' && g.phase !== 'catch' && g.phase !== 'store') reelIn(true); // al cambiar de tamaño, se recoge
+    if (g.phase === 'catch' || g.phase === 'show') centre(); // lo pescado, en medio de la pantalla nueva
+    else if (g.phase !== 'idle' && g.phase !== 'store') reelIn(true); // al cambiar de tamaño, se recoge
   };
 
   // ── Un fotograma ──
@@ -499,16 +546,26 @@ export function startRiver(o: Opts) {
     g.t += dt;
     const spd = reduced ? CALM.speed : 1;
 
-    // 1. La mano: aparece al llegar, sigue al puntero (encima de los botones, quieta) y, con algo en la ficha, se esconde.
-    //    Mientras algo sale corriendo, tira de la caña hacia él
-    if (appear > 0 && (appear -= dt) <= 0) hand.show(g.phase !== 'show' && !(g.phase === 'catch' && g.isNew));
-    if (ptr.has && !ptr.over && g.phase !== 'hooked' && aim(ptr.x, ptr.y)) {
+    // 1. La mano: aparece al llegar y sigue al puntero; con algo en la ficha (o el ratón fuera de la ventana), se
+    //    esconde. Encima del laguito, con la caña; lejos de él o encima de un botón (con el ratón), deja la caña y
+    //    señala (si había algo en el agua, lo recoge; mientras pica algo, no). Mientras algo sale corriendo, tira de la
+    //    caña hacia él
+    if (appear > 0) appear -= dt;
+    hand.show(appear <= 0 && !ptr.out && g.phase !== 'show' && g.phase !== 'catch');
+    if (ptr.has && ptr.mouse && (g.phase === 'idle' || g.phase === 'wait' || g.phase === 'raise')) {
+      let point = ptr.over || !world.toWater(ptr.x, ptr.y, aimAt);
+      if (!point) { const e = edge(aimAt.x, aimAt.z); inZone = inZone ? e > -ZONE : e > -ZONE * 0.7; point = !inZone; }
+      if (point && g.phase === 'wait') reelIn();
+      hand.setMode(point ? 'point' : 'rod');
+    } else if (!ptr.mouse) hand.setMode('rod');
+    if (hand.mode === 'point') hand.point(ptr.x, ptr.y);
+    else if (ptr.has && !(ptr.over && !ptr.mouse) && g.phase !== 'hooked' && aim(ptr.x, ptr.y)) {
       if (g.phase === 'run') { aimAt.x = lerp(aimAt.x, g.F.x, 0.18); aimAt.z = lerp(aimAt.z, g.F.z, 0.18); }
       hand.to(aimAt.x, aimAt.z);
     }
     hand.step(dt);
-    const aimC = hand.shown > 0.5 && ptr.mouse; // con el ratón, la mano es el cursor (sin la flecha)
-    if (aimC !== canvas.classList.contains('aim')) canvas.classList.toggle('aim', aimC);
+    const aimC = ptr.mouse && !ptr.out; // con el ratón, la mano es el cursor (sin la flecha: en toda la pantalla)
+    if (aimC !== stage.classList.contains('aim')) stage.classList.toggle('aim', aimC);
 
     // 2. El corcho y el juego
     const A = hand.air;
@@ -576,19 +633,25 @@ export function startRiver(o: Opts) {
         if (k >= 1) landed();
         break;
       }
-      case 'catch': { // salta del agua y vuela, creciendo, hasta donde se enseña (o al bestiario, si ya lo tenías)
+      case 'catch': { // salta del agua y vuela, creciendo, hasta el centro de la pantalla
         g.F = { x: A.x, z: A.z }; g.Fy = A.y;
-        if (g.t >= (reduced ? 0.01 : 0.8)) {
-          if (g.isNew) { go('show'); o.onReveal(g.id!, { ...g.show }); } else { go('store'); g.flyFrom = { ...g.show }; }
+        if (g.t >= (reduced ? 0.25 : JUMP)) {
+          go('show');
+          o.card.classList.add('on');
+          if (g.isNew) sfx.fanfare(); else sfx.tada();
+          o.onShow?.(g.id!, g.isNew);
         }
         break;
       }
-      case 'show': g.F = { x: A.x, z: A.z }; g.Fy = A.y; break;
+      case 'show': // se queda un rato (con un clic, se va antes)
+        g.F = { x: A.x, z: A.z }; g.Fy = A.y;
+        if (g.t >= (g.isNew ? SHOW.fresh : SHOW.again) * (reduced ? 1.25 : 1)) dismiss();
+        break;
       case 'store': {
         g.F = { x: A.x, z: A.z }; g.Fy = A.y;
-        if (g.t >= (reduced ? 0.35 : 0.6)) {
+        if (g.t >= (reduced ? 0.35 : STORE)) {
           const id = g.id!, isNew = g.isNew;
-          if (g.model) { g.model.root.removeFromParent(); disposeCatch(g.model); g.model = null; }
+          clearCatch();
           go('idle');
           sfx.pop();
           o.onStored(id, isNew);
@@ -851,7 +914,7 @@ export function startRiver(o: Opts) {
     if (spark && (spark.a -= dt * 0.5) <= 0) spark = null;
 
     // 6. El sedal: de la punta al corcho (colgando, recto; en el agua, flojo; si pica o corre, tenso)
-    const tp = hand.tip, lineOn = hand.shown > 0.05;
+    const tp = hand.tip, lineOn = hand.rodShown > 0.05;
     lineUse.length = 0;
     if (lineOn) {
       const taut = g.phase === 'bite' || g.phase === 'run' || g.phase === 'hooked';
@@ -866,50 +929,63 @@ export function startRiver(o: Opts) {
       }
     }
 
-    // 7. A la escena: el corcho, las sombras, los alevines, las ondas, las gotas… y, detrás de la ficha de lo nuevo, el
-    //    velo (el laguito, más pálido: así se lee la ficha)
-    const veilTo = g.phase === 'show' || (g.phase === 'catch' && g.isNew) ? 0.72 : 0;
+    // 7. A la escena: el corcho, las sombras, los alevines, las ondas, las gotas… y, detrás de lo pescado, el velo (el
+    //    laguito, más pálido) y el resplandor
+    const showing = g.phase === 'show' || (g.phase === 'catch' && g.t > (reduced ? 0 : JUMP * 0.55));
+    const veilTo = showing ? 0.42 : 0;
     veilK += (veilTo - veilK) * Math.min(1, dt * (veilTo > veilK ? 5 : 7));
+    glowK += ((showing ? 1 : 0) - glowK) * Math.min(1, dt * (showing ? 6 : 9));
     fishOut.length = 0;
     for (const s of swimmers) {
       if (fishOut.length >= MAX_FISH) break;
       fishOut.push({ x: s.x, z: s.z, ang: s.ang, len: s.len, alpha: s.alpha * (g.phase === 'show' ? 0.4 : 1), deep: s.treasure ? 0.85 : s.deep, shape: s.shape, phase: s.phase, amp: s.amp });
     }
-    const showBob = lineOn ? 0.4 + 0.6 * Math.min(1, hand.shown) : 0;
+    const showBob = lineOn ? 0.4 + 0.6 * Math.min(1, hand.rodShown) : 0;
     const bobY = g.air ? g.Fy : WATER + world.BOB * (0.25 - 2.6 * g.sub);
     world.set({
-      time: time * (reduced ? 0.4 : 1), fish: fishOut, minnows: minOut, ripples, drops: drops.slice(0, MAX_DROP),
-      cursor: g.air && lineOn && (g.phase === 'idle' || g.phase === 'lower' || g.phase === 'raise') ? { x: g.F.x, z: g.F.z, r: world.BOB * 2.1, a: g.phase === 'idle' ? 1 : 0.5 } : null,
+      time: time * (reduced ? 0.4 : 1), dt, fish: fishOut, minnows: minOut, ripples, drops: drops.slice(0, MAX_DROP),
+      cursor: g.air && hand.rodShown > 0.5 && (g.phase === 'idle' || g.phase === 'lower' || g.phase === 'raise') ? { x: g.F.x, z: g.F.z, r: world.BOB * 2.1, a: g.phase === 'idle' ? 1 : 0.5 } : null,
       bob: { x: g.F.x, y: bobY, z: g.F.z, show: showBob, inWater: !g.air, sunk: g.sub, hook: g.air },
       line: lineUse.length ? lineUse : null,
       wake: g.phase === 'run' && eng ? { x: g.F.x, z: g.F.z, ang: eng.ang, k: 1 } : null,
       spark,
       veil: veilK,
+      glow: glowK > 0.002 ? { x: g.show.x, y: g.show.y, r: Math.max(g.show.size, g.show.h) * 0.85 + 40, a: glowK } : null,
     });
 
-    // 8. Lo que sale del agua (3D)
-    const m = g.model;
-    if (m) {
-      let x = g.show.x, y = g.show.y, s = g.show.size, spin = time * 1.1;
-      if (g.phase === 'catch') {
-        const k = reduced ? 1 : Math.min(1, g.t / 0.8);
-        x = lerp(g.flyFrom.x, g.show.x, ease(k)); y = lerp(g.flyFrom.y, g.show.y, ease(k)) - (reduced ? 0 : Math.sin(k * Math.PI) * 120);
-        s = g.show.size * (reduced ? 1 : Math.max(0.05, easeOutBack(k)));
-        spin = time * 1.1 + (1 - k) * 6;
-        fx.dissolve = reduced ? 1 - Math.min(1, g.t / 0.3) : 0;
-      } else if (g.phase === 'store') {
-        const T = reduced ? 0.35 : 0.6, k = Math.min(1, g.t / T), b = o.book();
-        const to = b ? { x: b.left + b.width / 2, y: b.top + b.height / 2 } : { x: W - 60, y: 40 };
-        if (reduced) { fx.dissolve = k; }
-        else { x = lerp(g.flyFrom.x, to.x, ease(k)); y = lerp(g.flyFrom.y, to.y, ease(k)) - Math.sin(k * Math.PI) * 60; s = g.show.size * lerp(1, 0.12, ease(k)); fx.dissolve = 0; }
-      } else fx.dissolve = 0;
-      const fishy = CATCHES[g.id!].kind === 'fish';
-      m.root.position.set(x, -y, 0);
-      m.root.scale.setScalar(s);
-      // los peces se balancean de lado; lo que tiene cara o se ve desde arriba, de frente; lo demás da vueltas
-      const yaw = reduced ? (m.face ? -0.3 : -0.5) : m.face ? Math.sin(spin * 0.8) * 0.6 - 0.15 : fishy ? Math.sin(spin * 0.8) * 0.9 - 0.3 : spin;
-      m.root.rotation.set(m.face ? 0.12 : 0.25, yaw, fishy && !reduced ? Math.sin(time * 9) * 0.12 * (g.phase === 'catch' ? 1 : 0.3) : 0);
-      if (m.tail && !reduced) m.tail.rotation.y = Math.sin(time * 14) * 0.45;
+    // 8. Lo que sale del agua: salta del corcho al centro creciendo (y dando una vuelta), se queda coleteando (el pez) o
+    //    girando (el tesoro) y vuela al botón de la pecera encogiéndose. En calma, aparece y se va con un fundido
+    const m = g.model, sp = g.sprite;
+    let ax = g.show.x, ay = g.show.y, k = 1, rot = 0, op = 1, spin = time * 1.1;
+    if (g.phase === 'catch') {
+      const q = reduced ? 1 : Math.min(1, g.t / JUMP);
+      ax = lerp(g.flyFrom.x, g.show.x, ease(q));
+      ay = lerp(g.flyFrom.y, g.show.y, ease(q)) - (reduced ? 0 : Math.sin(q * Math.PI) * Math.min(170, H * 0.2));
+      k = reduced ? 1 : Math.max(0.05, lerp(0.2, 1, easeOutBack(q)));
+      rot = reduced ? 0 : (1 - ease(q)) * -Math.PI * 2;
+      spin = time * 1.1 + (1 - q) * 6;
+      op = reduced ? Math.min(1, g.t / 0.25) : 1;
+    } else if (g.phase === 'show') {
+      if (!reduced) { rot = Math.sin(g.t * 9) * 0.16 * Math.exp(-g.t * 1.6) + Math.sin(time * 2.1) * 0.035; ay += Math.sin(time * 2.6) * 4; }
+    } else if (g.phase === 'store') {
+      const q = Math.min(1, g.t / (reduced ? 0.35 : STORE)), b = o.book();
+      const to = b ? { x: b.left + b.width / 2, y: b.top + b.height / 2 } : { x: W - 60, y: 40 };
+      if (reduced) op = 1 - q;
+      else { ax = lerp(g.flyFrom.x, to.x, ease(q)); ay = lerp(g.flyFrom.y, to.y, ease(q)) - Math.sin(q * Math.PI) * 60; k = lerp(1, 0.1, ease(q)); rot = ease(q) * 1.4; }
+    }
+    if (sp) { // el pez 2D: su fotograma (la cola, rápido mientras salta) y dónde va
+      const f = reduced ? sp.frames[0] : frameAt(sp, time, g.phase === 'catch' ? 4.2 : 2.6);
+      if (f !== g.frame) { const c = o.art.getContext('2d')!; c.clearRect(0, 0, sp.w, sp.h); c.drawImage(f, 0, 0); g.frame = f; }
+      o.art.style.transform = `translate(${(ax - g.show.size / 2).toFixed(1)}px, ${(ay - g.show.h / 2).toFixed(1)}px) rotate(${rot.toFixed(3)}rad) scale(${k.toFixed(3)})`;
+      o.art.style.opacity = String(op);
+    }
+    if (m) { // el tesoro 3D
+      fx.dissolve = 1 - op;
+      m.root.position.set(ax, -ay, 0);
+      m.root.scale.setScalar(g.show.size * k);
+      // lo que tiene cara, de frente (se balancea); lo demás da vueltas
+      const yaw = reduced ? (m.face ? -0.3 : -0.6) : m.face ? Math.sin(spin * 0.8) * 0.6 - 0.15 : spin;
+      m.root.rotation.set(m.face ? 0.12 : 0.25, yaw, reduced ? 0 : rot * 0.15);
       m.anim?.(reduced ? (m.pose ?? 0) : time - g.born);
     }
 
@@ -923,7 +999,7 @@ export function startRiver(o: Opts) {
 
     // 10. Pintar: la escena, la mano con la caña y, encima, lo que sale del agua
     world.render();
-    hand.render(time);
+    hand.render();
     if (m) cel.render(scene, camera, fx, false);
   };
 
@@ -931,7 +1007,7 @@ export function startRiver(o: Opts) {
   ro.observe(canvas);
   resize();
 
-  // ── Bucle (en pausa con la pestaña oculta o con el bestiario abierto: hold) ──
+  // ── Bucle (en pausa con la pestaña oculta o con la pecera abierta: hold) ──
   let raf = 0, last = performance.now(), held = false;
   const loop = (now: number) => {
     raf = requestAnimationFrame(loop);
@@ -946,12 +1022,19 @@ export function startRiver(o: Opts) {
   step(0.016);
 
   return {
-    /** Cierra la ficha de lo nuevo (vuela al bestiario) */
+    /** Lo pescado deja el centro de la pantalla (vuela a la pecera) */
     dismiss,
-    /** ¿Está enseñando una ficha? */
+    /** Dónde está el laguito en la pantalla (px): el centro y los radios (el agua de la llegada se queda ahí: dive.ts) */
+    pond() {
+      const a = { x: 0, y: 0 }, b = { x: 0, y: 0 }, c = { x: 0, y: 0 }, d = { x: 0, y: 0 };
+      world.toScreen(-P.rx, WATER, 0, a); world.toScreen(P.rx, WATER, 0, b);
+      world.toScreen(0, WATER, -P.rz, c); world.toScreen(0, WATER, P.rz, d);
+      return { cx: (a.x + b.x) / 2, cy: (c.y + d.y) / 2, rx: Math.abs(b.x - a.x) / 2, ry: Math.abs(d.y - c.y) / 2 };
+    },
+    /** ¿Está enseñando lo pescado? */
     showing: () => g.phase === 'show',
-    /** En pausa (el bestiario abierto: que no pique nada mientras lees) */
-    hold(on: boolean) { held = on; ptr.touch = false; },
+    /** En pausa (la pecera abierta: que no pique nada mientras miras) */
+    hold(on: boolean) { held = on; ptr.touch = false; o.handCanvas.style.visibility = on ? 'hidden' : ''; },
     /** No hace caso a los clics un rato (mientras lo celebra) */
     block(sec: number) { blockUntil = performance.now() + sec * 1000; },
     /** ¡Bestiario completo! La mano lo celebra (y el agua brilla) */

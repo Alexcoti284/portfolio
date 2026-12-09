@@ -22,11 +22,16 @@ export interface Rod {
  *  más grande; más, y al echarla atrás la punta se saldría del lienzo de la mascota) */
 export const ROD = { len: 3.4, segs: 8, scale: 1.15 };
 
-/** len: el largo (la mano del laguito, river/hand.ts, lleva una más corta: si no, la punta se saldría de la pantalla) */
-export function buildRod(len = ROD.len): Rod {
+/** Los colores de la caña (la de la mascota, los de look.ts; la del laguito, en color: azul, como la de Wii Play) */
+export interface RodColors { cork: string; blank: string; metal: string; reel: string }
+
+/** len: el largo (la mano del laguito, river/hand.ts, lleva una más corta: si no, la punta se saldría de la pantalla) ·
+ *  colors: otros colores (si no, los de la mascota) */
+export function buildRod(len = ROD.len, colors?: RodColors): Rod {
   const root = new THREE.Group();
   const mat = (c: string, rough = 0.6) => new THREE.MeshStandardMaterial({ color: c, roughness: rough });
-  const cork = mat(ROPA.corcho, 0.9), blank = mat(ROPA.caña, 0.35), metal = mat(ROPA.anillas, 0.3), reelM = mat(ROPA.carrete, 0.45);
+  const C = colors ?? { cork: ROPA.corcho, blank: ROPA.caña, metal: ROPA.anillas, reel: ROPA.carrete };
+  const cork = mat(C.cork, 0.9), blank = mat(C.blank, 0.35), metal = mat(C.metal, 0.3), reelM = mat(C.reel, 0.45);
   const mesh = (geo: THREE.BufferGeometry, m: THREE.Material, parent: THREE.Object3D, pos: [number, number, number], rot?: [number, number, number]) => {
     const o = new THREE.Mesh(geo, m);
     o.position.set(...pos);

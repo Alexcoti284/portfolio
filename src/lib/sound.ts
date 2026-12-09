@@ -177,13 +177,13 @@ export const sfx = {
   bite() { blip(300, 0.14, 'sine', 0.09, 110); blip(1175, 0.09, 'square', 0.025, undefined, 0.06); },
   /** Sale corriendo con el corcho: el carrete suelta sedal, "rrrr" (un clic cada poco, mientras corre) */
   drag() { blip(2100 + Math.random() * 300, 0.018, 'square', 0.012); },
-  /** Algo nuevo para el bestiario: un arpegio que sube */
+  /** Algo nuevo para la pecera: un arpegio que sube */
   fanfare() { [523, 659, 784, 1047].forEach((f, i) => blip(f, 0.16, 'triangle', 0.06, undefined, i * 0.09)); },
-  /** ¡Bestiario completo! Un arpegio más largo y su "¡tachán!" */
+  /** ¡Pecera completa! Un arpegio más largo y su "¡tachán!" */
   reward() {
     [523, 659, 784, 1047, 1319].forEach((f, i) => blip(f, 0.2, 'triangle', 0.06, undefined, i * 0.1));
     blip(1568, 0.5, 'triangle', 0.06, undefined, 0.55); blip(2093, 0.6, 'sine', 0.03, undefined, 0.62);
   },
-  /** Se pasa una hoja del bestiario */
+  /** Se pasa de una ficha a otra en la pecera */
   page() { noise(0.12, 0.1, 2600, 900); },
 };

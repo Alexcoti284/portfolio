@@ -5,10 +5,14 @@
 //    · vista en perspectiva, como si estuvieras de pie delante del laguito: un
 //      óvalo con el borde de tinta gordo (más gordo por delante), la pared del
 //      fondo por dentro y el agua, un poco más baja;
+//    · arriba, el cielo: un degradado azul con nubes, a puntos (como en Wii
+//      Play), por el que de vez en cuando pasan unos pájaros;
 //    · el suelo, papel; detrás del agua, unos árboles redondos (con su sombra en
 //      el suelo y su reflejo en el agua), unas matas de hierba y unas flores;
-//    · en el agua (un shader): puntos azules, más densos hacia el borde, con
-//      brillos y el reflejo de los árboles; encima, las sombras de lo que nada
+//      una rana en su nenúfar, dos mariposas y una libélula;
+//    · en el agua (un shader): puntos azules, en tres escalones de hondura (la
+//      orilla clara, en medio y lo más hondo, oscuro), con brillos, nenúfares y
+//      el reflejo de los árboles y del cielo; encima, las sombras de lo que nada
 //      (más oscuras y nítidas cerca de la superficie, más claras y borrosas en lo
 //      hondo), los alevines, las ondas, la estela y la sombra del corcho, que es
 //      donde apuntas.
@@ -25,7 +29,10 @@ export type V2 = { x: number; z: number };
 
 /** La altura del agua (el laguito está un poco hundido: se ve la pared de dentro, al fondo) */
 export const WATER = -0.05;
-export const MAX_FISH = 12, MAX_MINNOW = 8, MAX_RIP = 16, MAX_TREE = 6, MAX_DROP = 28;
+export const MAX_FISH = 12, MAX_MINNOW = 8, MAX_RIP = 16, MAX_TREE = 8, MAX_DROP = 28, MAX_PAD = 4, MAX_BIRD = 3;
+/** Los tres niveles del fondo (de lo hondo: 0 = el borde · 1 = en medio): dónde empieza "en medio" y dónde "lo más
+ *  hondo" (se ven en el agua; cada pez anda por el suyo: river.ts → HOME, y su ficha de la pecera lo dice) */
+export const DEPTH = [0.28, 0.6] as const;
 const N_LINE = 18;
 
 /** El borde del laguito: un óvalo con ondas (el mismo en el shader) */
@@ -58,12 +65,15 @@ const EDGE = /* glsl */ `
   float edge(vec2 p) { vec2 q = p / uPond; float r = length(q); return (1.0 + wob(atan(q.y, q.x)) - r) * length(p) / max(r, 1e-3); }
 `;
 
-// ── El suelo: papel, con la sombra de los árboles, el borde de tinta del laguito y la sombra del corcho ──
+// ── El suelo: papel, con el cielo arriba (como en Wii Play: un degradado azul con nubes, a puntos), la sombra de los
+//    árboles, el borde de tinta del laguito y la sombra del corcho. Y, por el cielo, de vez en cuando, unos pájaros ──
 const GROUND = /* glsl */ `
-  uniform vec3 uPaper, uInk, uShade;
+  uniform vec3 uPaper, uInk, uShade, uSky, uSky2;
   uniform vec4 uTrees[${MAX_TREE}];
   uniform vec4 uCursor;
-  uniform float uRim;
+  uniform vec4 uBirds[${MAX_BIRD}]; // x, y (en partes de la pantalla), el aleteo, lo grande (en puntos)
+  uniform float uRim, uTime, uBand;
+  uniform vec2 uRes;
   varying vec3 vW;
   ${COMMON}
   ${EDGE}
@@ -71,6 +81,27 @@ const GROUND = /* glsl */ `
     vec2 p = vW.xz;
     float th = bayer4(gl_FragCoord.xy);
     vec3 col = uPaper;
+    // el cielo: arriba, azul (más oscuro arriba del todo), que se va aclarando hacia abajo hasta el papel, con nubes
+    // alargadas que pasan despacio (en la pantalla: como si miraras el laguito desde arriba y, al fondo, el cielo)
+    vec2 sc = gl_FragCoord.xy / uRes;
+    float k = smoothstep(1.0 - uBand * (1.0 + 0.12 * (vnoise(vec2(sc.x * 5.0 + 3.0, 1.0)) - 0.5)), 1.0, sc.y);
+    if (k > 0.0) {
+      vec2 cp = vec2(sc.x * uRes.x / uRes.y + uTime * 0.006, sc.y);
+      float cl = vnoise(cp * vec2(2.6, 9.0) + vec2(0.0, 3.1)) * 0.62 + vnoise(cp * vec2(6.0, 22.0) + vec2(4.2, 0.0)) * 0.38;
+      float cloud = smoothstep(0.52, 0.72, cl) * smoothstep(0.08, 0.4, k);
+      float sky = max(0.0, pow(k, 1.6) * 1.0 - 0.05) * (1.0 - 0.85 * cloud);
+      if (th < sky) col = th < sky * k * k * 0.55 ? uSky2 : uSky;
+    }
+    // los pájaros: una "v" que aletea (dos rayitas de tinta)
+    for (int i = 0; i < ${MAX_BIRD}; i++) {
+      vec4 b = uBirds[i];
+      if (b.w <= 0.0) continue;
+      vec2 q = gl_FragCoord.xy - b.xy * uRes;
+      if (abs(q.x) > b.w * 1.4 || abs(q.y) > b.w) continue;
+      float f = sin(b.z) * 0.55;
+      float d = min(seg(q, vec2(0.0), vec2(-b.w, b.w * (0.35 + f))), seg(q, vec2(0.0), vec2(b.w, b.w * (0.35 + f))));
+      if (d < 0.7) col = uInk;
+    }
     // la sombra de los árboles: a la derecha y hacia ti (la luz viene de arriba a la izquierda, del fondo)
     for (int i = 0; i < ${MAX_TREE}; i++) {
       vec4 t = uTrees[i];
@@ -104,8 +135,10 @@ const WALL = /* glsl */ `
 `;
 // ── El agua ──
 const WATER_FRAG = /* glsl */ `
-  uniform vec3 uPaper, uInk, uWater, uDeep, uShade, uFloat;
+  uniform vec3 uPaper, uInk, uWater, uDeep, uShade, uFloat, uShallow, uAbyss, uPad, uPadDark, uStone;
   uniform float uTime, uCalm;
+  uniform vec2 uDepth;               // dónde empiezan (de lo hondo: 0 = el borde · 1 = en medio) el segundo y el tercer nivel
+  uniform vec4 uPads[${MAX_PAD}];    // los nenúfares: x, z, radio, giro (hacia dónde va el corte)
   uniform vec4 uFish[${MAX_FISH}];   // x, z, ángulo (hacia la cabeza), largo
   uniform vec4 uFishB[${MAX_FISH}];  // alfa, hondo (0 = arriba · 1 = al fondo), forma, fase de la cola
   uniform float uFishW[${MAX_FISH}]; // lo que se mueve la cola (con la velocidad)
@@ -164,18 +197,6 @@ const WATER_FRAG = /* glsl */ `
       s = max(s, ellR(q, vec2(0.2 * L, 0.12 * L), vec2(0.08 * L, 0.04 * L), -0.7));
       s = max(s, ellR(q, vec2(0.2 * L, -0.12 * L), vec2(0.08 * L, 0.04 * L), 0.7));
       s = max(s, ellR(q, vec2(-0.5 * L, 0.04 * L), vec2(0.1 * L, 0.035 * L), 0.5));
-    } else if (kind < 6.5) { // el ajolote: la cabeza con sus branquias, cuatro patitas y la cola plana
-      q.y -= sin(ph + q.x / L * 3.0) * L * amp * clamp(-q.x / L, 0.0, 1.0);
-      s = ell(q, vec2(0.02 * L, 0.0), vec2(0.27 * L, 0.085 * L));
-      s = max(s, ell(q, vec2(0.3 * L, 0.0), vec2(0.11 * L, 0.11 * L)));
-      s = max(s, ell(q, vec2(-0.36 * L, 0.0), vec2(0.2 * L, 0.04 * L)));
-      for (int i = 0; i < 2; i++) {
-        float sd = i == 0 ? 1.0 : -1.0;
-        for (int j = 0; j < 3; j++) { float a = 0.5 + float(j) * 0.45; s = max(s, ellR(q, vec2(0.26 * L, sd * 0.1 * L) + vec2(-sin(a), sd * cos(a)) * 0.06 * L, vec2(0.05 * L, 0.018 * L), sd * (1.57 - a))); }
-        float st = sin(ph * 0.7 + sd) * 0.3;
-        s = max(s, ellR(q, vec2(0.14 * L, sd * 0.11 * L), vec2(0.06 * L, 0.025 * L), -sd * (1.1 + st)));
-        s = max(s, ellR(q, vec2(-0.14 * L, sd * 0.1 * L), vec2(0.06 * L, 0.025 * L), -sd * (1.9 - st)));
-      }
     } else { // un tesoro: algo quieto en el fondo (una caja redondeada)
       vec2 r = abs(q) - vec2(0.13, 0.07) * L;
       s = -(length(max(r, 0.0)) + min(max(r.x, r.y), 0.0) - 0.05 * L) / (0.06 * L);
@@ -186,18 +207,38 @@ const WATER_FRAG = /* glsl */ `
     vec2 p = vW.xz;
     float th = bayer4(gl_FragCoord.xy), t = uTime;
     float e = edge(p);
-    // el agua: más clara en medio y más oscura hacia el borde, con nubes que pasan despacio (el reflejo del cielo)
-    float d = 0.2 + 0.36 * smoothstep(0.16, 0.0, e) + 0.06 * (vnoise(p * 1.6 + vec2(t * 0.04, t * 0.015)) - 0.5);
+    // lo hondo (0 = en el borde · 1 = en medio), con el fondo un poco irregular
+    vec2 qn = p / uPond;
+    float dn = 1.0 - length(qn) / (1.0 + wob(atan(qn.y, qn.x))) + 0.08 * (vnoise(p * 2.1 + 1.7) - 0.5);
+    // el fondo, en tres niveles (como escalones; pedido por Alex: que se note lo hondo): la orilla, poco honda y clara
+    // (se ve el fondo, con alguna piedrecita), en medio y lo más hondo, oscuro. Entre uno y otro, el escalón: una
+    // línea de puntos más densa. Por encima, el reflejo del cielo: nubes que pasan despacio
+    float s1 = smoothstep(uDepth.x - 0.03, uDepth.x + 0.03, dn), s2 = smoothstep(uDepth.y - 0.035, uDepth.y + 0.035, dn);
+    float step1 = 1.0 - smoothstep(0.0, 0.016, abs(dn - uDepth.x)), step2 = 1.0 - smoothstep(0.0, 0.018, abs(dn - uDepth.y));
+    float d = mix(0.34, mix(0.5, 0.66, s2), s1) + 0.2 * smoothstep(0.05, 0.0, e) + 0.3 * max(step1, step2)
+            + 0.07 * (vnoise(p * 1.6 + vec2(t * 0.04, t * 0.015)) - 0.5);
     // el reflejo de los árboles (al fondo): manchas más oscuras
+    float refl = 0.0;
     for (int i = 0; i < ${MAX_TREE}; i++) {
       vec4 r = uRefl[i];
       if (r.z <= 0.0) continue;
       vec2 o = (p - r.xy) / vec2(r.z, r.w);
       float an = atan(o.y, o.x);
       float k = 1.0 - length(o) / (1.0 + 0.1 * sin(an * 6.0 + r.x * 9.0) + 0.04 * sin(t * 1.3 + p.x * 20.0));
-      if (k > 0.0) d += 0.16 + 0.1 * smoothstep(0.0, 0.4, k);
+      if (k > 0.0) refl = max(refl, 0.16 + 0.1 * smoothstep(0.0, 0.4, k));
     }
-    vec3 col = th < d ? uWater : uPaper;
+    d += refl;
+    // el color de cada punto: el del nivel (en la frontera, mezclados a puntos, con otra matriz para no repetir)
+    float th2 = bayer4(gl_FragCoord.xy + vec2(2.0, 1.0));
+    vec3 ink = th2 < s2 ? uAbyss : th2 < s1 ? uWater : uShallow;
+    if (max(step1, step2) > 0.5) ink = step2 > 0.5 ? uAbyss : uWater;
+    vec3 col = th < d ? ink : uPaper;
+    // las piedrecitas del fondo de la orilla (donde no cubre)
+    if (s1 < 0.5 && e > 0.03) {
+      vec2 sc = p * 34.0, ci = floor(sc);
+      float hs = hash(ci);
+      if (hs > 0.86 && length(fract(sc) - 0.5 - (vec2(hash(ci + 3.1), hash(ci + 7.7)) - 0.5) * 0.4) < 0.12 + 0.1 * hash(ci + 1.3)) col = th < 0.7 ? uStone : uPaper;
+    }
     // brillos: rayitas de papel que aparecen y se van
     {
       vec2 gs = vec2(0.17, 0.05), gc = floor(p / gs);
@@ -230,7 +271,7 @@ const WATER_FRAG = /* glsl */ `
       float s = shape(q, L, b.z, b.w, uFishW[i]);
       float soft = 0.04 + 0.3 * deep;
       float k = smoothstep(0.0, soft, s) * b.x;
-      if (b.z > 6.5) { // los tesoros: en el fondo, con una estrellita que se enciende de vez en cuando
+      if (b.z > 5.5) { // los tesoros: en el fondo, con una estrellita que se enciende de vez en cuando
         if (th < k * 0.5) col = uShade;
         float tw = sin(t * 2.1 + f.z * 7.0);
         float sz = (tw - 0.55) / 0.45 * 0.05;
@@ -246,6 +287,22 @@ const WATER_FRAG = /* glsl */ `
       float ca = cos(m.z), sa = sin(m.z);
       vec2 q = vec2(dv.x * ca + dv.y * sa, -dv.x * sa + dv.y * ca);
       if (ell(q, vec2(0.0), vec2(0.045, 0.012)) > 0.0 && th < 0.8 * m.w) col = uShade;
+    }
+    // los nenúfares: hojas redondas con su corte, flotando (tapan lo que nada por debajo), con sus nervios y un
+    // contorno de tinta
+    for (int i = 0; i < ${MAX_PAD}; i++) {
+      vec4 pd = uPads[i];
+      if (pd.z <= 0.0) continue;
+      vec2 o = p - pd.xy;
+      float l = length(o / vec2(1.0, 0.92));
+      if (l > pd.z + 0.012) continue;
+      float an = atan(o.y, o.x) - pd.w;
+      an = atan(sin(an), cos(an));
+      float notch = abs(an) < 0.32 * smoothstep(0.0, pd.z * 0.5, l) ? 1.0 : 0.0; // el corte, hasta el centro
+      if (notch > 0.5) continue;
+      if (l > pd.z - 0.007 || abs(abs(an) - 0.32 * smoothstep(0.0, pd.z * 0.5, l)) < 0.05 * (pd.z / max(l, 0.01)) * 0.15) { col = uInk; continue; }
+      float vein = abs(sin(an * 3.5)) < 0.12 && l > pd.z * 0.2 ? 1.0 : 0.0;
+      col = vein > 0.5 ? (th < 0.8 ? uPadDark : uPad) : (th < 0.78 - 0.25 * l / pd.z ? uPad : uPaper);
     }
     // las ondas: aros de espuma (achatados por la perspectiva, solos)
     for (int i = 0; i < ${MAX_RIP}; i++) {
@@ -265,7 +322,7 @@ const WATER_FRAG = /* glsl */ `
       vec2 o = (p - uCursor.xy) / (uCursor.z * vec2(1.0, 0.62));
       if (dot(o, o) < 1.0 && th < (1.0 - 0.5 * dot(o, o)) * uCursor.w) col = uShade;
     }
-    // un destello (al completar el cuaderno, el agua brilla)
+    // un destello (al completar la pecera, el agua brilla)
     if (uSpark.w > 0.0) {
       vec2 o = p - uSpark.xy;
       float an = atan(o.y, o.x), l = length(o);
@@ -325,10 +382,28 @@ const OUTLINE = /* glsl */ `
   }
 `;
 const LINE_F = /* glsl */ `uniform vec3 uColor; void main() { gl_FragColor = vec4(uColor, 1.0); }`;
-/** El velo de detrás de la ficha de lo nuevo: la escena, más pálida (papel por encima; k = cuánto: 0 → 1) */
+/** Lo que sale del agua, en medio de la pantalla (como en Wii Play): detrás, la escena más pálida (papel por encima;
+ *  k = cuánto: 0 → 1) y un resplandor de puntos amarillos con rayos que giran despacio (uGlow: el centro, en puntos
+ *  desde abajo, el radio y cuánto) */
 const VEIL = /* glsl */ `
-  uniform vec3 uPaper; uniform float uK;
-  void main() { gl_FragColor = vec4(uPaper, uK); }
+  uniform vec3 uPaper; uniform vec3 uSun; uniform float uK; uniform vec4 uGlow; uniform float uT;
+  ${COMMON}
+  void main() {
+    if (uGlow.w > 0.002) {
+      vec2 o = gl_FragCoord.xy - uGlow.xy;
+      float r = length(o) / uGlow.z;
+      if (r < 1.0) {
+        float an = atan(o.y, o.x) + uT * 0.35;
+        float ray = smoothstep(0.35, 0.95, 0.5 + 0.5 * cos(an * 7.0));
+        float fall = 1.0 - smoothstep(0.0, 1.0, r);
+        float v = fall * fall * (0.3 + 0.7 * ray) * uGlow.w * 1.5 + (1.0 - smoothstep(0.0, 0.42, r)) * 0.5 * uGlow.w;
+        // el umbral, con un poco de ruido: así el borde (donde empiezan los puntos) no queda como una raya
+        float th = bayer4(gl_FragCoord.xy) * 0.9 + hash(floor(gl_FragCoord.xy)) * 0.14;
+        if (th < v) { gl_FragColor = vec4(uSun, 1.0); return; }
+      }
+    }
+    gl_FragColor = vec4(uPaper, uK);
+  }
 `;
 const LINE_V = /* glsl */ `void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 
@@ -337,7 +412,7 @@ export interface Minnow { x: number; z: number; ang: number; alpha: number }
 export interface Ripple { x: number; z: number; r: number; a: number }
 export interface Drop { x: number; y: number; z: number; s: number }
 
-export function createWorld(renderer: THREE.WebGLRenderer) {
+export function createWorld(renderer: THREE.WebGLRenderer, reduced = false) {
   const PAPER = srgb(css('--paper', '#fbfaf7'));
   const INK_C = srgb(css('--river-ink', '#0b0b0c'));
   const WATER_C = srgb(css('--river-water', '#2f78c4'));
@@ -347,6 +422,9 @@ export function createWorld(renderer: THREE.WebGLRenderer) {
   const PINK_C = srgb(css('--river-pink', '#e2508f'));
   const SUN_C = srgb(css('--river-sun', '#f2b417'));
   const FLOAT_C = srgb(css('--river-float', '#ef5a3c'));
+  const SKY_C = srgb(css('--river-sky', '#8ccaf2')), SKY2_C = srgb(css('--river-sky2', '#4f9fe3'));
+  const SHALLOW_C = srgb(css('--river-shallow', '#6cc3cf')), ABYSS_C = srgb(css('--river-abyss', '#1c4a8e'));
+  const STONE_C = srgb(css('--river-stone', '#a3a8ad')), PAD_C = srgb(css('--river-pad', '#4f9a3c'));
   renderer.setClearColor(PAPER, 1);
 
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 60);
@@ -354,19 +432,23 @@ export function createWorld(renderer: THREE.WebGLRenderer) {
 
   // ── El suelo, la pared y el agua (una escena, con profundidad) ──
   const ground = new THREE.Scene();
-  const treeU = v4s(MAX_TREE), reflU = v4s(MAX_TREE);
+  const treeU = v4s(MAX_TREE), reflU = v4s(MAX_TREE), padU = v4s(MAX_PAD), birdU = v4s(MAX_BIRD);
   const cursorU = new THREE.Vector4(0, 0, 0, 0);
   const pondU = { value: new THREE.Vector2(pond.rx, pond.rz) };
+  const timeU = { value: 0 };
   const gU = {
-    uPaper: { value: PAPER }, uInk: { value: INK_C }, uShade: { value: SHADE_C }, uPond: pondU,
-    uTrees: { value: treeU }, uCursor: { value: cursorU }, uRim: { value: 0.022 },
+    uPaper: { value: PAPER }, uInk: { value: INK_C }, uShade: { value: SHADE_C }, uSky: { value: SKY_C }, uSky2: { value: SKY2_C }, uPond: pondU,
+    uTrees: { value: treeU }, uCursor: { value: cursorU }, uRim: { value: 0.022 }, uBirds: { value: birdU },
+    uTime: timeU, uBand: { value: 0.45 }, uRes: { value: new THREE.Vector2(2, 2) },
   };
   const groundMat = new THREE.ShaderMaterial({ vertexShader: VERT_W, fragmentShader: GROUND, uniforms: gU });
   const wallMat = new THREE.ShaderMaterial({ vertexShader: VERT_W, fragmentShader: WALL, uniforms: { uPaper: { value: PAPER }, uWater: { value: WATER_C }, uTop: { value: -WATER } } });
   const fishU = v4s(MAX_FISH), fishB = v4s(MAX_FISH), minU = v4s(MAX_MINNOW), ripU = v4s(MAX_RIP);
   const wU = {
     uPaper: { value: PAPER }, uInk: { value: INK_C }, uWater: { value: WATER_C }, uDeep: { value: WATER_C }, uShade: { value: SHADE_C }, uFloat: { value: FLOAT_C },
-    uPond: pondU, uTime: { value: 0 }, uCalm: { value: 0 },
+    uShallow: { value: SHALLOW_C }, uAbyss: { value: ABYSS_C }, uPad: { value: PAD_C }, uPadDark: { value: LEAF_C }, uStone: { value: STONE_C },
+    uDepth: { value: new THREE.Vector2(DEPTH[0], DEPTH[1]) }, uPads: { value: padU },
+    uPond: pondU, uTime: timeU, uCalm: { value: 0 },
     uFish: { value: fishU }, uFishB: { value: fishB }, uFishW: { value: new Array(MAX_FISH).fill(0) },
     uMin: { value: minU }, uRip: { value: ripU }, uRefl: { value: reflU }, uCursor: { value: cursorU },
     uBob: { value: new THREE.Vector4(0, 0, 0, 0) }, uWake: { value: new THREE.Vector4(0, 0, 0, 0) }, uSpark: { value: new THREE.Vector4(0, 0, 0, 0) },
@@ -446,14 +528,18 @@ export function createWorld(renderer: THREE.WebGLRenderer) {
   const petalGeo = new THREE.SphereGeometry(1, 12, 8);
   type Tree = { x: number; z: number; r: number; h: number };
   let trees: Tree[] = [];
+  type Pad = { x: number; z: number; r: number; w: number };
+  let pads: Pad[] = [];
+  let flowers: V2[] = [];
   const faceCam = (o: THREE.Object3D) => { o.rotation.y = Math.atan2(camera.position.x - o.position.x, camera.position.z - o.position.z); };
   const buildDecor = (narrow: boolean) => {
     decor.clear();
     const { rx, rz } = pond;
-    // los árboles: detrás del laguito y alguno a los lados (x en partes de rx; z en partes de rz)
+    // los árboles: detrás del laguito y alguno a los lados (x en partes de rx; z en partes de rz). Pocos (pedido por
+    // Alex: alguno más, pero no muchos)
     const T: [number, number, number][] = narrow
-      ? [[-0.78, -1.42, 0.2], [0.05, -1.55, 0.23], [0.8, -1.35, 0.19]]
-      : [[-1.08, -0.72, 0.2], [-0.5, -1.45, 0.26], [0.28, -1.58, 0.29], [0.82, -1.24, 0.23], [1.16, -0.38, 0.18]];
+      ? [[-0.78, -1.42, 0.2], [0.05, -1.55, 0.23], [0.8, -1.35, 0.19], [0.42, -1.9, 0.15]]
+      : [[-1.08, -0.72, 0.2], [-0.5, -1.45, 0.26], [0.28, -1.58, 0.29], [0.82, -1.24, 0.23], [1.16, -0.38, 0.18], [-0.98, -1.55, 0.16], [-0.1, -1.95, 0.18]];
     trees = T.map(([x, z, r]) => ({ x: x * rx, z: z * rz, r, h: r * 0.95 }));
     trees.forEach((t, i) => {
       const g = new THREE.Group();
@@ -468,10 +554,12 @@ export function createWorld(renderer: THREE.WebGLRenderer) {
       g.add(trunk, crown);
       decor.add(g);
     });
-    // la hierba: detrás, por delante a la izquierda y a un lado
+    // la hierba: matas sueltas o de dos en dos, alrededor del laguito (por delante, solo a los lados: en medio está el
+    // bocadillo)
     const G: [number, number, number][] = narrow
-      ? [[-0.25, -1.16, 0.16], [0.5, -1.13, 0.14], [-0.75, 1.13, 0.17], [0.3, 1.16, 0.13]]
-      : [[-0.28, -1.12, 0.17], [0.18, -1.14, 0.2], [-0.74, 1.1, 0.2], [-0.36, 1.2, 0.14], [1.07, 0.5, 0.13]];
+      ? [[-0.25, -1.16, 0.16], [0.5, -1.13, 0.14], [-0.58, -1.12, 0.11], [-0.75, 1.13, 0.17], [-0.55, 1.2, 0.11], [0.62, 1.12, 0.12], [0.86, -0.95, 0.11]]
+      : [[-0.28, -1.12, 0.17], [0.18, -1.14, 0.2], [0.56, -1.12, 0.13], [-0.74, 1.1, 0.2], [-0.36, 1.2, 0.14], [1.07, 0.5, 0.13], [1.13, 0.64, 0.09],
+         [-1.12, -0.2, 0.15], [-1.08, -0.34, 0.1], [0.98, 0.98, 0.11], [-0.82, -1.06, 0.12]];
     G.forEach(([x, z, s], i) => {
       const m = new THREE.Mesh(tuftGeo(5 + (i % 3), i * 1.9 + 0.4), grassM);
       m.position.set(x * rx, 0, z * rz);
@@ -481,6 +569,7 @@ export function createWorld(renderer: THREE.WebGLRenderer) {
     });
     // las flores: una por delante a la derecha y otra pequeña a la izquierda
     const F: [number, number, number][] = narrow ? [[0.8, 1.12, 0.11], [-1.12, -0.2, 0.08]] : [[0.8, 1.06, 0.12], [-1.12, 0.42, 0.085]];
+    flowers = F.map(([x, z]) => ({ x: x * rx, z: z * rz }));
     F.forEach(([x, z, s]) => {
       const g = new THREE.Group();
       g.position.set(x * rx, 0, z * rz);
@@ -519,6 +608,14 @@ export function createWorld(renderer: THREE.WebGLRenderer) {
       const hx = c.x + (m.x - c.x) * k, hz = c.z + (m.z - c.z) * k;
       reflU[i].set(hx, hz, t.r * 0.95, t.r * 0.62);
     }
+    // los nenúfares: en la orilla (donde no cubre), uno grande (el de la rana) con otro pequeño al lado y, al fondo,
+    // otros dos (w: hacia dónde va su corte)
+    const PD: [number, number, number, number][] = narrow
+      ? [[-0.56, 0.5, 0.075, 0.6], [-0.42, 0.6, 0.05, 2.4], [0.58, -0.62, 0.06, 4.0]]
+      : [[-0.62, 0.44, 0.085, 0.6], [-0.5, 0.56, 0.055, 2.4], [0.6, -0.6, 0.065, 4.0], [0.7, -0.47, 0.042, 1.2]];
+    pads = PD.map(([x, z, r, w]) => ({ x: x * rx, z: z * rz, r, w }));
+    for (let i = 0; i < MAX_PAD; i++) { const pd = pads[i]; if (pd) padU[i].set(pd.x, pd.z, pd.r, pd.w); else padU[i].set(0, 0, 0, 0); }
+    fauna.reset();
   };
 
   // el corcho: arriba rojo y abajo claro (lo de debajo del agua no se ve), con su palito y, debajo, el anzuelo
@@ -555,6 +652,194 @@ export function createWorld(renderer: THREE.WebGLRenderer) {
   drops.frustumCulled = false;
   props.add(drops);
 
+  // ── La fauna (pedido por Alex: un poco más de vida). Con puntos y contorno, como lo demás:
+  //    · una rana en su nenúfar: se le hincha el cuello, mira a los lados y, si el corcho cae cerca (o porque sí), salta
+  //      al agua (¡chof!) o a otro nenúfar; al rato vuelve a subir;
+  //    · dos mariposas por las flores y una libélula que va a saltos por encima del agua (y se para en los nenúfares);
+  //    · por el cielo, de vez en cuando, unos pájaros.
+  //    En calma: la rana no salta, las mariposas y la libélula van despacio y los pájaros planean ──
+  const FROG_C = srgb(css('--river-zone', '#5fd35a')), FLY_C = srgb(css('--river-rod', '#2f6fd0'));
+  const FROG_S = 1.8, BUTTERFLY_S = 2.3, DRAGON_S = 1.6; // lo grande de cada uno (que se lea con los puntos)
+  const frogM = ink(FROG_C, 0.18, 0.9), whiteM = ink(PAPER, 0, 0), blackM = ink(INK_C, 1, 1);
+  const wingYM = ink(SUN_C, 0.55, 0.95), wingPM = ink(PINK_C, 0.5, 0.95), flyM = ink(FLY_C, 0.5, 1), clearM = ink(PAPER, 0.06, 0.18);
+  const frog = new THREE.Group(), throat = new THREE.Mesh(petalGeo, whiteM);
+  {
+    const part = (m: THREE.Material, s: [number, number, number], p: [number, number, number]) => { const o = new THREE.Mesh(petalGeo, m); o.scale.set(...s); o.position.set(...p); frog.add(o); return o; };
+    part(frogM, [0.03, 0.02, 0.034], [0, 0.018, -0.004]);          // el cuerpo (mira hacia +z)
+    part(frogM, [0.026, 0.017, 0.02], [0, 0.026, 0.024]);          // la cabeza
+    for (const sd of [-1, 1]) {
+      part(frogM, [0.013, 0.01, 0.026], [sd * 0.028, 0.01, -0.012]); // las patas de atrás, dobladas
+      part(frogM, [0.006, 0.012, 0.006], [sd * 0.017, 0.008, 0.03]); // las de delante
+      part(whiteM, [0.0095, 0.0095, 0.0095], [sd * 0.014, 0.041, 0.03]); // los ojos, encima
+      part(blackM, [0.0045, 0.0045, 0.004], [sd * 0.015, 0.044, 0.037]);
+    }
+    throat.scale.setScalar(0.001); throat.position.set(0, 0.016, 0.036);
+    frog.add(throat);
+  }
+  props.add(frog);
+  const butterflies = [wingYM, wingPM].map((m) => {
+    const g = new THREE.Group(), body = new THREE.Mesh(petalGeo, blackM);
+    body.scale.set(0.003, 0.003, 0.012);
+    g.add(body);
+    const wings = [-1, 1].map((sd) => {
+      const w = new THREE.Group();
+      for (const [z, sx, sz] of [[0.006, 0.014, 0.011], [-0.007, 0.01, 0.008]] as const) {
+        const o = new THREE.Mesh(petalGeo, m);
+        o.scale.set(sx, 0.0015, sz); o.position.set(sd * sx * 0.95, 0, z);
+        w.add(o);
+      }
+      g.add(w);
+      return w;
+    });
+    g.scale.setScalar(BUTTERFLY_S);
+    props.add(g);
+    return { g, wings, home: { x: 0, z: 0 }, x: 0, y: 0.15, z: 0, ang: 0, t: Math.random() * 9, alt: 0 };
+  });
+  const dragon = (() => {
+    const g = new THREE.Group(), body = new THREE.Mesh(petalGeo, flyM);
+    body.scale.set(0.0035, 0.0035, 0.03); body.position.z = -0.008;
+    const head = new THREE.Mesh(petalGeo, flyM);
+    head.scale.setScalar(0.006); head.position.z = 0.024;
+    g.add(body, head);
+    for (const z of [0.012, 0.002]) for (const sd of [-1, 1]) {
+      const w = new THREE.Mesh(petalGeo, clearM);
+      w.scale.set(0.024, 0.001, 0.0055); w.position.set(sd * 0.024, 0.002, z); w.rotation.y = sd * (z > 0.01 ? -0.15 : 0.15);
+      g.add(w);
+    }
+    g.scale.setScalar(DRAGON_S);
+    props.add(g);
+    return { g, x: 0, y: 0.12, z: 0, ang: 0, from: { x: 0, y: 0, z: 0 }, to: { x: 0, y: 0, z: 0 }, t: 0, T: 1, mode: 'hover' as 'hover' | 'dash', wait: 2 };
+  })();
+  type FrogState = 'sit' | 'jump' | 'gone' | 'up';
+  const fr = { state: 'sit' as FrogState, pad: 0, x: 0, y: 0, z: 0, ang: 0, t: 0, T: 0.55, from: { x: 0, y: 0, z: 0 }, to: { x: 0, y: 0, z: 0 }, wait: 20, puffT: 3, puff: 0, lookT: 2, look: 0, water: false };
+  const birds: { x: number; y: number; v: number; ph: number; s: number }[] = [];
+  let birdT = 6, lastIn = false;
+  const calm = reduced;
+  const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+  /** Un sitio por encima del agua, cerca de la orilla (para la libélula) */
+  const overWater = () => {
+    for (let i = 0; i < 30; i++) {
+      const a = rnd(0, Math.PI * 2), r = rnd(0.6, 0.85), x = Math.cos(a) * pond.rx * r, z = Math.sin(a) * pond.rz * r;
+      if (world.edge(x, z) > 0.08) return { x, z };
+    }
+    return { x: 0, z: 0 };
+  };
+  const sitOn = (i: number) => { const pd = pads[i]; if (!pd) return; fr.pad = i; fr.x = pd.x; fr.z = pd.z; fr.y = WATER + 0.004; fr.state = 'sit'; };
+  /** La rana salta: a otro nenúfar (al agua si no, o si se asusta: away = de dónde huye) */
+  const frogJump = (away?: V2) => {
+    if (fr.state !== 'sit' || calm) return;
+    const other = pads.map((_, i) => i).filter((i) => i !== fr.pad && pads[i].r > 0.05);
+    let to: { x: number; z: number }, water = true;
+    if (!away && other.length && Math.random() < 0.55) { const pd = pads[other[Math.floor(Math.random() * other.length)]]; to = pd; water = false; fr.pad = pads.indexOf(pd); }
+    else {
+      const a = away ? Math.atan2(fr.z - away.z, fr.x - away.x) : rnd(0, Math.PI * 2);
+      to = { x: fr.x + Math.cos(a) * 0.22, z: fr.z + Math.sin(a) * 0.22 };
+      if (world.edge(to.x, to.z) < 0.05) to = { x: fr.x * 0.8, z: fr.z * 0.8 };
+    }
+    fr.from = { x: fr.x, y: fr.y, z: fr.z };
+    fr.to = { x: to.x, y: water ? WATER - 0.01 : WATER + 0.004, z: to.z };
+    fr.water = water;
+    fr.ang = Math.atan2(to.x - fr.x, to.z - fr.z);
+    fr.state = 'jump'; fr.t = 0; fr.T = water ? 0.5 : 0.62;
+  };
+  const fauna = {
+    /** Todo a su sitio (al cambiar de tamaño) */
+    reset() {
+      sitOn(0); fr.ang = 0.6; fr.wait = rnd(14, 26);
+      const F = flowers.length ? flowers : [{ x: 0, z: pond.rz }];
+      butterflies.forEach((b, i) => { const f = F[i % F.length]; b.home = { x: f.x, z: f.z }; b.x = f.x; b.z = f.z; });
+      const p = overWater(); Object.assign(dragon, { x: p.x, z: p.z, y: 0.12, mode: 'hover', wait: rnd(1, 3) });
+    },
+    step(dt: number, t: number, bob: { x: number; z: number; landed: boolean }) {
+      const k = calm ? 0.45 : 1;
+      // la rana
+      frog.visible = fr.state !== 'gone';
+      if (bob.landed && fr.state === 'sit' && Math.hypot(bob.x - fr.x, bob.z - fr.z) < 0.34) frogJump(bob);
+      if (fr.state === 'sit') {
+        if ((fr.wait -= dt) <= 0) { fr.wait = rnd(16, 30); frogJump(); }
+        if ((fr.puffT -= dt) <= 0) { fr.puffT = rnd(2.5, 6); fr.puff = 1; }
+        fr.puff = Math.max(0, fr.puff - dt * 1.4);
+        if ((fr.lookT -= dt) <= 0) { fr.lookT = rnd(1.5, 4); fr.look = rnd(-0.7, 0.7); }
+      } else if (fr.state === 'jump') {
+        fr.t += dt;
+        const u = Math.min(1, fr.t / fr.T);
+        fr.x = fr.from.x + (fr.to.x - fr.from.x) * u; fr.z = fr.from.z + (fr.to.z - fr.from.z) * u;
+        fr.y = fr.from.y + (fr.to.y - fr.from.y) * u + Math.sin(u * Math.PI) * 0.1;
+        if (u >= 1) {
+          if (fr.water) { fr.state = 'gone'; fr.wait = rnd(9, 16); world.onSplash?.(fr.x, fr.z, true); }
+          else { fr.state = 'sit'; fr.y = fr.to.y; world.onSplash?.(fr.x, fr.z, false); }
+        }
+      } else if (fr.state === 'gone') {
+        if ((fr.wait -= dt) <= 0) { // vuelve a subir a un nenúfar (al que haya)
+          const i = pads.findIndex((pd) => pd.r > 0.05);
+          const pd = pads[i];
+          if (pd) {
+            const a = rnd(0, Math.PI * 2);
+            fr.from = { x: pd.x + Math.cos(a) * pd.r * 1.4, y: WATER - 0.02, z: pd.z + Math.sin(a) * pd.r * 1.4 };
+            fr.to = { x: pd.x, y: WATER + 0.004, z: pd.z }; fr.pad = i;
+            fr.x = fr.from.x; fr.z = fr.from.z; fr.y = fr.from.y;
+            fr.ang = Math.atan2(fr.to.x - fr.from.x, fr.to.z - fr.from.z);
+            fr.water = false; fr.state = 'jump'; fr.t = 0; fr.T = 0.4;
+            world.onSplash?.(fr.from.x, fr.from.z, false);
+          }
+        }
+      }
+      frog.position.set(fr.x, fr.y, fr.z);
+      frog.rotation.y = fr.ang + (fr.state === 'sit' && !calm ? fr.look * 0.3 : 0);
+      const stretch = fr.state === 'jump' ? 1 + 0.35 * Math.sin(Math.min(1, fr.t / fr.T) * Math.PI) : 1;
+      frog.scale.set(FROG_S, FROG_S / Math.sqrt(stretch), FROG_S * stretch);
+      throat.scale.setScalar(Math.max(0.001, 0.011 * Math.sin(fr.puff * Math.PI)));
+      // las mariposas: dan vueltas por su flor, subiendo y bajando, y aletean
+      butterflies.forEach((b, i) => {
+        b.t += dt * k;
+        const tx = b.home.x + Math.sin(b.t * 0.7 + i * 2) * 0.16 + Math.sin(b.t * 1.9 + i) * 0.05;
+        const tz = b.home.z + Math.cos(b.t * 0.55 + i * 3) * 0.1 + Math.cos(b.t * 2.3) * 0.03;
+        const vx = tx - b.x, vz = tz - b.z;
+        if (Math.hypot(vx, vz) > 1e-4) b.ang = Math.atan2(vx, vz);
+        b.x = tx; b.z = tz;
+        b.y = 0.13 + 0.05 * Math.sin(b.t * 1.3 + i) + 0.015 * Math.abs(Math.sin(b.t * 7));
+        b.g.position.set(b.x, b.y, b.z);
+        b.g.rotation.y = b.ang;
+        const flap = calm ? 0.5 + 0.3 * Math.sin(t * 3 + i) : 0.25 + 1.05 * Math.abs(Math.sin(t * 13 + i * 1.7));
+        b.wings[0].rotation.z = -flap; b.wings[1].rotation.z = flap;
+      });
+      // la libélula: quieta en el aire (temblando un poco) y, de repente, a otro sitio; a veces se para en un nenúfar
+      const d = dragon;
+      if (d.mode === 'hover') {
+        if ((d.wait -= dt * k) <= 0) {
+          const perch = Math.random() < 0.3 && pads.length > 2;
+          const pd = pads[2 + Math.floor(Math.random() * (pads.length - 2))];
+          const p = perch && pd ? { x: pd.x + 0.01, z: pd.z } : overWater();
+          d.from = { x: d.x, y: d.y, z: d.z };
+          d.to = { x: p.x, y: perch ? WATER + 0.012 : rnd(0.08, 0.16), z: p.z };
+          d.ang = Math.atan2(p.x - d.x, p.z - d.z);
+          d.mode = 'dash'; d.t = 0; d.T = Math.max(0.3, Math.hypot(p.x - d.x, p.z - d.z) * 0.6) / k;
+        }
+      } else {
+        d.t += dt;
+        const u = Math.min(1, d.t / d.T), e = u * u * (3 - 2 * u);
+        d.x = d.from.x + (d.to.x - d.from.x) * e; d.y = d.from.y + (d.to.y - d.from.y) * e + Math.sin(u * Math.PI) * 0.03; d.z = d.from.z + (d.to.z - d.from.z) * e;
+        if (u >= 1) { d.mode = 'hover'; d.wait = d.to.y < 0.02 ? rnd(3, 6) : rnd(1, 3.5); }
+      }
+      const jit = d.mode === 'hover' && d.y > 0.03 && !calm ? 0.004 : 0;
+      d.g.position.set(d.x + Math.sin(t * 9.1) * jit, d.y + Math.sin(t * 7.3) * jit, d.z + Math.cos(t * 8.2) * jit);
+      d.g.rotation.y = d.ang;
+      // los pájaros: de vez en cuando, uno o unos pocos cruzan el cielo
+      if ((birdT -= dt) <= 0) {
+        birdT = rnd(16, 34);
+        const n = 1 + Math.floor(Math.random() * 3), dir = Math.random() < 0.5 ? 1 : -1, y = rnd(0.86, 0.95);
+        birds.length = 0;
+        for (let i = 0; i < n && i < MAX_BIRD; i++) birds.push({ x: dir > 0 ? -0.05 - i * 0.04 : 1.05 + i * 0.04, y: y - i * 0.025 + rnd(-0.01, 0.01), v: dir * rnd(0.05, 0.07) * (calm ? 0.6 : 1), ph: rnd(0, 6), s: rnd(5, 7) });
+      }
+      for (let i = 0; i < MAX_BIRD; i++) {
+        const b = birds[i];
+        if (!b || b.x < -0.1 || b.x > 1.1) { birdU[i].set(0, 0, 0, 0); continue; }
+        b.x += b.v * dt; b.ph += dt * (calm ? 0 : 9);
+        birdU[i].set(b.x, b.y, calm ? 0.6 : b.ph, b.s);
+      }
+    },
+  };
+
   // ── El sedal: de la punta de la caña al corcho (una línea de un punto, sin contorno) ──
   const lineScene = new THREE.Scene();
   const lineGeo = new THREE.BufferGeometry();
@@ -570,7 +855,7 @@ export function createWorld(renderer: THREE.WebGLRenderer) {
   const oU = { tProps: { value: propsRT.texture }, uTexel: { value: new THREE.Vector2(0.5, 0.5) }, uInk: { value: INK_C } };
   quad.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ vertexShader: QUAD_V, fragmentShader: OUTLINE, uniforms: oU, transparent: true, depthTest: false, depthWrite: false })));
   const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  const veilU = { uPaper: { value: PAPER }, uK: { value: 0 } };
+  const veilU = { uPaper: { value: PAPER }, uSun: { value: srgb(css('--river-sun', '#f2b417')) }, uK: { value: 0 }, uGlow: { value: new THREE.Vector4(0, 0, 1, 0) }, uT: { value: 0 } };
   const veil = new THREE.Scene();
   veil.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ vertexShader: QUAD_V, fragmentShader: VEIL, uniforms: veilU, transparent: true, depthTest: false, depthWrite: false })));
 
@@ -620,6 +905,8 @@ export function createWorld(renderer: THREE.WebGLRenderer) {
       propsRT.setSize(cw, ch);
       oU.uTexel.value.set(1 / cw, 1 / ch);
       gU.uRim.value = narrow ? 0.03 : 0.024;
+      gU.uRes.value.set(cw, ch);
+      gU.uBand.value = narrow ? 0.36 : 0.44;
       fit(narrow);
       buildPond();
       buildDecor(narrow);
@@ -658,11 +945,21 @@ export function createWorld(renderer: THREE.WebGLRenderer) {
       line: THREE.Vector3[] | null;
       wake: { x: number; z: number; ang: number; k: number } | null;
       spark: { x: number; z: number; r: number; a: number } | null;
-      /** el velo de detrás de la ficha de lo nuevo (0 → 1) */
+      /** el velo de detrás de lo que sale del agua (0 → 1) */
       veil?: number;
+      /** y su resplandor: el centro (px de la pantalla), el radio (px) y cuánto (0 → 1) */
+      glow?: { x: number; y: number; r: number; a: number } | null;
+      /** lo que ha pasado desde el anterior (s: la fauna) */
+      dt?: number;
     }) {
-      wU.uTime.value = o.time;
+      timeU.value = o.time;
+      const landed = o.bob.inWater && !lastIn;
+      lastIn = o.bob.inWater;
+      fauna.step(o.dt ?? 0, o.time, { x: o.bob.x, z: o.bob.z, landed });
       veilU.uK.value = o.veil ?? 0;
+      veilU.uT.value = reduced ? 0 : o.time; // en calma, los rayos quietos
+      if (o.glow && o.glow.a > 0.002) veilU.uGlow.value.set(o.glow.x / PIX, (H - o.glow.y) / PIX, o.glow.r / PIX, o.glow.a);
+      else veilU.uGlow.value.w = 0;
       const fw = wU.uFishW.value as number[];
       for (let i = 0; i < MAX_FISH; i++) {
         const f = o.fish[i];
@@ -712,10 +1009,12 @@ export function createWorld(renderer: THREE.WebGLRenderer) {
       renderer.setRenderTarget(null);
       renderer.render(quad, quadCam);
       renderer.render(lineScene, camera);
-      if (veilU.uK.value > 0.002) renderer.render(veil, quadCam);
+      if (veilU.uK.value > 0.002 || veilU.uGlow.value.w > 0.002) renderer.render(veil, quadCam);
     },
     /** Las piezas de la escena, por si hace falta (el corcho: su radio) */
     BOB,
+    /** Algo de la fauna cae al agua (la rana: big = se tira; si no, sube a un nenúfar): river.ts salpica */
+    onSplash: null as ((x: number, z: number, big: boolean) => void) | null,
     dispose() {
       propsRT.dispose();
       for (const s of [ground, props, lineScene, quad, veil]) s.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh || (o as THREE.Points).isPoints || (o as THREE.Line).isLine) { m.geometry?.dispose(); (m.material as THREE.Material)?.dispose(); } });

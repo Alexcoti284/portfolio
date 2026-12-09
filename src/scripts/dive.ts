@@ -4,7 +4,10 @@
 //    mascota se pone las gafas de buceo y se tira (evento 'guide-move' → 'dive'),
 //    "¡chof!": salpica y el agua sube desde abajo con olas. Cuando tapa la
 //    pantalla, pasa a la página del laguito (allí ya solo está su mano, con la caña).
-//  · arrive(): ya en el laguito, el agua que tapaba la pantalla se deshace en puntos.
+//  · arrive(): ya en el laguito, el agua que tapaba la pantalla baja (como al salir
+//    a la superficie: primero se ve el cielo, luego los árboles), se aclara y se
+//    queda en el laguito, donde se deshace en puntos la última (Alex: pasar del agua
+//    al laguito blanco de golpe era un cambio demasiado brusco).
 //  · drain(): de vuelta en el contacto ("Volver al portfolio"), el agua baja.
 //  Lo pinta un lienzo encima de todo con los colores del agua (global.css → --river-*)
 //  y dithering de Bayer, con puntos de 2 px (1 px en móvil), como la mascota.
@@ -26,6 +29,8 @@ function rgba(name: string, fallback: string) {
 }
 
 type Drop = { x: number; y: number; vx: number; vy: number };
+/** El laguito en la pantalla (px): el centro y los radios */
+export type Pond = { cx: number; cy: number; rx: number; ry: number };
 
 /** El lienzo del agua, encima de todo (no deja hacer clic mientras está) */
 function water() {
@@ -44,19 +49,28 @@ function water() {
   return {
     c,
     /** level: hasta dónde llega el agua (0 = nada · 1 = toda la pantalla; con algo más, las olas no asoman) ·
-     *  t = segundos (las olas se mueven) · gone: 0 → 1, se deshace en puntos · drops: salpicaduras (px de pantalla) */
-    draw(level: number, t: number, gone = 0, drops: Drop[] = []) {
+     *  t = segundos (las olas se mueven) · gone: 0 → 1, se deshace en puntos · drops: salpicaduras (px de pantalla) ·
+     *  settle: llegando al laguito (k: 0 → 1, lo que se aclara; pond: el laguito, donde se deshace lo último) */
+    draw(level: number, t: number, gone = 0, drops: Drop[] = [], settle?: { k: number; pond: Pond }) {
       buf.fill(0);
       const amp = 9 / PIX;
+      const lift = settle ? settle.k * 0.45 : 0, P = settle?.pond;
       for (let x = 0; x < w; x++) {
         const ys = h * (1 - level) + amp * (Math.sin(x * 0.045 * PIX + t * 7) * 0.6 + Math.sin(x * 0.11 * PIX - t * 5) * 0.4);
+        const qx = P ? (x * PIX - P.cx) / P.rx : 0;
         for (let y = Math.max(0, Math.floor(ys)); y < h; y++) {
           const i = y * w + x;
-          if (gone > 0 && noise[i] < gone) continue;
+          if (gone > 0) {
+            // fuera del laguito se va antes; dentro, lo último
+            let g = gone;
+            if (P) { const qy = (y * PIX - P.cy) / P.ry; g = qx * qx + qy * qy < 1 ? gone * gone : Math.min(1, gone * 1.8); }
+            if (noise[i] < g) continue;
+          }
           const d = y - ys;
           if (d < 2.5 / PIX + 0.5) { buf[i] = foam; continue; } // la espuma de la ola
-          const v = (1 - d / (h * 0.95)) * 0.8; // más luz cerca de la superficie
-          buf[i] = v > BAYER[(y & 3) * 4 + (x & 3)] ? light : deep;
+          const v = (1 - d / (h * 0.95)) * 0.8 + lift; // más luz cerca de la superficie (y al llegar, toda más clara)
+          const th = BAYER[(y & 3) * 4 + (x & 3)];
+          buf[i] = settle && v > th + 0.75 ? foam : v > th ? light : deep;
         }
       }
       for (const p of drops) { // gotas: cuadraditos de espuma
@@ -117,21 +131,32 @@ export function dive(href: string, hook: HTMLElement) {
 }
 
 /** Ya en el laguito: el agua que tapaba la pantalla (html.water) se deshace en puntos */
-export function arrive() {
+/** Lo que tarda el agua en bajar hasta el laguito y en deshacerse allí */
+const ARRIVE = { down: 1.15, gone: 0.75 };
+/** pond: dónde está el laguito en la pantalla (cuando ya se sabe; si no, más o menos) */
+export function arrive(pond?: () => Pond | null) {
   const o = water();
   o.draw(1.2, 0);
   root.classList.remove('water');
   if (calm()) {
-    o.c.style.transition = 'opacity .5s ease';
+    o.c.style.transition = 'opacity .8s ease';
     requestAnimationFrame(() => requestAnimationFrame(() => { o.c.style.opacity = '0'; }));
-    setTimeout(() => o.c.remove(), 600);
+    setTimeout(() => o.c.remove(), 900);
     return;
   }
   const t0 = performance.now();
+  const guess = (): Pond => ({ cx: innerWidth / 2, cy: innerHeight * 0.6, rx: innerWidth * 0.36, ry: innerHeight * 0.22 });
+  let at = guess();
   const frame = (now: number) => {
     const s = (now - t0) / 1000;
-    o.draw(1.2, s, ease(s / 0.75));
-    if (s > 0.8) { o.c.remove(); return; }
+    // el laguito (en cuanto el juego lo sabe; si cambia, el agua va hacia él poco a poco)
+    const p = pond?.() ?? null;
+    if (p) for (const k of ['cx', 'cy', 'rx', 'ry'] as const) at[k] += (p[k] - at[k]) * 0.25;
+    const k = ease(s / ARRIVE.down);
+    const to = 1 - (at.cy - at.ry * 0.55) / innerHeight; // la superficie acaba un poco por dentro del borde de arriba del laguito
+    const gone = Math.min(1, Math.max(0, (s - ARRIVE.down * 0.7) / ARRIVE.gone));
+    o.draw(1.2 + (to - 1.2) * k, s, ease(gone), [], { k, pond: at });
+    if (gone >= 1) { o.c.remove(); return; }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

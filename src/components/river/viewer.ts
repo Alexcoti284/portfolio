@@ -1,16 +1,16 @@
 // ─────────────────────────────────────────────────────────────
-//  El visor 3D del cuaderno (la página de la derecha): lo que eliges en la
-//  izquierda, en 3D, en color y con puntos (cel.ts, con el contorno gordo de
-//  las casillas), moviéndose (su anim) y dando vueltas despacio. Se puede girar
-//  arrastrando (con el ratón o el dedo), con inercia; al soltarlo, al rato,
-//  vuelve a girar solo. Lo que aún no has pescado, en silueta.
-//  Su propio lienzo WebGL: solo mientras el cuaderno está abierto (start/stop).
+//  El visor 3D de la ficha de un TESORO (en la pecera; los peces son 2D): en
+//  3D, en color y con puntos (cel.ts, con el contorno gordo), moviéndose (su
+//  anim) y dando vueltas despacio. Se puede girar arrastrando (con el ratón o
+//  el dedo), con inercia; al soltarlo, al rato, vuelve a girar solo. Lo que aún
+//  no has pescado, en silueta.
+//  Su propio lienzo WebGL: solo mientras se ve (start/stop).
 //  Puntos de 2 px en escritorio y 1 px en móvil. En calma: no gira solo ni se
 //  mueve (sí se puede girar arrastrando).
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
 import { addCatchLights, createCel } from './cel';
-import { CATCHES, type CatchId } from './catalog';
+import type { TreasureId } from './catalog';
 import { buildCatch, disposeCatch, type CatchModel } from './models';
 
 const NARROW = '(max-width: 720px)';
@@ -25,7 +25,7 @@ export function createViewer(canvas: HTMLCanvasElement, reduced: boolean) {
   const scene = new THREE.Scene();
   addCatchLights(scene);
   const cam = new THREE.OrthographicCamera(-0.62, 0.62, 0.62, -0.62, -10, 10);
-  let model: CatchModel | null = null, id: CatchId | null = null, sil = 0;
+  let model: CatchModel | null = null, id: TreasureId | null = null, sil = 0;
   let yaw = 0, pitch = 0.12, base = 0, vy = 0, idle = IDLE, t = 0, raf = 0, last = 0, running = false;
   const drag = { on: false, x: 0, y: 0, t: 0 };
 
@@ -47,17 +47,13 @@ export function createViewer(canvas: HTMLCanvasElement, reduced: boolean) {
 
   const draw = () => {
     if (!model) { r.clear(); return; }
-    const fishy = CATCHES[id!].kind === 'fish';
     model.root.rotation.set(pitch + (model.face ? 0 : 0.18), base + yaw, 0);
-    if (!reduced) {
-      if (model.tail && fishy) model.tail.rotation.y = Math.sin(t * 9) * 0.35;
-      model.anim?.(t);
-    }
+    if (!reduced) model.anim?.(t);
     cel.render(scene, cam, { sil, dissolve: 0 });
   };
   const frame = (now: number) => {
     raf = requestAnimationFrame(frame);
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const dt = Math.min(0.05, Math.max(0, now - last) / 1000); // (el primer fotograma puede llegar con una hora anterior)
     last = now;
     t += dt;
     if (!drag.on) {
@@ -92,15 +88,15 @@ export function createViewer(canvas: HTMLCanvasElement, reduced: boolean) {
   canvas.addEventListener('lostpointercapture', up);
 
   return {
-    /** Enseña algo (got = ya lo tienes; si no, en silueta). null = nada (el dato secreto) */
-    show(next: CatchId | null, got: boolean) {
+    /** Enseña un tesoro (got = ya lo tienes; si no, en silueta). null = nada (un pez o el dato secreto) */
+    show(next: TreasureId | null, got: boolean) {
       if (next !== id) {
         if (model) { model.root.removeFromParent(); disposeCatch(model); model = null; }
         id = next;
         if (next) {
           model = buildCatch(next);
           scene.add(model.root);
-          base = model.face ? -0.3 : CATCHES[next].kind === 'fish' ? -0.5 : -0.7;
+          base = model.face ? -0.3 : -0.7;
           yaw = 0; vy = 0; idle = IDLE; t = model.pose ?? 0;
           if (reduced) model.anim?.(model.pose ?? 2.3);
         }

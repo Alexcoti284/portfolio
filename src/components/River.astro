@@ -1,35 +1,32 @@
 ---
 // El laguito (v3, la zona personal; se llega con el corcho escondido del contacto; por dentro aún se llama "river"):
-// el minijuego de pesca, como el de Wii Play (pedido por Alex). Una sola pantalla: el laguito en perspectiva, todo
-// blanco y con puntos de colores, en un lienzo (river/river.ts + river/world.ts) y, de cursor, la mano de la mascota
-// con su caña (river/hand.ts). Arriba, volver al portfolio (a la izquierda: donde Wii Play pone el jugador y sus
-// puntos) con el contador de capturas debajo, y el bestiario (a la derecha; river/journal.ts: lo que vas sacando del
-// agua, como el de Monster Hunter, que se guarda en este navegador). Abajo, un bocadillo con lo que dice Alex (se
-// escribe solo). Cada cosa cuenta algo de Alex (sus videojuegos, animes y animales favoritos, y la pesca); con todo,
-// un dato secreto. Sin título a la vista (pedido por Alex): solo para lectores de pantalla.
+// el minijuego de pesca, como el de Wii Play (pedido por Alex). Una sola pantalla: el laguito en perspectiva, blanco,
+// con el cielo arriba y puntos de colores, en un lienzo (river/river.ts + river/world.ts) y, de cursor, la mano de la
+// mascota con su caña (river/hand.ts; lejos del agua o encima de un botón, deja la caña y señala). Arriba, volver al
+// portfolio (a la izquierda: donde Wii Play pone el jugador y sus puntos) con el contador de capturas debajo, y la
+// pecera (a la derecha; river/journal.ts + river/tank.ts: lo que vas sacando del agua, vivo, que se guarda en este
+// navegador). Lo que sacas salta al centro de la pantalla con su nombre (el cartel). Abajo, un bocadillo con lo que
+// dice Alex (se escribe solo). Cada cosa cuenta algo de Alex (sus videojuegos, animes y animales favoritos, y la
+// pesca); con todo, un dato secreto. Sin título a la vista (pedido por Alex): solo para lectores de pantalla.
 import { t, type Lang } from '../i18n/content';
 import { CATCH_IDS, CATCHES, type CatchId } from './river/catalog';
-import { THUMB } from './river/thumbs';
 interface Props { lang: Lang }
 const { lang } = Astro.props;
 const r = t[lang].river;
-const fish = CATCH_IDS.filter((id) => CATCHES[id].kind === 'fish');
-const treasures = CATCH_IDS.filter((id) => CATCHES[id].kind === 'treasure');
 const total = CATCH_IDS.length;
-/** El número de cada ficha del bestiario (01, 02…) */
+/** El número de cada ficha (01, 02…) */
 const no = (id: CatchId) => String(CATCH_IDS.indexOf(id) + 1).padStart(2, '0');
-const tile = THUMB.wide * 2; // las casillas en escritorio: 2 px por punto
 // lo que necesita el script (el resto ya está en el HTML)
 const texts = {
-  lines: r.lines, catches: r.catches, kinds: r.kinds, record: r.record, crowns: r.crowns, cm: r.cm,
+  lines: r.lines, catches: r.catches, kinds: r.kinds, record: r.record, crowns: r.crowns, cm: r.cm, isNew: r.isNew,
   journal: {
     unknown: r.unknown, hint: r.hint, secret: r.secret, secretTitle: r.secretTitle, secretLocked: r.secretLocked,
     reset: r.reset, resetSure: r.resetSure, catches: r.catches, kinds: r.kinds, notYet: r.notYet, levels: r.levels,
     entry: r.entry, cm: r.cm, stats: r.stats, homes: r.homes, crowns: r.crowns,
   },
 };
-// en pixel art: el libro del botón (y de la tapa del bestiario), el pez del contador y la corona de los récords
-const BOOK = 'M1 0h5v1H1zM8 0h5v1H8zM0 1h1v8H0zM13 1h1v8h-1zM6 1h2v9H6zM1 9h5v1H1zM8 9h5v1H8zM2 3h3v1H2zM2 5h3v1H2zM9 3h3v1H9zM9 5h3v1H9z';
+// en pixel art: la pecera del botón, el pez del contador y la corona de los récords
+const TANK = 'M2 0h10v1H2zM1 1h1v1H1zM12 1h1v1H12zM0 2h1v1H0zM2 2h1v1H2zM4 2h1v1H4zM6 2h1v1H6zM8 2h1v1H8zM10 2h1v1H10zM12 2h2v1H12zM0 3h1v1H0zM13 3h1v1H13zM0 4h1v1H0zM4 4h2v1H4zM9 4h1v1H9zM13 4h1v1H13zM0 5h1v1H0zM3 5h5v1H3zM9 5h1v1H9zM13 5h1v1H13zM0 6h1v1H0zM4 6h2v1H4zM13 6h1v1H13zM0 7h1v1H0zM6 7h1v1H6zM10 7h1v1H10zM13 7h1v1H13zM0 8h1v1H0zM5 8h3v1H5zM9 8h2v1H9zM13 8h1v1H13zM1 9h12v1H1z';
 const FISH = 'M2 0h3v1H2zM8 0h1v1H8zM1 1h5v1H1zM7 1h2v1H7zM0 2h1v1H0zM2 2h6v1H2zM1 3h5v1H1zM7 3h2v1H7zM2 4h3v1H2zM8 4h1v1H8z';
 const CROWN = 'M0 0h1v5H0zM1 1h1v4H1zM2 2h1v3H2zM3 0h1v5H3zM4 2h1v3H4zM5 1h1v4H5zM6 0h1v5H6z';
 ---
@@ -49,15 +46,28 @@ const CROWN = 'M0 0h1v5H0zM1 1h1v4H1zM2 2h1v3H2zM3 0h1v5H3zM4 2h1v3H4zM5 1h1v4H5
     <span class="sr-only">{r.counter}:</span><span class="n" data-tally>0</span>
   </p>
 
-  <!-- el bestiario: arriba a la derecha. Lo que pescas vuela hasta aquí -->
+  <!-- la pecera: arriba a la derecha. Lo que pescas vuela hasta aquí -->
   <div class="corner rise-fade" data-river-ui>
     <button type="button" class="book pill dots-shadow" data-book aria-haspopup="dialog">
-      <svg class="ico" viewBox="0 0 14 10" aria-hidden="true" shape-rendering="crispEdges"><path d={BOOK} /></svg>
+      <svg class="ico" viewBox="0 0 14 10" aria-hidden="true" shape-rendering="crispEdges"><path d={TANK} /></svg>
       <span class="lbl">{r.book}</span>
       <span class="n" data-count>0/{total}</span>
     </button>
     <span class="toast" aria-hidden="true" data-toast></span>
   </div>
+
+  <!-- lo que sacas del agua, en medio de la pantalla (como en Wii Play): el nombre encima (y si es nuevo o un récord) y lo
+       que mide debajo. Lo pescado lo pinta river.ts: los peces en el lienzo de aquí (2D); los tesoros, en el del laguito
+       (3D). Detrás, el resplandor (también en el del laguito) -->
+  <div class="catch" aria-hidden="true" data-catch>
+    <canvas class="art" data-art></canvas>
+    <p class="ttl"><span class="tag" data-ctag></span><span class="nm dots-shadow" data-cname></span></p>
+    <p class="sz" data-csize></p>
+  </div>
+  <p class="sr-only" aria-live="polite" data-catch-sr></p>
+
+  <!-- la mano de la mascota (con la caña o señalando): el cursor, encima de todo (river/hand.ts) -->
+  <canvas class="hand-layer" aria-hidden="true"></canvas>
 
   <!-- cuando pica: "!" encima del corcho (river.ts lo coloca) -->
   <div class="bang" aria-hidden="true"><span>!</span></div>
@@ -66,48 +76,31 @@ const CROWN = 'M0 0h1v5H0zM1 1h1v4H1zM2 2h1v3H2zM3 0h1v5H3zM4 2h1v3H4zM5 1h1v4H5
        pantalla, la frase entera aparte -->
   <p class="say dots-shadow" data-say aria-hidden="true"></p>
   <p class="sr-only" aria-live="polite" data-say-sr></p>
-
-  <!-- algo nuevo: su ficha. En el marco (vacío) gira lo que has pescado, en 3D (lo pinta el lienzo de debajo) -->
-  <div class="found" data-river-ui data-found>
-    <div class="frame" aria-hidden="true"></div>
-    <div class="panel dots-shadow">
-      <p class="meta"><span class="tag">{r.isNew}</span> <span class="kind" data-kind></span></p>
-      <h2 class="name" id="found-name" data-name></h2>
-      <p class="latin" data-latin></p>
-      <p class="size" data-size></p>
-      <p class="text" id="found-text" data-text></p>
-      <button type="button" class="pill keep" data-keep aria-describedby="found-name found-text">{r.keep} <span aria-hidden="true">→</span></button>
-    </div>
-  </div>
 </div>
 
-<!-- El bestiario, como un librito: a la izquierda, una casilla numerada por cosa; a la derecha, la ficha de la que
-     elijas (se pasa con las flechas): en 3D (se gira arrastrando), lo que es, dónde anda, lo que mide, tus récords y lo
-     que cuenta. Todo en una pantalla, sin scroll -->
+<!-- La pecera: lo que has pescado, vivo (los peces nadan; los tesoros, en la arena). Debajo, una casilla por cosa (lo que
+     falta, en silueta) y el dato secreto; al lado, la ficha de lo elegido (se pasa con las flechas): el pez en 2D o el
+     tesoro en 3D (se gira arrastrando), lo que es, dónde anda, lo que mide, tus récords y lo que cuenta. Todo en una
+     pantalla, sin scroll -->
 <dialog class="journal" aria-labelledby="journal-title" data-river-ui>
-  <div class="tome">
-    <div class="pg left">
+  <div class="pane">
+    <div class="side">
       <header class="head">
         <h2 id="journal-title">{r.bookTitle}</h2>
         <span class="have" data-have>0/{total}</span>
       </header>
-      <h3>{r.fish}</h3>
+      <div class="tank">
+        <canvas data-tank aria-hidden="true"></canvas>
+        <span class="tip" aria-hidden="true" data-tip></span>
+        <p class="empty" data-empty>{r.empty}</p>
+      </div>
+      <p class="pick">{r.pick}</p>
       <div class="slots">
-        {fish.map((id) => (
-          <button type="button" class="slot" data-slot={id} aria-pressed="false">
-            <img alt="" width={tile} height={tile} />
+        {CATCH_IDS.map((id) => (
+          <button type="button" class="slot" data-slot={id} data-kind={CATCHES[id].kind} aria-pressed="false">
+            <img alt="" width="48" height="48" />
             <span class="no" aria-hidden="true">{no(id)}</span>
             <svg class="cr" viewBox="0 0 7 5" aria-hidden="true" shape-rendering="crispEdges"><path d={CROWN} /></svg>
-            <span class="nm">{r.unknown}</span>
-          </button>
-        ))}
-      </div>
-      <h3>{r.treasure}</h3>
-      <div class="slots">
-        {treasures.map((id) => (
-          <button type="button" class="slot" data-slot={id} aria-pressed="false">
-            <img alt="" width={tile} height={tile} />
-            <span class="no" aria-hidden="true">{no(id)}</span>
             <span class="nm">{r.unknown}</span>
           </button>
         ))}
@@ -115,16 +108,16 @@ const CROWN = 'M0 0h1v5H0zM1 1h1v4H1zM2 2h1v3H2zM3 0h1v5H3zM4 2h1v3H4zM5 1h1v4H5
           <span class="star" aria-hidden="true">★</span><span class="nm">{r.secretTitle}</span>
         </button>
       </div>
-      <button type="button" class="reset" data-reset>{r.reset}</button>
     </div>
-    <article class="pg right" data-page aria-live="polite">
+    <article class="card" data-page aria-live="polite">
       <nav class="flip">
         <button type="button" class="arrow" data-prev aria-label={r.prev} title={r.prev}><span aria-hidden="true">‹</span></button>
         <span class="no" data-no></span>
         <button type="button" class="arrow" data-next aria-label={r.next} title={r.next}><span aria-hidden="true">›</span></button>
       </nav>
       <div class="view">
-        <canvas data-view aria-hidden="true"></canvas>
+        <canvas class="art" data-art aria-hidden="true"></canvas>
+        <canvas class="three" data-view aria-hidden="true"></canvas>
         <span class="spin" aria-hidden="true"><span>↻</span> {r.spin}</span>
       </div>
       <div class="info">
@@ -139,11 +132,8 @@ const CROWN = 'M0 0h1v5H0zM1 1h1v4H1zM2 2h1v3H2zM3 0h1v5H3zM4 2h1v3H4zM5 1h1v4H5
         </dl>
         <p class="text"></p>
       </div>
+      <button type="button" class="reset" data-reset>{r.reset}</button>
     </article>
-    <!-- la tapa: al abrirlo, gira hacia la izquierda (en calma, un fundido) -->
-    <div class="flap" aria-hidden="true">
-      <svg viewBox="0 0 14 10" shape-rendering="crispEdges"><path d={BOOK} /></svg>
-    </div>
     <form method="dialog" class="shut"><button class="close" aria-label={r.close} title={r.close}><span aria-hidden="true">×</span></button></form>
   </div>
 </dialog>
@@ -153,9 +143,11 @@ const CROWN = 'M0 0h1v5H0zM1 1h1v4H1zM2 2h1v3H2zM3 0h1v5H3zM4 2h1v3H4zM5 1h1v4H5
   .river { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
   /* el laguito, detrás de todo (los puntos, nítidos: sin suavizar al ampliar). Con la mano de cursor, sin la flecha */
   .water { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
-  .water:global(.aim) { cursor: none; }
+  /* la mano, encima de todo (también de los botones: es el cursor). Con el ratón, sin la flecha en toda la pantalla */
+  .hand-layer { position: absolute; inset: 0; z-index: 6; width: 100%; height: 100%; display: block; pointer-events: none; image-rendering: pixelated; }
+  .river:global(.aim), .river:global(.aim) :global(*) { cursor: none !important; }
 
-  /* ── Arriba: volver y, debajo, el contador (a la izquierda) y el bestiario (a la derecha) ── */
+  /* ── Arriba: volver y, debajo, el contador (a la izquierda) y la pecera (a la derecha) ── */
   .body { position: relative; z-index: 2; pointer-events: none; padding-top: clamp(8px, 4vh, 48px); transition: opacity .3s ease; }
   .body a { pointer-events: auto; }
   .back { padding: 11px 20px; }
@@ -169,12 +161,13 @@ const CROWN = 'M0 0h1v5H0zM1 1h1v4H1zM2 2h1v3H2zM3 0h1v5H3zM4 2h1v3H4zM5 1h1v4H5
   .corner { position: absolute; z-index: 3; top: calc(var(--pad) + clamp(8px, 4vh, 48px)); right: var(--pad); }
   .book { gap: 10px; padding: 10px 18px; }
   .ico { width: 21px; height: 15px; fill: currentColor; flex: none; }
+  .book .ico { fill: var(--river-water); }
   .n { font: 500 .85rem var(--mono); color: color-mix(in srgb, var(--ink-dark) 62%, transparent); }
   .tally .n { font: inherit; color: var(--ink-dark); min-width: 1ch; }
   .book.done .n::after { content: ' ★'; color: var(--bubble-hl); }
   .book.bump { animation: book-bump .45s cubic-bezier(.2, .9, .3, 1.5); }
   @keyframes book-bump { 40% { scale: 1.14; } }
-  /* lo que acaba de entrar en el bestiario (o "+1", con lo que mide): en una pastilla */
+  /* lo que acaba de entrar en la pecera (o "+1", con lo que mide): en una pastilla */
   .toast {
     position: absolute; right: 12px; top: calc(100% + 10px); opacity: 0; pointer-events: none;
     padding: 5px 12px; border-radius: 99px; background: var(--paper); filter: url(#ds-ink-sm);
@@ -212,179 +205,171 @@ const CROWN = 'M0 0h1v5H0zM1 1h1v4H1zM2 2h1v3H2zM3 0h1v5H3zM4 2h1v3H4zM5 1h1v4H5
   .say :global(em) { font-style: normal; color: var(--bubble-hl); }
   .say :global(em .off) { color: color-mix(in srgb, var(--bubble-hl) 30%, transparent); }
 
-  /* ── La ficha de lo nuevo: el marco (con esquinas de tinta, como un visor) y el papel con lo que cuenta. Detrás, el
-        laguito se pone más pálido (river.ts → veil) ── */
-  .found {
-    --fr: clamp(150px, 17vw, 230px);
-    position: absolute; z-index: 4; left: 44%; top: 46%; translate: -50% -50%;
-    display: flex; align-items: center; gap: 18px;
-    visibility: hidden; opacity: 0; transition: opacity .3s ease, visibility 0s linear .3s;
+  /* ── Lo que sacas del agua, en medio (river.ts pone --cx, --cy y --ah: el centro y la mitad de lo alto de lo
+        pescado). Encima, su nombre grande (con "¡Nuevo!" o el récord); debajo, lo que mide. Salen con un pop ── */
+  .catch { position: absolute; inset: 0; z-index: 4; pointer-events: none; --cx: 50vw; --cy: 46vh; --ah: 80px; }
+  .catch .art { position: absolute; left: 0; top: 0; display: none; image-rendering: pixelated; transform-origin: 50% 50%; will-change: transform; }
+  .catch .art:global(.on) { display: block; }
+  .ttl, .sz { position: absolute; left: var(--cx); margin: 0; opacity: 0; transition: opacity .2s ease, scale .2s ease; }
+  .ttl { top: calc(var(--cy) - var(--ah) - 22px); translate: -50% -100%; display: flex; flex-direction: column; align-items: center; gap: 10px; scale: .7; transform-origin: 50% 100%; }
+  .sz { top: calc(var(--cy) + var(--ah) + 18px); translate: -50% 0; display: flex; align-items: center; gap: 8px; scale: .8; transform-origin: 50% 0; }
+  .catch:global(.on) .ttl, .catch:global(.on) .sz { opacity: 1; scale: 1; transition: opacity .18s ease, scale .5s cubic-bezier(.2, .9, .3, 1.6); }
+  .catch:global(.on) .sz { transition-delay: .12s; }
+  .nm {
+    padding: 10px 24px 12px; border-radius: 99px; background: var(--paper); color: var(--ink-dark); box-shadow: 0 0 0 2px var(--river-ink);
+    font: 700 clamp(1.8rem, 3.2vw, 3rem)/1 var(--display); letter-spacing: -.02em; white-space: nowrap;
   }
-  .found.on { visibility: visible; opacity: 1; transition: opacity .3s ease; }
-  .frame, .view::after {
-    --c: var(--river-ink); --l: 22px; --w: 3px;
-    background:
-      linear-gradient(var(--c), var(--c)) top left / var(--l) var(--w), linear-gradient(var(--c), var(--c)) top left / var(--w) var(--l),
-      linear-gradient(var(--c), var(--c)) top right / var(--l) var(--w), linear-gradient(var(--c), var(--c)) top right / var(--w) var(--l),
-      linear-gradient(var(--c), var(--c)) bottom left / var(--l) var(--w), linear-gradient(var(--c), var(--c)) bottom left / var(--w) var(--l),
-      linear-gradient(var(--c), var(--c)) bottom right / var(--l) var(--w), linear-gradient(var(--c), var(--c)) bottom right / var(--w) var(--l);
-    background-repeat: no-repeat;
-  }
-  .frame { flex: none; width: var(--fr); height: var(--fr); }
-  .found.on .frame { animation: frame-in .45s cubic-bezier(.2, .9, .3, 1.3); }
-  @keyframes frame-in { 0% { scale: 1.25; opacity: 0; } }
-  .panel {
-    width: clamp(260px, 24vw, 360px); padding: 20px 22px 22px; border-radius: var(--radius);
-    background: var(--paper); color: var(--ink-dark); box-shadow: 0 0 0 2px var(--river-ink);
-  }
-  .found.on .panel { animation: panel-in .5s cubic-bezier(.2, .9, .3, 1.2) .08s backwards; }
-  @keyframes panel-in { 0% { opacity: 0; translate: 0 14px; } }
-  .meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 8px; }
-  .tag { padding: 3px 10px; border-radius: 99px; background: var(--bubble-hl); color: var(--paper); font: 600 .78rem var(--font); }
-  .found .kind { font: 500 .72rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: color-mix(in srgb, var(--ink-dark) 60%, transparent); }
-  .found .name { margin: 0 0 2px; font: 600 clamp(1.5rem, 2.2vw, 2rem)/1.05 var(--display); }
-  .latin { margin: 0 0 8px; font: italic 400 .82rem var(--font); color: color-mix(in srgb, var(--ink-dark) 60%, transparent); }
-  .latin:empty { display: none; }
-  .found .size { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin: 0 0 10px; font: 600 .9rem var(--mono); }
-  .found .size:empty { display: none; }
-  .text { overflow-wrap: break-word; }
-  .found .text { margin: 0 0 16px; font-size: .98rem; line-height: 1.45; }
-  .keep { padding: 10px 18px; background: var(--ink-dark); color: var(--paper); }
+  .tag { padding: 5px 14px; border: 0; border-radius: 99px; background: var(--bubble-hl); color: var(--paper); font: 700 .9rem/1 var(--font); letter-spacing: .02em; }
+  .tag:empty { display: none; }
+  .tag:global(.again) { background: var(--river-ink); }
+  .sz:empty { display: none; }
+  .sz { padding: 6px 14px; border-radius: 99px; background: var(--paper); color: var(--ink-dark); box-shadow: 0 0 0 2px var(--river-ink); font: 600 1rem/1 var(--mono); }
   /* la corona de los récords (como en Monster Hunter): de oro, gigante; de plata, en miniatura */
   :global(.crown) { display: inline-flex; align-items: center; gap: 4px; vertical-align: -1px; }
   :global(.crown svg), .slot .cr { width: 14px; height: 10px; fill: var(--river-sun); filter: drop-shadow(1px 1px 0 var(--river-ink)); }
   :global(.crown.small svg), .slot[data-crown='small'] .cr { fill: var(--river-silver); }
-  .found :global(.crown) { padding: 2px 8px 2px 6px; border-radius: 99px; background: var(--ink-dark); color: var(--paper); font: 600 .72rem var(--font); }
+  .sz :global(.crown) { padding: 3px 9px 3px 7px; border-radius: 99px; background: var(--ink-dark); color: var(--paper); font: 600 .78rem var(--font); }
 
-  /* ── El bestiario: un librito de tapas de madera, dos páginas de pergamino ── */
+  /* ── La pecera: blanca (como todo el laguito), con su filete de tinta y la sombra de puntos. A un lado, la pecera y
+        las casillas; al otro, la ficha ── */
   .journal {
-    width: min(1080px, calc(100vw - 48px)); height: min(680px, calc(100svh - 40px)); max-width: none; max-height: none;
+    width: min(1140px, calc(100vw - 48px)); height: min(720px, calc(100svh - 40px)); max-width: none; max-height: none;
     padding: 0; margin: auto; border: 0; background: none; color: var(--ink-dark); overflow: visible;
   }
-  .journal::backdrop { background: color-mix(in srgb, var(--river-dark) 78%, transparent); }
-  .tome {
-    --hair: color-mix(in srgb, var(--ink-dark) 18%, transparent);
-    --soft: color-mix(in srgb, var(--ink-dark) 64%, transparent);
-    --hl: color-mix(in srgb, var(--bubble-hl) 82%, var(--ink-dark)); /* que se lea sobre el pergamino */
-    --edge: color-mix(in srgb, var(--river-wood) 55%, transparent);
-    position: relative; height: 100%; display: grid; grid-template-columns: 1fr 1fr; padding: 10px;
-    border-radius: 14px; background: var(--river-wood); box-shadow: 0 0 0 2px var(--river-dark), 8px 8px 0 var(--river-dark);
-    perspective: 2200px;
+  .journal::backdrop { background: color-mix(in srgb, var(--river-dark) 62%, transparent); }
+  .pane {
+    --hair: color-mix(in srgb, var(--ink-dark) 16%, transparent);
+    --soft: color-mix(in srgb, var(--ink-dark) 62%, transparent);
+    --hl: var(--bubble-hl);
+    position: relative; height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) clamp(300px, 31%, 370px);
+    border-radius: 20px; background: var(--paper); box-shadow: 0 0 0 2px var(--river-ink);
   }
-  /* el lomo, en medio */
-  .tome::after { content: ''; position: absolute; left: 50%; top: 10px; bottom: 10px; width: 2px; translate: -1px 0; background: var(--edge); pointer-events: none; }
-  .pg { position: relative; min-height: 0; min-width: 0; display: flex; flex-direction: column; background: var(--river-parch); }
-  .left { padding: 22px 26px 14px; border-radius: 8px 3px 3px 8px; box-shadow: inset -24px 0 22px -20px var(--edge); }
-  .right { padding: 14px 26px 18px; border-radius: 3px 8px 8px 3px; box-shadow: inset 24px 0 22px -20px var(--edge); }
-
-  .head { display: flex; align-items: baseline; gap: 12px; padding-bottom: 10px; margin-bottom: 14px; border-bottom: 2px dashed var(--hair); }
-  .head h2 { margin: 0; font: 600 clamp(1.4rem, 2.1vw, 2rem)/1 var(--display); }
-  .have { font: 500 .9rem var(--mono); color: var(--soft); }
-  .left h3 { margin: 0 0 8px; font: 500 .72rem var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--soft); }
-  /* las casillas: 5 por fila (THUMB.wide puntos de 2 px: nunca a medias) */
-  .slots { display: grid; grid-template-columns: repeat(5, var(--tile)); gap: 10px; margin-bottom: 18px; --tile: 88px; }
+  /* la sombra de puntos (un tablero de 2 px, desplazado; como .dots-shadow, pero sin filtro: dentro hay lienzos que se mueven) */
+  .pane::before {
+    content: ''; position: absolute; inset: 0; z-index: -1; translate: 10px 10px; border-radius: 20px; pointer-events: none;
+    background: repeating-conic-gradient(var(--river-ink) 0 25%, transparent 0 50%) 0 0 / 4px 4px;
+  }
+  .side { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 20px 22px 18px; }
+  .head { display: flex; align-items: baseline; gap: 12px; margin: 0 0 12px; }
+  .head h2 { margin: 0; font: 700 clamp(1.5rem, 2.2vw, 2.1rem)/1 var(--display); letter-spacing: -.02em; }
+  .have { font: 600 .95rem var(--mono); color: var(--soft); }
+  /* el acuario: el lienzo llena su caja en puntos enteros (tank.ts); el cristal, un filete de tinta */
+  .tank { position: relative; flex: 1 1 auto; min-height: 0; border-radius: 12px; overflow: hidden; background: var(--river-shallow); box-shadow: 0 0 0 2px var(--river-ink); }
+  .tank canvas { position: absolute; left: 0; top: 0; display: block; image-rendering: pixelated; }
+  .tip {
+    position: absolute; left: 0; top: 0; z-index: 2; translate: -50% -100%; padding: 5px 12px; border-radius: 99px; pointer-events: none;
+    background: var(--paper); box-shadow: 0 0 0 2px var(--river-ink); font: 600 .9rem/1 var(--display); white-space: nowrap;
+    opacity: 0; transition: opacity .12s ease;
+  }
+  .tip:global(.on) { opacity: 1; }
+  .empty {
+    position: absolute; left: 50%; top: 42%; translate: -50% -50%; margin: 0; padding: 10px 18px; border-radius: 99px;
+    background: var(--paper); box-shadow: 0 0 0 2px var(--river-ink); font: 600 1.05rem var(--display); white-space: nowrap;
+  }
+  .empty[hidden] { display: none; }
+  .pick { margin: 10px 0 8px; font: 500 .8rem var(--font); color: var(--soft); }
+  /* las casillas: 10 por fila (los dibujos, en puntos enteros: 24 de 2 px) */
+  .slots { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; }
   .slot {
-    position: relative; width: var(--tile); height: var(--tile); padding: 0; border: 0; border-radius: 6px; overflow: hidden;
-    background: var(--river-parch2); color: inherit; cursor: pointer;
-    box-shadow: 0 0 0 2px var(--river-wood); transition: translate .15s ease, box-shadow .15s ease;
+    position: relative; aspect-ratio: 1; max-height: 56px; padding: 0; border: 0; border-radius: 8px; overflow: hidden;
+    display: grid; place-items: center; background: color-mix(in srgb, var(--river-shallow) 22%, var(--paper)); color: inherit; cursor: pointer;
+    box-shadow: inset 0 0 0 2px var(--hair); transition: translate .15s ease, box-shadow .15s ease;
   }
-  .slot img { display: block; width: var(--tile); height: var(--tile); image-rendering: pixelated; }
+  .slot[data-kind='treasure'] { background: color-mix(in srgb, var(--river-parch) 55%, var(--paper)); }
+  .slot img { display: block; width: 48px; height: 48px; image-rendering: pixelated; }
   .slot img:not([src]) { visibility: hidden; }
-  .slot:not(.got) img { opacity: .55; }
+  .slot:not(.got) img { opacity: .5; }
   .slot:hover { translate: 0 -2px; }
-  .slot.sel { box-shadow: 0 0 0 2px var(--river-wood), 0 0 0 5px var(--hl); }
-  .slot:focus-visible { outline: 3px solid var(--hl); outline-offset: 5px; }
-  /* el número de la ficha (abajo a la izquierda) y la corona, si tienes un récord (arriba a la derecha) */
-  .slot .no { position: absolute; left: 4px; bottom: 3px; font: 600 .62rem/1 var(--mono); color: color-mix(in srgb, var(--ink-dark) 55%, transparent); }
-  .slot .cr { position: absolute; right: 5px; top: 5px; display: none; }
+  .slot.sel { box-shadow: inset 0 0 0 2px var(--river-ink), 0 0 0 3px var(--hl); }
+  .slot:focus-visible { outline: 3px solid var(--hl); outline-offset: 3px; }
+  /* el número (abajo a la izquierda) y la corona, si tienes un récord (arriba a la derecha) */
+  .slot .no { position: absolute; left: 4px; bottom: 3px; font: 600 .58rem/1 var(--mono); color: var(--soft); }
+  .slot .cr { position: absolute; right: 4px; top: 4px; display: none; }
   .slot[data-crown] .cr { display: block; }
   .slot .nm { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* solo para lectores de pantalla */
-  .secret { display: grid; place-items: center; background: var(--river-dark); }
-  .secret .star { font-size: 1.9rem; line-height: 1; color: color-mix(in srgb, var(--paper) 30%, transparent); }
-  .secret.got .star { color: var(--accent); animation: star 2.4s ease-in-out infinite; }
+  .slot.secret { background: var(--river-dark); }
+  .slot.secret .star { font-size: 1.5rem; line-height: 1; color: color-mix(in srgb, var(--paper) 30%, transparent); }
+  .slot.secret.got .star { color: var(--river-sun); animation: star 2.4s ease-in-out infinite; }
   @keyframes star { 50% { scale: 1.2; rotate: 12deg; } }
-  .reset { margin-top: auto; align-self: flex-start; padding: 6px 0; border: 0; background: none; color: var(--soft); font: 500 .82rem var(--font); cursor: pointer; transition: color .2s; }
-  .reset:hover { color: var(--ink-dark); }
-  .reset.sure { color: var(--ink-dark); font-weight: 700; }
 
-  /* la página de la derecha: la ficha. Arriba, su número y las flechas para pasar de una a otra */
-  .flip { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 8px; }
+  /* la ficha: arriba, su número y las flechas para pasar de una a otra */
+  .card { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 16px 22px 14px; border-left: 2px dashed var(--hair); }
+  .flip { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 46px 6px 0; }
   .flip .no { font: 600 .95rem var(--mono); letter-spacing: .06em; color: var(--soft); }
   .arrow {
     display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
-    background: var(--river-parch2); color: var(--ink-dark); font: 500 1.4rem/1 var(--font);
-    box-shadow: 0 0 0 2px var(--river-wood); transition: translate .15s ease;
+    background: var(--paper); color: var(--ink-dark); font: 500 1.4rem/1 var(--font);
+    box-shadow: 0 0 0 2px var(--river-ink); transition: translate .15s ease;
   }
   .arrow:hover { translate: 0 -2px; }
   .arrow:focus-visible { outline: 3px solid var(--hl); outline-offset: 3px; }
-  /* al pasar de ficha, la página se mueve un poco hacia el lado al que vas */
-  .right:global(.turn) .view, .right:global(.turn) .info { animation: turn .32s cubic-bezier(.2, .8, .3, 1); }
-  .right:global(.turn-back) .view, .right:global(.turn-back) .info { animation: turn-back .32s cubic-bezier(.2, .8, .3, 1); }
+  /* al pasar de ficha, se mueve un poco hacia el lado al que vas */
+  .card:global(.turn) .view, .card:global(.turn) .info { animation: turn .32s cubic-bezier(.2, .8, .3, 1); }
+  .card:global(.turn-back) .view, .card:global(.turn-back) .info { animation: turn-back .32s cubic-bezier(.2, .8, .3, 1); }
   @keyframes turn { 0% { opacity: 0; translate: 22px 0; } }
   @keyframes turn-back { 0% { opacity: 0; translate: -22px 0; } }
-  /* lo elegido en 3D (con esquinas, como el visor de lo nuevo) y lo que cuenta */
-  .view { position: relative; flex: 1 1 auto; min-height: 0; margin-bottom: 12px; border-radius: 6px; background: radial-gradient(closest-side, color-mix(in srgb, var(--paper) 60%, transparent), transparent); }
-  .view::after { content: ''; position: absolute; inset: 0; --c: var(--river-wood); pointer-events: none; }
-  .view canvas { position: absolute; left: 0; top: 0; display: block; image-rendering: pixelated; cursor: grab; touch-action: none; }
-  .view canvas:global(.dragging) { cursor: grabbing; }
-  .spin { position: absolute; left: 50%; bottom: 8px; translate: -50% 0; font: 500 .72rem var(--mono); letter-spacing: .04em; color: var(--soft); white-space: nowrap; pointer-events: none; }
+  /* lo elegido: el pez en 2D (coleteando) o el tesoro en 3D (se gira arrastrando), sobre un resplandor suave */
+  .view {
+    position: relative; flex: 1 1 auto; min-height: 120px; margin-bottom: 10px; display: grid; place-items: center;
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--river-sun) 26%, transparent), transparent);
+  }
+  .view .art { display: none; image-rendering: pixelated; }
+  .view .three { position: absolute; left: 0; top: 0; display: block; image-rendering: pixelated; cursor: grab; touch-action: none; }
+  .view .three:global(.dragging) { cursor: grabbing; }
+  .card:global(.fishy) .art { display: block; }
+  .card:global(.fishy) .three, .card:global(.fishy) .spin, .card:global(.secret) .three, .card:global(.secret) .spin { visibility: hidden; }
+  .spin { position: absolute; left: 50%; bottom: 2px; translate: -50% 0; font: 500 .72rem var(--mono); letter-spacing: .04em; color: var(--soft); white-space: nowrap; pointer-events: none; }
   .spin span { display: inline-block; font-size: .9rem; }
-  .right.secret canvas, .right.secret .spin { visibility: hidden; }
-  .right:not(.got) canvas { opacity: .78; } /* lo que aún no tienes: su silueta, algo más suave */
-  .right.secret .view::before { content: '?'; position: absolute; inset: 0; display: grid; place-items: center; font: 600 5rem/1 var(--display); color: var(--soft); }
-  .right.secret.got .view::before { content: '★'; color: var(--hl); }
+  .card:not(:global(.got)) .three { opacity: .78; } /* lo que aún no tienes: su silueta, algo más suave */
+  .card:global(.secret) .view::before { content: '?'; position: absolute; inset: 0; display: grid; place-items: center; font: 600 5rem/1 var(--display); color: var(--soft); }
+  .card:global(.secret.got) .view::before { content: '★'; color: var(--river-sun); }
   .info { flex: none; }
   .tags { display: flex; gap: 8px; margin: 0 0 8px; min-height: 18px; }
   .tags span { padding: 4px 10px; border-radius: 99px; font: 600 .68rem/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
   .tags span:empty { display: none; }
-  .tags .kind { background: var(--river-wood); color: var(--river-parch); }
+  .tags .kind { background: var(--river-ink); color: var(--paper); }
   .tags .lv { background: var(--accent); color: var(--ink-dark); }
   .tags .lv[data-l='easy'] { background: var(--river-zone); }
   .tags .lv[data-l='hard'] { background: var(--river-float); color: var(--paper); }
   .tags .lv :global(span) { padding: 0; letter-spacing: 0; }
-  .info .name { margin: 0 0 2px; font: 600 clamp(1.4rem, 2vw, 1.9rem)/1.05 var(--display); }
-  /* los datos de la ficha: en una fila, con su etiqueta encima */
-  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 8px 0 10px; padding: 8px 0; border-block: 2px dashed var(--hair); }
+  .info .name { margin: 0 0 2px; font: 700 clamp(1.4rem, 2vw, 1.9rem)/1.05 var(--display); letter-spacing: -.01em; }
+  .latin { margin: 0 0 6px; font: italic 400 .82rem var(--font); color: var(--soft); }
+  .latin:empty { display: none; }
+  /* los datos de la ficha: dos por fila, con su etiqueta encima */
+  .stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; margin: 6px 0 10px; padding: 8px 0; border-block: 2px dashed var(--hair); }
   .stats div[hidden] { display: none; }
   .stats dt { margin: 0 0 3px; font: 500 .64rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--soft); }
   .stats dd { margin: 0; font: 600 .85rem/1.3 var(--font); }
   .stats :global(.rec) { display: block; white-space: nowrap; }
-  .right.secret .stats, .right.secret .tags { display: none; }
-  .info .text { margin: 0; font-size: .96rem; line-height: 1.45; min-height: 4.35em; }
+  .card:global(.secret) .stats, .card:global(.secret) .tags { display: none; }
+  .text { margin: 0; overflow-wrap: break-word; }
+  .info .text { font-size: .94rem; line-height: 1.45; min-height: 4.35em; }
   .info .text :global(.of) { font: 500 .8rem var(--mono); color: var(--soft); }
-  .right :global(em) { font-style: normal; color: var(--hl); font-weight: 600; }
+  .card :global(em) { font-style: normal; color: var(--hl); font-weight: 600; }
+  .reset { margin-top: 8px; align-self: flex-start; padding: 4px 0; border: 0; background: none; color: var(--soft); font: 500 .8rem var(--font); cursor: pointer; transition: color .2s; }
+  .reset:hover { color: var(--ink-dark); }
+  .reset:global(.sure) { color: var(--ink-dark); font-weight: 700; }
 
-  /* la tapa (solo mientras se abre) y el botón de cerrar */
-  .flap {
-    position: absolute; top: 0; bottom: 0; left: 50%; right: 0; z-index: 5; display: grid; place-items: center;
-    border-radius: 3px 14px 14px 3px; background: var(--river-wood); box-shadow: inset 0 0 0 2px var(--river-dark), inset 0 0 0 12px var(--river-wood), inset 0 0 0 14px var(--edge);
-    transform-origin: left center; backface-visibility: hidden; visibility: hidden; pointer-events: none;
-  }
-  .flap svg { width: 30%; fill: var(--river-parch); opacity: .85; }
-  .journal:global(.opening) .flap { visibility: visible; animation: flap .85s cubic-bezier(.55, 0, .3, 1) forwards; }
-  @keyframes flap { to { transform: rotateY(-180deg); } }
-  .journal:global(.opening) .tome { animation: tome-in .4s cubic-bezier(.2, .9, .3, 1.15); }
-  @keyframes tome-in { 0% { opacity: 0; translate: 0 26px; scale: .96; } }
-  .journal:global(.opening) .left { animation: page-in .85s ease backwards; }
-  @keyframes page-in { 0%, 45% { opacity: 0; } }
+  /* al abrirla, un saltito; el botón de cerrar */
+  .journal:global(.opening) .pane { animation: tank-in .45s cubic-bezier(.2, .9, .3, 1.25); }
+  @keyframes tank-in { 0% { opacity: 0; translate: 0 30px; scale: .94; } }
   .shut { position: absolute; top: -14px; right: -14px; z-index: 6; margin: 0; }
   .close {
     display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
     background: var(--paper); color: var(--ink-dark); font: 400 1.6rem/1 var(--font);
-    box-shadow: 0 0 0 2px var(--river-dark), 3px 3px 0 var(--river-dark); transition: translate .15s ease;
+    box-shadow: 0 0 0 2px var(--river-ink), 3px 3px 0 var(--river-ink); transition: translate .15s ease;
   }
   .close:hover { translate: 0 -2px; }
   .close:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 
-  /* calma: sin rebotes, sacudidas ni la tapa girando; solo fundidos */
-  :global(.calm) .book.bump, :global(.calm) .tally.bump, :global(.calm) .found.on .frame, :global(.calm) .found.on .panel,
-  :global(.calm) .bang.on span, :global(.calm) .secret.got .star, :global(.calm) .journal .left { animation: none; }
+  /* calma: sin rebotes ni saltitos; solo fundidos */
+  :global(.calm) .book.bump, :global(.calm) .tally.bump, :global(.calm) .bang.on span, :global(.calm) .slot.secret.got .star { animation: none; }
   :global(.calm) .slot:hover, :global(.calm) .close:hover, :global(.calm) .arrow:hover { translate: none; }
   :global(.calm) .say, :global(.calm) .say.on, :global(.calm) .say.out { translate: -50% 0; scale: 1; transition: opacity .25s ease; }
-  :global(.calm) .journal .flap { display: none; }
-  :global(.calm) .journal:global(.opening) .tome { animation: fade-in .3s ease; }
-  :global(.calm) .right:global(.turn) .view, :global(.calm) .right:global(.turn) .info,
-  :global(.calm) .right:global(.turn-back) .view, :global(.calm) .right:global(.turn-back) .info { animation: fade-in .25s ease; }
+  :global(.calm) .ttl, :global(.calm) .sz, :global(.calm) .catch:global(.on) .ttl, :global(.calm) .catch:global(.on) .sz { scale: 1; transition: opacity .3s ease; }
+  :global(.calm) .journal:global(.opening) .pane { animation: fade-in .3s ease; }
+  :global(.calm) .card:global(.turn) .view, :global(.calm) .card:global(.turn) .info,
+  :global(.calm) .card:global(.turn-back) .view, :global(.calm) .card:global(.turn-back) .info { animation: fade-in .25s ease; }
   @keyframes fade-in { 0% { opacity: 0; } }
   :global(.calm) .toast.go { animation: toast-calm 1.3s ease-out; }
   @keyframes toast-calm { 0%, 100% { opacity: 0; } 18%, 78% { opacity: 1; } }
@@ -399,36 +384,37 @@ const CROWN = 'M0 0h1v5H0zM1 1h1v4H1zM2 2h1v3H2zM3 0h1v5H3zM4 2h1v3H4zM5 1h1v4H5
     .tally .ico { width: 18px; height: 10px; }
     /* el bocadillo: encima del botón de sonido, casi de lado a lado */
     .say { bottom: 64px; max-width: calc(100% - 24px); padding: 11px 16px; font-size: 1rem; }
-    /* lo nuevo: arriba (volver y el contador se apartan), el marco encima del papel */
-    .found { --fr: min(40vw, 20svh); left: 50%; top: calc(var(--pad) + 1vh); translate: -50% 0; flex-direction: column; gap: 10px; width: calc(100% - 2 * var(--pad)); }
-    .panel { width: 100%; max-width: 380px; padding: 16px 18px 18px; }
-    .found .text { font-size: .93rem; margin-bottom: 12px; }
-    .river.revealing .body, .river.revealing .tally { opacity: 0; transition: opacity .3s ease; }
-    /* el bestiario: casi toda la pantalla, una sola columna (la ficha arriba, las casillas abajo), puntos de 1 px */
+    .nm { padding: 8px 18px 10px; font-size: 1.65rem; }
+    .tag { font-size: .8rem; }
+    .sz { font-size: .9rem; }
+    /* la pecera: casi toda la pantalla, en una columna (la pecera y las casillas arriba; la ficha, debajo), puntos de 1 px */
     .journal { width: calc(100vw - 12px); height: calc(100svh - 12px); }
-    .tome { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; padding: 6px; box-shadow: 0 0 0 2px var(--river-dark); }
-    .tome::after { display: none; }
-    .right { order: -1; padding: 10px 12px 8px; border-radius: 8px 8px 3px 3px; box-shadow: none; }
-    .left { padding: 10px 12px 6px; border-radius: 3px 3px 8px 8px; box-shadow: inset 0 14px 14px -14px var(--edge); }
-    .head { margin-bottom: 8px; padding-bottom: 6px; }
-    .head h2 { font-size: 1.2rem; }
-    .left h3 { margin-bottom: 5px; font-size: .66rem; }
-    .slots { --tile: 48px; grid-template-columns: repeat(6, var(--tile)); justify-content: space-between; gap: 7px 0; margin-bottom: 10px; }
-    .slot .no { left: 3px; bottom: 2px; font-size: .55rem; }
-    .slot .cr { right: 3px; top: 3px; width: 10px; height: 7px; }
-    .secret .star { font-size: 1.4rem; }
-    .flip { margin-right: 46px; margin-bottom: 4px; } /* la cruz de cerrar, arriba a la derecha */
+    .pane { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); border-radius: 16px; overflow: auto; }
+    .pane::before { translate: 6px 6px; border-radius: 16px; }
+    .side { padding: 12px 12px 8px; }
+    .head { margin: 0 46px 8px 0; }
+    .head h2 { font-size: 1.3rem; }
+    .tank { flex: none; height: 27svh; border-radius: 10px; }
+    .pick { margin: 6px 0 6px; font-size: .72rem; }
+    .slots { gap: 3px; }
+    .slot { border-radius: 6px; }
+    .slot img { width: 28px; height: 28px; }
+    .slot .no { left: 2px; bottom: 1px; font-size: .48rem; }
+    .slot .cr { right: 2px; top: 2px; width: 9px; height: 6px; }
+    .slot.secret .star { font-size: 1.05rem; }
+    .card { padding: 6px 12px 8px; border-left: 0; border-top: 2px dashed var(--hair); }
+    .flip { margin: 0 0 2px; }
     .arrow { width: 30px; height: 30px; font-size: 1.2rem; }
-    .view { margin-bottom: 6px; }
-    .right.secret .view::before { font-size: 3.6rem; }
+    .view { min-height: 80px; margin-bottom: 4px; }
+    .card:global(.secret) .view::before { font-size: 3.2rem; }
     .tags { margin-bottom: 4px; }
     .info .name { font-size: 1.3rem; }
-    .stats { gap: 6px; margin: 4px 0 6px; padding: 5px 0; }
-    .stats dt { font-size: .56rem; letter-spacing: .04em; }
-    .stats dd { font-size: .76rem; }
-    .info .text { font-size: .88rem; line-height: 1.38; min-height: 0; }
-    .flap { left: 0; border-radius: 14px; }
-    .shut { top: 12px; right: 12px; }
+    .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 4px 0 6px; padding: 5px 0; }
+    .stats dt { font-size: .55rem; letter-spacing: .04em; }
+    .stats dd { font-size: .74rem; }
+    .info .text { font-size: .86rem; line-height: 1.38; min-height: 0; }
+    .reset { margin-top: 4px; }
+    .shut { top: 8px; right: 8px; }
     .close { width: 38px; height: 38px; font-size: 1.4rem; }
   }
 </style>
@@ -442,13 +428,13 @@ const CROWN = 'M0 0h1v5H0zM1 1h1v4H1zM2 2h1v3H2zM3 0h1v5H3zM4 2h1v3H4zM5 1h1v4H5
   import { calm } from '../lib/motion';
   import { sfx } from '../lib/sound';
   import { load, persist, have, caught, note, fresh, crownOf, TOTAL, CROWN_SVG, journal, type JournalTexts } from './river/journal';
-  import { CATCHES, toCm, type CatchId } from './river/catalog';
+  import { toCm, type CatchId } from './river/catalog';
   import type { LineKey } from './river/river';
 
   type Texts = {
     lines: Record<LineKey | 'hello' | 'complete', string>;
     catches: Record<CatchId, { name: string; text: string; say: string }>;
-    kinds: { fish: string; treasure: string }; record: string; crowns: { big: string; small: string }; cm: string;
+    kinds: { fish: string; treasure: string }; record: string; crowns: { big: string; small: string }; cm: string; isNew: string;
     journal: JournalTexts;
   };
   const stage = document.querySelector<HTMLElement>('.stage.river');
@@ -458,9 +444,8 @@ const CROWN = 'M0 0h1v5H0zM1 1h1v4H1zM2 2h1v3H2zM3 0h1v5H3zM4 2h1v3H4zM5 1h1v4H5
     const T = JSON.parse(stage.dataset.texts ?? '{}') as Texts;
     const root = document.documentElement;
     const reduced = calm();
-    // llegando del contacto (el corcho), el agua que tapa la pantalla se deshace en puntos
+    // llegando del contacto (el corcho), el agua que tapa la pantalla baja y se queda en el laguito (más abajo: arrive)
     const dived = root.dataset.water === 'dive';
-    if (dived) import('../scripts/dive').then(({ arrive }) => arrive());
     // volver al portfolio: en el contacto, el agua baja (dive.ts → drain)
     stage.querySelector('[data-surface]')?.addEventListener('click', () => { try { sessionStorage.setItem('alex-water', 'surface'); } catch { /* sin almacenamiento */ } });
     // mantener pulsado en el móvil no abre el menú del navegador
@@ -512,10 +497,10 @@ const CROWN = 'M0 0h1v5H0zM1 1h1v4H1zM2 2h1v3H2zM3 0h1v5H3zM4 2h1v3H4zM5 1h1v4H5
       else show();
     };
 
-    // ── Lo pescado (en este navegador), el contador y el botón del bestiario ──
+    // ── Lo pescado (en este navegador), el contador y el botón de la pecera ──
     let save = load();
     let last: CatchId | null = null, party = false;
-    // lo último que ha salido del agua (para la pastilla de cuando llega al bestiario): lo que mide y si es un récord
+    // lo último que ha salido del agua (para la pastilla de cuando llega a la pecera): lo que mide y si es un récord
     let landed: { size: number; record: boolean } | null = null;
     const book = stage.querySelector<HTMLButtonElement>('[data-book]')!;
     const count = book.querySelector('[data-count]')!;
@@ -536,49 +521,41 @@ const CROWN = 'M0 0h1v5H0zM1 1h1v4H1zM2 2h1v3H2zM3 0h1v5H3zM4 2h1v3H4zM5 1h1v4H5
     });
     const cmOf = (id: CatchId, size: number) => { const v = toCm(id, size); return v === null ? '' : T.cm.replace('{n}', String(v)); };
 
-    // ── La ficha de lo nuevo ──
-    const found = stage.querySelector<HTMLElement>('[data-found]')!;
-    const frame = found.querySelector<HTMLElement>('.frame')!;
-    const keep = found.querySelector<HTMLButtonElement>('[data-keep]')!;
-    const fill = (id: CatchId, size: number) => {
-      const def = CATCHES[id];
-      found.querySelector('[data-kind]')!.textContent = T.kinds[def.kind];
-      found.querySelector('[data-name]')!.textContent = T.catches[id].name;
-      found.querySelector('[data-latin]')!.textContent = def.latin ?? '';
-      found.querySelector('[data-text]')!.textContent = T.catches[id].text;
-      // lo que mide (los peces) y, si es de récord, su corona
+    // ── El cartel de lo que sacas (en medio de la pantalla): el nombre, si es nuevo o un récord, y lo que mide ──
+    const card = stage.querySelector<HTMLElement>('[data-catch]')!;
+    const cardSr = stage.querySelector<HTMLElement>('[data-catch-sr]')!;
+    const fillCard = (id: CatchId, size: number, isNew: boolean, record: boolean) => {
       const c = crownOf(size), cm = cmOf(id, size);
-      found.querySelector('[data-size]')!.innerHTML = cm ? `<span>${cm}</span>${c ? `<span class="crown ${c}">${CROWN_SVG}${T.crowns[c]}</span>` : ''}` : '';
+      const tag = card.querySelector<HTMLElement>('[data-ctag]')!;
+      tag.textContent = isNew ? T.isNew : record ? T.record : '';
+      tag.classList.toggle('again', !isNew);
+      card.querySelector('[data-cname]')!.textContent = T.catches[id].name;
+      card.querySelector('[data-csize]')!.innerHTML = cm ? `<span>${cm}</span>${c ? `<span class="crown ${c}">${CROWN_SVG}${T.crowns[c]}</span>` : ''}` : '';
+      cardSr.textContent = [tag.textContent, T.catches[id].name, cm, c ? T.crowns[c] : ''].filter(Boolean).join(' · ');
     };
-    const hideFound = () => { found.classList.remove('on'); stage.classList.remove('revealing'); };
 
     // el saludo, cuando ya se ve el laguito (llegando del contacto, cuando el agua se ha ido)
-    window.setTimeout(() => say(T.lines.hello, true), dived ? 1100 : 700);
+    window.setTimeout(() => say(T.lines.hello, true), dived ? 1700 : 700);
 
-    let river: { dismiss(): void; showing(): boolean; hold(on: boolean): void; block(sec: number): void; cheer(): void } | null = null;
+    let river: { dismiss(): void; showing(): boolean; hold(on: boolean): void; block(sec: number): void; cheer(): void; pond(): { cx: number; cy: number; rx: number; ry: number } } | null = null;
+    if (dived) import('../scripts/dive').then(({ arrive }) => arrive(() => river?.pond() ?? null));
     import('./river/river').then(({ startRiver }) => {
       try {
         river = startRiver({
-          canvas, reduced, delay: dived ? 0.9 : 0.5,
+          canvas, reduced, delay: dived ? 1.5 : 0.5,
+          handCanvas: stage.querySelector<HTMLCanvasElement>('canvas.hand-layer')!,
+          card, art: card.querySelector<HTMLCanvasElement>('[data-art]')!,
           got: () => save.got,
           line: (k) => say(T.lines[k]),
-          onCatch: (id, size) => { // se apunta ya (aunque te vayas antes de que llegue al bestiario)
+          onCatch: (id, size) => { // se apunta ya (aunque te vayas antes de que llegue a la pecera)
             const { isNew, record } = note(save, id, size);
             persist(save);
             landed = { size, record };
-            if (isNew) fill(id, size);
+            fillCard(id, size, isNew, record);
             return isNew;
           },
-          showAt: () => {
-            const b = frame.getBoundingClientRect();
-            return b.width ? { x: b.left + b.width / 2, y: b.top + b.height / 2, size: b.width * 0.8 } : null;
-          },
-          onReveal: (id) => {
-            found.classList.add('on'); stage.classList.add('revealing');
-            say(T.catches[id].say);
-            keep.focus({ preventScroll: true });
-          },
-          onDismiss: hideFound,
+          // lo nuevo: su frase en el bocadillo
+          onShow: (id, isNew) => { if (isNew) say(T.catches[id].say); },
           onStored: (id, isNew) => {
             last = id;
             showCount();
@@ -590,7 +567,7 @@ const CROWN = 'M0 0h1v5H0zM1 1h1v4H1zM2 2h1v3H2zM3 0h1v5H3zM4 2h1v3H4zM5 1h1v4H5
             restart(toastEl, 'go');
             landed = null;
             if (dialog.open) J.render();
-            // ¡todo! El dato secreto: lo dice, se abre el bestiario por ahí y, al cerrarlo, la mano lo celebra
+            // ¡todo! El dato secreto: lo dice, se abre la pecera por ahí y, al cerrarla, la mano lo celebra
             if (isNew && have(save.got) === TOTAL && !save.done) {
               save.done = true; persist(save);
               sfx.reward();
@@ -602,19 +579,18 @@ const CROWN = 'M0 0h1v5H0zM1 1h1v4H1zM2 2h1v3H2zM3 0h1v5H3zM4 2h1v3H4zM5 1h1v4H5
           book: () => book.getBoundingClientRect(),
           bang: stage.querySelector<HTMLElement>('.bang')!,
         });
-        // las miniaturas del bestiario, cuando no haya nada que hacer (así se abre al momento)
+        // la pecera y sus dibujos, cuando no haya nada que hacer (así se abre al momento)
         window.setTimeout(() => { if ('requestIdleCallback' in window) requestIdleCallback(() => J.preload(), { timeout: 3000 }); else J.preload(); }, 3500);
-      } catch { /* sin WebGL: el fondo blanco, sin juego (el bestiario sí se puede mirar) */ }
+      } catch { /* sin WebGL: el fondo blanco, sin juego (la pecera sí se puede mirar) */ }
     });
 
-    keep.addEventListener('click', () => river?.dismiss());
     addEventListener('keydown', (e) => { if (e.key === 'Escape' && river?.showing() && !dialog.open) river.dismiss(); });
-    // con el bestiario abierto, el laguito espera (que no pique nada mientras lees)
+    // con la pecera abierta, el laguito espera (que no pique nada mientras miras)
     function openBook(id?: CatchId | 'secret') { river?.hold(true); J.open(id); }
     book.addEventListener('click', () => openBook(last ?? undefined));
     dialog.addEventListener('close', () => {
       river?.hold(false);
-      // al completarlo, la mano lo celebra (mientras, los clics en el agua no hacen nada)
+      // al completarla, la mano lo celebra (mientras, los clics en el agua no hacen nada)
       if (party) { party = false; river?.block(1.6); window.setTimeout(() => river?.cheer(), 300); }
     });
   }

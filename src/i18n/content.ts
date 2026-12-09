@@ -60,29 +60,30 @@ export type StopKind = 'study' | 'work' | 'next';
 type Stop = { name: string; role: string; kind: StopKind };
 
 /** El laguito (/{idioma}/lago/, la zona personal; se llega con el corcho escondido del contacto): el minijuego de pesca
- *  (la mano de la mascota con su caña) y su bestiario (lo que sacas del agua, que se guarda en este navegador). La
- *  parte personal de Alex: sus videojuegos, animes y animales favoritos y la pesca, contados por lo que va saliendo del
- *  agua.
- *  · book = el botón del bestiario (arriba a la derecha) · bookTitle = su título · counter = el contador de capturas (arriba,
- *    en medio: lo que has sacado del agua, en total) · keep = el botón tras pescar algo nuevo · entry = "Nº" de cada ficha
+ *  (la mano de la mascota con su caña) y su pecera (antes, el bestiario: lo que sacas del agua, que se guarda en este
+ *  navegador). La parte personal de Alex: sus videojuegos, animes y animales favoritos y la pesca, contados por lo que
+ *  va saliendo del agua.
+ *  · book = el botón de la pecera (arriba a la derecha) · bookTitle = su título · counter = el contador de capturas
+ *    (arriba a la izquierda: lo que has sacado del agua, en total) · isNew = en el cartel de lo que sacas, si es nuevo ·
+ *    empty = la pecera, aún vacía · pick = debajo de la pecera: cómo se ve una ficha · entry = "Nº" de cada ficha
  *    · prev / next = pasar de ficha · stats = las etiquetas de los datos de la ficha · homes = por dónde anda cada uno ·
  *    crowns = los récords (gigante / miniatura, como las coronas de Monster Hunter) · record = un récord nuevo · cm = lo
  *    que mide ({n})
  *  · secret = el dato gracioso de Alex que sale al completarlo (PROVISIONAL: falta que Alex lo elija) · hint = la pista
  *    del siluro mientras no lo tienes (solo pica en lo más hondo) · help = para lectores de pantalla (cómo se juega)
  *  · title = el título de la pestaña (en la página no se ve: Alex quitó "Zona personal" y "Conóceme más")
- *  · levels = la dificultad de cada cosa (en el bestiario) · notYet = en el bestiario, lo que aún no has pescado · spin =
- *    el visor 3D del bestiario se puede girar arrastrando
+ *  · levels = la dificultad de cada cosa (en su ficha) · notYet = en su ficha, lo que aún no has pescado · spin = los
+ *    tesoros de la ficha (en 3D) se pueden girar arrastrando
  *  · lines = lo que dice Alex (el bocadillo de abajo): hello = al llegar · wait = tras el primer lanzamiento · early =
  *    clic mientras aún lo mordisqueaba · late = no has hecho clic a tiempo (se ha llevado el cebo) · scared = has movido
  *    el corcho y se ha asustado · spooked = el corcho le ha caído encima · big = se acerca una sombra grande (lo
  *    difícil) · shiny = la pista de los tesoros (brillan en el fondo) · run = ha picado y sale corriendo con el corcho ·
- *    loose = ha corrido tanto que se ha soltado · complete = al completar el bestiario
- *  · catches = una ficha por cada cosa (river/catalog.ts): name, text (su ficha del bestiario) y say (lo que dice Alex
+ *    loose = ha corrido tanto que se ha soltado · complete = al completar la pecera
+ *  · catches = una ficha por cada cosa (river/catalog.ts): name, text (su ficha de la pecera) y say (lo que dice Alex
  *    la primera vez que lo pesca) */
 type River = {
   title: string; back: string; book: string; bookTitle: string; close: string; counter: string;
-  fish: string; treasure: string; kinds: { fish: string; treasure: string }; unknown: string; isNew: string; keep: string;
+  kinds: { fish: string; treasure: string }; unknown: string; isNew: string; empty: string; pick: string;
   levels: Record<Level, string>; notYet: string; spin: string; entry: string; prev: string; next: string;
   stats: { home: string; size: string; record: string; count: string };
   homes: Record<Home, string>; crowns: { big: string; small: string }; record: string; cm: string;
@@ -182,16 +183,15 @@ export const t: Record<Lang, Dict> = {
     river: {
       title: 'Conóceme más',
       back: 'Volver al portfolio',
-      book: 'Bestiario',
-      bookTitle: 'Bestiario del laguito',
+      book: 'Pecera',
+      bookTitle: 'Tu pecera',
       close: 'Cerrar',
       counter: 'Capturas',
-      fish: 'Peces',
-      treasure: 'Tesoros',
       kinds: { fish: 'Pez', treasure: 'Tesoro' },
       unknown: '???',
       isNew: '¡Nuevo!',
-      keep: 'Al bestiario',
+      empty: 'Todavía está vacía: ¡ve a pescar!',
+      pick: 'Haz clic en lo que nada (o en una casilla) para ver su ficha.',
       levels: { easy: 'Fácil', normal: 'Normal', hard: 'Difícil' },
       notYet: 'Todavía no lo has pescado.',
       spin: 'Arrástralo para girarlo',
@@ -203,12 +203,12 @@ export const t: Record<Lang, Dict> = {
       crowns: { big: 'Gigante', small: 'Miniatura' },
       record: '¡Récord!',
       cm: '{n} cm',
-      reset: 'Borrar el bestiario',
+      reset: 'Vaciar la pecera',
       resetSure: '¿Seguro? Pulsa otra vez',
       secretTitle: 'Dato secreto',
-      secretLocked: 'Pesca todo lo del bestiario para descubrirlo.',
+      secretLocked: 'Llena la pecera para descubrirlo.',
       secret: 'Todavía estoy eligiendo cuál contarte… ¡Vuelve pronto!',
-      complete: '¡Bestiario completo!',
+      complete: '¡Pecera completa!',
       hint: 'Dicen que en lo más hondo del laguito vive algo enorme…',
       help: 'Mueve la mano por encima del laguito y haz clic en el agua: la caña baja y el corcho cae. Déjalo quieto: los peces se acercan y lo mordisquean unas cuantas veces. Cuando el corcho se hunda del todo, haz clic enseguida. Si sale corriendo con el corcho, haz clic rápido, antes de que se suelte. Los tesoros brillan en el fondo: deja el corcho justo encima. Con el teclado: Espacio.',
       lines: {
@@ -222,7 +222,7 @@ export const t: Record<Lang, Dict> = {
         shiny: '¿Ves algo que *brilla* en el fondo? Deja el corcho *justo encima*.',
         run: '¡Sale *corriendo*! Clic, rápido, ¡antes de que se suelte!',
         loose: 'Se ha *soltado*… Tiraba con muchas ganas.',
-        complete: '¡Bestiario completo! Te has ganado un *dato secreto*.',
+        complete: '¡Pecera completa! Te has ganado un *dato secreto*.',
       },
       catches: {
         goldfish: { name: 'Carpín dorado', text: 'El pez de las ferias y de las peceras… y de los laguitos, cuando alguien lo suelta. Pequeño, naranja y siempre con hambre: el primero que suele picar.', say: '¡Un *carpín dorado*! Pequeñito, pero cuenta.' },
@@ -231,7 +231,6 @@ export const t: Record<Lang, Dict> = {
         trout: { name: 'Trucha arcoíris', text: 'La de la franja rosa en el costado. Rápida y peleona: cuando pica, sale corriendo. Si se escapa, no es culpa tuya… del todo.', say: '¡Una *trucha arcoíris*! Qué colores.' },
         koi: { name: 'Carpa koi', text: 'Blanca con manchas rojas, como un cuadro. Sube a la superficie a boquear y nunca tiene prisa. Dicen que trae buena suerte.', say: '¡Una *carpa koi*! Esto da buena suerte.' },
         eel: { name: 'Anguila', text: 'Larga como una serpiente y escurridiza como ella sola: si te descuidas, se suelta. Se esconde por la orilla y sale de noche… o cuando le apetece.', say: '¡Una *anguila*! Que no se escurra.' },
-        axolotl: { name: 'Ajolote', text: 'No es un pez: es un anfibio que se queda toda la vida con cara de cría, con branquias como plumas y una sonrisa que no se le va. Muy difícil no quererlo.', say: '¡Un *ajolote*! Mira qué *sonrisa*.' },
         pike: { name: 'Lucio', text: 'El tiburón del laguito: espera quieto entre las plantas y ataca de golpe. Tiene la boca llena de dientes, así que mejor no meter la mano.', say: '¡Un *lucio*! El terror del laguito.' },
         sturgeon: { name: 'Esturión', text: 'Un fósil viviente: ya nadaba en tiempos de los dinosaurios. En vez de escamas tiene escudos de hueso, y busca la comida por el fondo con los bigotes.', say: '¡Un *esturión*! Más antiguo que los dinosaurios.' },
         wels: { name: 'Siluro', text: 'Mi pez favorito: enorme, bigotudo y con cara de buena gente. Vive en lo más hondo y casi nunca se deja ver. Además es un pez gato, así que también cuenta como gato.', say: '¡Un *siluro*! ¡Mi pez *favorito*!' },
@@ -356,16 +355,15 @@ export const t: Record<Lang, Dict> = {
     river: {
       title: 'Coneix-me més',
       back: 'Tornar al portfolio',
-      book: 'Bestiari',
-      bookTitle: "Bestiari de l'estany",
+      book: 'Peixera',
+      bookTitle: 'La teva peixera',
       close: 'Tancar',
       counter: 'Captures',
-      fish: 'Peixos',
-      treasure: 'Tresors',
       kinds: { fish: 'Peix', treasure: 'Tresor' },
       unknown: '???',
       isNew: 'Nou!',
-      keep: 'Al bestiari',
+      empty: 'Encara és buida: vés a pescar!',
+      pick: 'Fes clic en el que neda (o en una casella) per veure’n la fitxa.',
       levels: { easy: 'Fàcil', normal: 'Normal', hard: 'Difícil' },
       notYet: "Encara no l'has pescat.",
       spin: 'Arrossega per girar-lo',
@@ -377,12 +375,12 @@ export const t: Record<Lang, Dict> = {
       crowns: { big: 'Gegant', small: 'Miniatura' },
       record: 'Rècord!',
       cm: '{n} cm',
-      reset: 'Esborrar el bestiari',
+      reset: 'Buidar la peixera',
       resetSure: 'Segur? Prem una altra vegada',
       secretTitle: 'Dada secreta',
-      secretLocked: 'Pesca tot el que hi ha al bestiari per descobrir-la.',
+      secretLocked: 'Omple la peixera per descobrir-la.',
       secret: 'Encara estic triant quina explicar-te… Torna aviat!',
-      complete: 'Bestiari complet!',
+      complete: 'Peixera completa!',
       hint: "Diuen que al més fons de l'estany hi viu alguna cosa enorme…",
       help: "Mou la mà per sobre de l'estany i fes clic a l'aigua: la canya baixa i el suro cau. Deixa'l quiet: els peixos s'hi acosten i el mosseguen unes quantes vegades. Quan el suro s'enfonsi del tot, fes clic de seguida. Si surt corrent amb el suro, fes clic ràpid, abans que s'escapi. Els tresors brillen al fons: deixa el suro just a sobre. Amb el teclat: Espai.",
       lines: {
@@ -396,7 +394,7 @@ export const t: Record<Lang, Dict> = {
         shiny: 'Veus alguna cosa que *brilla* al fons? Deixa el suro *just a sobre*.',
         run: "Surt *corrent*! Clic, ràpid, abans que s'escapi!",
         loose: "S'ha *deixat anar*… Estirava amb moltes ganes.",
-        complete: "Bestiari complet! T'has guanyat una *dada secreta*.",
+        complete: "Peixera completa! T'has guanyat una *dada secreta*.",
       },
       catches: {
         goldfish: { name: 'Carpí daurat', text: "El peix de les fires i de les peixeres… i dels estanys, quan algú el deixa anar. Petit, taronja i sempre amb gana: el primer que sol picar.", say: 'Un *carpí daurat*! Petitó, però compta.' },
@@ -405,7 +403,6 @@ export const t: Record<Lang, Dict> = {
         trout: { name: 'Truita irisada', text: "La de la franja rosa al costat. Ràpida i guerrera: quan pica, surt corrent. Si s'escapa, no és culpa teva… del tot.", say: 'Una *truita irisada*! Quins colors.' },
         koi: { name: 'Carpa koi', text: 'Blanca amb taques vermelles, com un quadre. Puja a la superfície a treure el morro i mai té pressa. Diuen que porta bona sort.', say: 'Una *carpa koi*! Això porta bona sort.' },
         eel: { name: 'Anguila', text: "Llarga com una serp i esmunyedissa com ella sola: si et despistes, s'escapa. S'amaga per la vora i surt de nit… o quan li ve de gust.", say: "Una *anguila*! Que no s'esmunyi." },
-        axolotl: { name: 'Axolot', text: "No és un peix: és un amfibi que es queda tota la vida amb cara de cria, amb brànquies com plomes i un somriure que no se li'n va. Molt difícil no estimar-lo.", say: 'Un *axolot*! Mira quin *somriure*.' },
         pike: { name: 'Lluç de riu', text: "El tauró de l'estany: espera quiet entre les plantes i ataca de cop. Té la boca plena de dents, així que millor no posar-hi la mà.", say: "Un *lluç de riu*! El terror de l'estany." },
         sturgeon: { name: 'Esturió', text: "Un fòssil vivent: ja nedava en temps dels dinosaures. En lloc d'escates té escuts d'os, i busca el menjar pel fons amb els bigotis.", say: 'Un *esturió*! Més antic que els dinosaures.' },
         wels: { name: 'Silur', text: 'El meu peix preferit: enorme, bigotut i amb cara de bona persona. Viu al més fons i gairebé mai es deixa veure. A més és un peix gat, així que també compta com a gat.', say: 'Un *silur*! El meu peix *preferit*!' },
@@ -529,16 +526,15 @@ export const t: Record<Lang, Dict> = {
     river: {
       title: 'Get to know me',
       back: 'Back to the portfolio',
-      book: 'Bestiary',
-      bookTitle: 'Pond bestiary',
+      book: 'Fish tank',
+      bookTitle: 'Your fish tank',
       close: 'Close',
       counter: 'Catches',
-      fish: 'Fish',
-      treasure: 'Treasures',
       kinds: { fish: 'Fish', treasure: 'Treasure' },
       unknown: '???',
       isNew: 'New!',
-      keep: 'To the bestiary',
+      empty: "It's still empty: go fishing!",
+      pick: 'Click on anything in the tank (or on a tile) to see its card.',
       levels: { easy: 'Easy', normal: 'Normal', hard: 'Hard' },
       notYet: "You haven't caught it yet.",
       spin: 'Drag to spin it',
@@ -550,12 +546,12 @@ export const t: Record<Lang, Dict> = {
       crowns: { big: 'Giant', small: 'Miniature' },
       record: 'New record!',
       cm: '{n} cm',
-      reset: 'Clear the bestiary',
+      reset: 'Empty the tank',
       resetSure: 'Sure? Press again',
       secretTitle: 'Secret fact',
-      secretLocked: 'Catch everything in the bestiary to unlock it.',
+      secretLocked: 'Fill the tank to unlock it.',
       secret: "I'm still choosing which one to tell you… Come back soon!",
-      complete: 'Bestiary complete!',
+      complete: 'Fish tank complete!',
       hint: 'They say something huge lives in the deepest part of the pond…',
       help: 'Move the hand over the pond and click the water: the rod dips and the float drops. Keep it still: fish come over and nibble it a few times. When the float sinks all the way, click right away. If it runs off with the float, click fast, before it gets loose. Treasures shine on the bottom: leave the float right on top. Keyboard: Space.',
       lines: {
@@ -569,7 +565,7 @@ export const t: Record<Lang, Dict> = {
         shiny: 'See something *shining* on the bottom? Leave the float *right on top*.',
         run: "It's *running*! Click, quick, before it gets loose!",
         loose: 'It got *loose*… It was pulling hard.',
-        complete: "Bestiary complete! You've earned a *secret fact*.",
+        complete: "Fish tank complete! You've earned a *secret fact*.",
       },
       catches: {
         goldfish: { name: 'Goldfish', text: 'The fish from fairs and fishbowls… and ponds, when someone lets one go. Small, orange and always hungry: usually the first to bite.', say: 'A *goldfish*! Tiny, but it counts.' },
@@ -578,7 +574,6 @@ export const t: Record<Lang, Dict> = {
         trout: { name: 'Rainbow trout', text: "The one with the pink stripe down its side. Fast and feisty: when it bites, it runs. If it gets away, it's not your fault… entirely.", say: 'A *rainbow trout*! Look at those colours.' },
         koi: { name: 'Koi carp', text: 'White with red patches, like a painting. It comes up to the surface to gulp air and is never in a hurry. They say it brings good luck.', say: "A *koi carp*! That's good luck." },
         eel: { name: 'Eel', text: "Long as a snake and twice as slippery: look away and it's gone. It hides along the shore and comes out at night… or whenever it feels like it.", say: "An *eel*! Don't let it slip away." },
-        axolotl: { name: 'Axolotl', text: 'Not a fish: an amphibian that keeps its baby face for life, with feathery gills and a smile that never goes away. Very hard not to love.', say: 'An *axolotl*! Look at that *smile*.' },
         pike: { name: 'Pike', text: 'The shark of the pond: it waits perfectly still among the weeds and strikes all at once. Its mouth is full of teeth, so keep your hand out.', say: 'A *pike*! The terror of the pond.' },
         sturgeon: { name: 'Sturgeon', text: 'A living fossil: it was already swimming around in the age of the dinosaurs. Instead of scales it has bony plates, and it feels for food on the bottom with its whiskers.', say: 'A *sturgeon*! Older than the dinosaurs.' },
         wels: { name: 'Wels catfish', text: "My favourite fish: huge, whiskery and with a friendly face. It lives in the deepest part and hardly ever shows itself. It's also a catfish, so it counts as a cat too.", say: 'A *wels catfish*! My *favourite* fish!' },

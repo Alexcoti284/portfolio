@@ -52,15 +52,19 @@
    la pesca de Wii Play, todo blanco y en perspectiva, con lo de encima en puntos de colores (como tinta sobre papel) y
    un contorno de tinta. Sus colores van en :root porque también los usa el salto al agua del contacto
    (scripts/dive.ts): --river-ink = la tinta (contornos, sedal) · --river-water = el agua (en puntos) · --river-light y
-   --river-deep = el agua del salto (dive.ts) · --river-dark = las sombras de lo que nada y lo de detrás del bestiario
+   --river-deep = el agua del salto (dive.ts) · --river-dark = las sombras de lo que nada y lo de detrás de la pecera
    · --river-leaf = las copas de los árboles y la hierba · --river-pink y --river-sun = las flores (y la corona de oro
-   de los récords; la de plata, --river-silver) · --river-wood = los troncos y las tapas del bestiario · --river-float = el corcho · --river-zone = lo fácil
-   (en el bestiario) · --river-parch y --river-parch2 = el pergamino del bestiario. El lienzo del laguito
-   (river/world.ts) los lee de aquí */
+   de los récords; la de plata, --river-silver) · --river-wood = los troncos · --river-float = el corcho · --river-zone = lo fácil
+   (en la pecera) · --river-parch y --river-parch2 = la arena de la pecera · --river-sky y --river-sky2 = el
+   cielo de arriba (el degradado, como en Wii Play; el más oscuro, arriba del todo) · --river-shallow y --river-abyss =
+   el agua de la orilla (poco hondo) y la de en medio (lo más hondo) · --river-stone = las piedras · --river-pad = los
+   nenúfares (y la rana) · --river-rod = la caña de la mano. El lienzo del laguito (river/world.ts) los lee de aquí */
 :root {
   --river-ink: #0b0b0c; --river-water: #2f78c4; --river-light: #5fc6d4; --river-deep: #2d74b3; --river-dark: #16324a;
   --river-leaf: #2f8a46; --river-pink: #e2508f; --river-sun: #f2b417; --river-wood: #7a4a2e; --river-float: #ef5a3c;
   --river-zone: #5fd35a; --river-parch: #f1e4c3; --river-parch2: #d6bf8e; --river-silver: #b9c3cc;
+  --river-sky: #8ccaf2; --river-sky2: #4f9fe3; --river-shallow: #6cc3cf; --river-abyss: #1c4a8e;
+  --river-stone: #a3a8ad; --river-pad: #4f9a3c; --river-rod: #2f6fd0;
 }
 .t-river {
   --bg: var(--paper); --accent: #ffc46b; --bubble-hl: #c0472e;

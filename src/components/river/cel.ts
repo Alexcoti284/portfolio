@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────
-//  Lo que sale del agua en el laguito (y sus miniaturas del cuaderno): EN COLOR
+//  Los tesoros del laguito (al sacarlos, en su ficha y sus dibujos de la pecera): EN COLOR
 //  Y CON DITHERING (Alex: en color le gustan, pero los quería con puntos, como
 //  la mascota). La escena se pinta con luz suave (models.ts) en una textura y
 //  este filtro la pasa al lienzo:
@@ -9,12 +9,9 @@
 //      las sombras y las luces salen a puntos. El tono (el color) no cambia:
 //      solo lo claro u oscuro;
 //    · donde no hay nada pero sí justo al lado, un contorno de tinta (de un
-//      punto o, en el cuaderno, de dos: más gordo, como los iconos de un
-//      bestiario de Monster Hunter);
-//    · en las casillas del cuaderno (tile), detrás, el pergamino: claro en medio
-//      y más oscuro hacia los bordes, también a puntos.
+//      punto o, en su ficha, de dos: más gordo).
 //  Los puntos miden lo que los del lienzo: 2 px en escritorio y 1 px en móvil.
-//  Efectos: sil (0 → 1: la silueta, para lo que aún no tienes en el cuaderno)
+//  Efectos: sil (0 → 1: la silueta, para lo que aún no tienes en la pecera)
 //  y dissolve (0 → 1: se deshace en puntos; en calma, aparecer y desaparecer).
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
@@ -30,8 +27,8 @@ const VERT = /* glsl */ `
 const FRAG = /* glsl */ `
   uniform sampler2D tDiffuse;
   uniform vec2 uTexel;
-  uniform vec3 uInk, uBg, uBg2;
-  uniform float uSil, uDissolve, uLevels, uOut, uTile;
+  uniform vec3 uInk;
+  uniform float uSil, uDissolve, uLevels, uOut;
   varying vec2 vUv;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
   // la matriz de Bayer 4×4, como la de la mascota (mascot/dither.ts)
@@ -54,11 +51,7 @@ const FRAG = /* glsl */ `
                        max(texture2D(tDiffuse, vUv + X - Y).a, texture2D(tDiffuse, vUv - X + Y).a)));
       }
       if (n >= 0.5) { gl_FragColor = vec4(uInk, 1.0); return; }
-      if (uTile < 0.5) discard;
-      // el pergamino de la casilla: claro en medio y más oscuro hacia los bordes (a puntos, con la misma matriz)
-      float v = smoothstep(0.3, 1.35, length((vUv - 0.5) * 2.0));
-      gl_FragColor = vec4(bayer4(px) < v ? uBg2 : uBg, 1.0);
-      return;
+      discard;
     }
     vec3 s = toSRGB(clamp(c.rgb, 0.0, 1.0));
     float v = max(max(s.r, s.g), s.b);              // lo claro que es (el color, a tope, es s / v)
@@ -69,9 +62,8 @@ const FRAG = /* glsl */ `
 `;
 
 export interface CelFx { sil: number; dissolve: number }
-/** outline = lo gordo del contorno (1 o 2 puntos) · tile = el pergamino detrás (las casillas del cuaderno: sus dos
- *  tonos, en sRGB) */
-export interface CelOpts { outline?: 1 | 2; tile?: [string, string] }
+/** outline = lo gordo del contorno (1 o 2 puntos) */
+export interface CelOpts { outline?: 1 | 2 }
 
 /** La luz de lo que sale del agua: una luz general suave (así la sombra no se queda negra) y una principal desde
  *  arriba a la izquierda, por delante (la de la mascota, sin la de contra: con color, lo quemaba) */
@@ -89,9 +81,7 @@ export function createCel(renderer: THREE.WebGLRenderer, opts: CelOpts = {}) {
     uTexel: { value: new THREE.Vector2(0.5, 0.5) },
     uInk: { value: new THREE.Color(COLORES.tinta).convertLinearToSRGB() },
     uSil: { value: 0 }, uDissolve: { value: 0 }, uLevels: { value: DITHER_LEVELS },
-    uOut: { value: opts.outline ?? 1 }, uTile: { value: opts.tile ? 1 : 0 },
-    uBg: { value: new THREE.Color(opts.tile?.[0] ?? '#ffffff').convertLinearToSRGB() },
-    uBg2: { value: new THREE.Color(opts.tile?.[1] ?? '#ffffff').convertLinearToSRGB() },
+    uOut: { value: opts.outline ?? 1 },
   };
   const quad = new THREE.Scene();
   quad.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: u, transparent: true })));
