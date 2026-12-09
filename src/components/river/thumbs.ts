@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────
-//  Las casillas del cuaderno del laguito, como los iconos de un bestiario (de
+//  Las casillas del bestiario del laguito, como los iconos de un bestiario (de
 //  Monster Hunter, que le encanta a Alex): cada cosa en 3D (models.ts), en
 //  color y con puntos, con el contorno gordo, sobre su pergamino (cel.ts: más
 //  oscuro hacia los bordes, también a puntos); y su silueta, para lo que aún no
@@ -14,7 +14,7 @@ import { CATCH_IDS, CATCHES, type CatchId } from './catalog';
 import { buildCatch } from './models';
 
 /** Los puntos de cada casilla: en escritorio (2 px por punto) y en móvil (1 px) */
-export const THUMB = { wide: 36, narrow: 48 };
+export const THUMB = { wide: 44, narrow: 48 };
 export type Thumb = { img: string; sil: string };
 export type Thumbs = Record<CatchId, Thumb>;
 

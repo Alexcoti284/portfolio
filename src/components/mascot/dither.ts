@@ -64,6 +64,7 @@ export function createDither(renderer: THREE.WebGLRenderer) {
   const quad = new THREE.Scene();
   quad.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: u, transparent: true })));
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const keep = new THREE.Color();
 
   return {
     setSize(w: number, h: number) { target.setSize(w, h); u.uTexel.value.set(1 / w, 1 / h); },
@@ -76,10 +77,14 @@ export function createDither(renderer: THREE.WebGLRenderer) {
       u.uFlash.value = fx.flash;
       u.uOutline.value = fx.outline ?? 0;
       u.uSeed.value = fx.noise > 0 ? (time * 13.7) % 100 : 0;
+      // la textura, transparente (aunque el lienzo se limpie con otro color: el papel del laguito)
+      renderer.getClearColor(keep); const keepA = renderer.getClearAlpha();
+      renderer.setClearColor(0x000000, 0);
       renderer.setRenderTarget(target);
       renderer.clear();
       renderer.render(scene, camera);
       renderer.setRenderTarget(null);
+      renderer.setClearColor(keep, keepA);
       if (clear) renderer.clear();
       renderer.render(quad, cam);
     },

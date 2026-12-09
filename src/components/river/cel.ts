@@ -96,6 +96,7 @@ export function createCel(renderer: THREE.WebGLRenderer, opts: CelOpts = {}) {
   const quad = new THREE.Scene();
   quad.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: u, transparent: true })));
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const keep = new THREE.Color();
   return {
     setSize(w: number, h: number) { target.setSize(w, h); u.uTexel.value.set(1 / w, 1 / h); },
     /** Pinta la escena en la textura y la pasa al lienzo (clear = false: encima de lo que ya hay, el laguito; el
@@ -103,10 +104,14 @@ export function createCel(renderer: THREE.WebGLRenderer, opts: CelOpts = {}) {
     render(scene: THREE.Scene, camera: THREE.Camera, fx: CelFx, clear = true) {
       u.uSil.value = fx.sil;
       u.uDissolve.value = fx.dissolve;
+      // la textura, transparente (aunque el lienzo se limpie con otro color: el papel del laguito)
+      renderer.getClearColor(keep); const keepA = renderer.getClearAlpha();
+      renderer.setClearColor(0x000000, 0);
       renderer.setRenderTarget(target);
       renderer.clear();
       renderer.render(scene, camera);
       renderer.setRenderTarget(null);
+      renderer.setClearColor(keep, keepA);
       if (clear) renderer.clear();
       renderer.render(quad, cam);
     },

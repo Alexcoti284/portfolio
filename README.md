@@ -146,7 +146,7 @@ Ordenador, tablet o móvil: la web se adapta a todos los formatos. Y en el móvi
 
 - Las capturas reales de los proyectos, que aparecerán con un fundido de puntos.
 
-- **El laguito.** Al final de la página, una zona personal escondida: la mascota se tira al agua y te presta su mano con la caña para pescar en un laguito, con un cuaderno en el que cada cosa que sacas cuenta algo de mí.
+- **El laguito.** Al final de la página, una zona personal escondida: la mascota se tira al agua y te presta su mano con la caña para pescar en un laguito, con un bestiario en el que cada cosa que sacas cuenta algo de mí.
 
 <!-- La dirección de la web: cámbiala solo aquí -->
 [web]: https://alexcorrea.is-a.dev

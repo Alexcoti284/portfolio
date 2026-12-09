@@ -1,12 +1,14 @@
 ---
 // El laguito (v3, la zona personal; se llega con el corcho escondido del contacto; por dentro aún se llama "river"):
-// el minijuego de pesca. Una sola pantalla: el laguito visto desde arriba en un lienzo (river/river.ts) y, de cursor,
-// la mano de la mascota con su caña (river/hand.ts); el botón de volver, un bocadillo abajo con lo que dice Alex (se
-// escribe solo) y el cuaderno (river/journal.ts): un bestiario que se abre como un librito, con lo que vas sacando del
-// agua (se guarda en este navegador). Cada cosa cuenta algo de Alex (sus videojuegos, animes y animales favoritos, y la
-// pesca); con todo, un dato secreto. Sin título a la vista (pedido por Alex): solo para lectores de pantalla.
+// el minijuego de pesca, como el de Wii Play (pedido por Alex). Una sola pantalla: el laguito en perspectiva, todo
+// blanco y con puntos de colores, en un lienzo (river/river.ts + river/world.ts) y, de cursor, la mano de la mascota
+// con su caña (river/hand.ts). Arriba, volver al portfolio (a la izquierda: donde Wii Play pone el jugador y sus
+// puntos) con el contador de capturas debajo, y el bestiario (a la derecha; river/journal.ts: lo que vas sacando del
+// agua, como el de Monster Hunter, que se guarda en este navegador). Abajo, un bocadillo con lo que dice Alex (se
+// escribe solo). Cada cosa cuenta algo de Alex (sus videojuegos, animes y animales favoritos, y la pesca); con todo,
+// un dato secreto. Sin título a la vista (pedido por Alex): solo para lectores de pantalla.
 import { t, type Lang } from '../i18n/content';
-import { CATCH_IDS, CATCHES } from './river/catalog';
+import { CATCH_IDS, CATCHES, type CatchId } from './river/catalog';
 import { THUMB } from './river/thumbs';
 interface Props { lang: Lang }
 const { lang } = Astro.props;
@@ -14,18 +16,22 @@ const r = t[lang].river;
 const fish = CATCH_IDS.filter((id) => CATCHES[id].kind === 'fish');
 const treasures = CATCH_IDS.filter((id) => CATCHES[id].kind === 'treasure');
 const total = CATCH_IDS.length;
+/** El número de cada ficha del bestiario (01, 02…) */
+const no = (id: CatchId) => String(CATCH_IDS.indexOf(id) + 1).padStart(2, '0');
 const tile = THUMB.wide * 2; // las casillas en escritorio: 2 px por punto
 // lo que necesita el script (el resto ya está en el HTML)
 const texts = {
-  lines: r.lines, catches: r.catches, kinds: r.kinds,
+  lines: r.lines, catches: r.catches, kinds: r.kinds, record: r.record, crowns: r.crowns, cm: r.cm,
   journal: {
-    count: r.count, unknown: r.unknown, hint: r.hint, secret: r.secret, secretTitle: r.secretTitle,
-    secretLocked: r.secretLocked, reset: r.reset, resetSure: r.resetSure, catches: r.catches,
-    kinds: r.kinds, notYet: r.notYet, levels: r.levels,
+    unknown: r.unknown, hint: r.hint, secret: r.secret, secretTitle: r.secretTitle, secretLocked: r.secretLocked,
+    reset: r.reset, resetSure: r.resetSure, catches: r.catches, kinds: r.kinds, notYet: r.notYet, levels: r.levels,
+    entry: r.entry, cm: r.cm, stats: r.stats, homes: r.homes, crowns: r.crowns,
   },
 };
-// el libro del botón (y de la tapa del cuaderno), en pixel art
+// en pixel art: el libro del botón (y de la tapa del bestiario), el pez del contador y la corona de los récords
 const BOOK = 'M1 0h5v1H1zM8 0h5v1H8zM0 1h1v8H0zM13 1h1v8h-1zM6 1h2v9H6zM1 9h5v1H1zM8 9h5v1H8zM2 3h3v1H2zM2 5h3v1H2zM9 3h3v1H9zM9 5h3v1H9z';
+const FISH = 'M2 0h3v1H2zM8 0h1v1H8zM1 1h5v1H1zM7 1h2v1H7zM0 2h1v1H0zM2 2h6v1H2zM1 3h5v1H1zM7 3h2v1H7zM2 4h3v1H2zM8 4h1v1H8z';
+const CROWN = 'M0 0h1v5H0zM1 1h1v4H1zM2 2h1v3H2zM3 0h1v5H3zM4 2h1v3H4zM5 1h1v4H5zM6 0h1v5H6z';
 ---
 <section class="screen t-river no-cut" id="river">
 <div class="stage river" data-texts={JSON.stringify(texts)}>
@@ -37,7 +43,13 @@ const BOOK = 'M1 0h5v1H1zM8 0h5v1H8zM0 1h1v8H0zM13 1h1v8h-1zM6 1h2v9H6zM1 9h5v1H
     <p class="sr-only">{r.help}</p>
   </div>
 
-  <!-- el cuaderno: arriba a la derecha. Lo que pescas vuela hasta aquí -->
+  <!-- el contador de capturas: debajo de volver (como en Wii Play, debajo del jugador). Todo lo que has sacado del agua -->
+  <p class="tally pill dots-shadow rise-fade" data-river-ui title={r.counter}>
+    <svg class="ico" viewBox="0 0 9 5" aria-hidden="true" shape-rendering="crispEdges"><path d={FISH} /></svg>
+    <span class="sr-only">{r.counter}:</span><span class="n" data-tally>0</span>
+  </p>
+
+  <!-- el bestiario: arriba a la derecha. Lo que pescas vuela hasta aquí -->
   <div class="corner rise-fade" data-river-ui>
     <button type="button" class="book pill dots-shadow" data-book aria-haspopup="dialog">
       <svg class="ico" viewBox="0 0 14 10" aria-hidden="true" shape-rendering="crispEdges"><path d={BOOK} /></svg>
@@ -61,14 +73,17 @@ const BOOK = 'M1 0h5v1H1zM8 0h5v1H8zM0 1h1v8H0zM13 1h1v8h-1zM6 1h2v9H6zM1 9h5v1H
     <div class="panel dots-shadow">
       <p class="meta"><span class="tag">{r.isNew}</span> <span class="kind" data-kind></span></p>
       <h2 class="name" id="found-name" data-name></h2>
+      <p class="latin" data-latin></p>
+      <p class="size" data-size></p>
       <p class="text" id="found-text" data-text></p>
       <button type="button" class="pill keep" data-keep aria-describedby="found-name found-text">{r.keep} <span aria-hidden="true">→</span></button>
     </div>
   </div>
 </div>
 
-<!-- El cuaderno de pesca (un bestiario), como un librito: a la izquierda, una casilla por cosa; a la derecha, la que
-     elijas en 3D (se gira arrastrando) y lo que cuenta. Todo en una pantalla, sin scroll -->
+<!-- El bestiario, como un librito: a la izquierda, una casilla numerada por cosa; a la derecha, la ficha de la que
+     elijas (se pasa con las flechas): en 3D (se gira arrastrando), lo que es, dónde anda, lo que mide, tus récords y lo
+     que cuenta. Todo en una pantalla, sin scroll -->
 <dialog class="journal" aria-labelledby="journal-title" data-river-ui>
   <div class="tome">
     <div class="pg left">
@@ -80,7 +95,10 @@ const BOOK = 'M1 0h5v1H1zM8 0h5v1H8zM0 1h1v8H0zM13 1h1v8h-1zM6 1h2v9H6zM1 9h5v1H
       <div class="slots">
         {fish.map((id) => (
           <button type="button" class="slot" data-slot={id} aria-pressed="false">
-            <img alt="" width={tile} height={tile} /><span class="nm">{r.unknown}</span>
+            <img alt="" width={tile} height={tile} />
+            <span class="no" aria-hidden="true">{no(id)}</span>
+            <svg class="cr" viewBox="0 0 7 5" aria-hidden="true" shape-rendering="crispEdges"><path d={CROWN} /></svg>
+            <span class="nm">{r.unknown}</span>
           </button>
         ))}
       </div>
@@ -88,7 +106,9 @@ const BOOK = 'M1 0h5v1H1zM8 0h5v1H8zM0 1h1v8H0zM13 1h1v8h-1zM6 1h2v9H6zM1 9h5v1H
       <div class="slots">
         {treasures.map((id) => (
           <button type="button" class="slot" data-slot={id} aria-pressed="false">
-            <img alt="" width={tile} height={tile} /><span class="nm">{r.unknown}</span>
+            <img alt="" width={tile} height={tile} />
+            <span class="no" aria-hidden="true">{no(id)}</span>
+            <span class="nm">{r.unknown}</span>
           </button>
         ))}
         <button type="button" class="slot secret" data-slot="secret" aria-pressed="false">
@@ -98,6 +118,11 @@ const BOOK = 'M1 0h5v1H1zM8 0h5v1H8zM0 1h1v8H0zM13 1h1v8h-1zM6 1h2v9H6zM1 9h5v1H
       <button type="button" class="reset" data-reset>{r.reset}</button>
     </div>
     <article class="pg right" data-page aria-live="polite">
+      <nav class="flip">
+        <button type="button" class="arrow" data-prev aria-label={r.prev} title={r.prev}><span aria-hidden="true">‹</span></button>
+        <span class="no" data-no></span>
+        <button type="button" class="arrow" data-next aria-label={r.next} title={r.next}><span aria-hidden="true">›</span></button>
+      </nav>
       <div class="view">
         <canvas data-view aria-hidden="true"></canvas>
         <span class="spin" aria-hidden="true"><span>↻</span> {r.spin}</span>
@@ -105,8 +130,14 @@ const BOOK = 'M1 0h5v1H1zM8 0h5v1H8zM0 1h1v8H0zM13 1h1v8h-1zM6 1h2v9H6zM1 9h5v1H
       <div class="info">
         <p class="tags"><span class="kind" data-kind></span><span class="lv" data-level></span></p>
         <h3 class="name"></h3>
+        <p class="latin"></p>
+        <dl class="stats">
+          <div><dt>{r.stats.home}</dt><dd data-home></dd></div>
+          <div><dt>{r.stats.size}</dt><dd data-size></dd></div>
+          <div><dt>{r.stats.record}</dt><dd data-record></dd></div>
+          <div><dt>{r.stats.count}</dt><dd data-count></dd></div>
+        </dl>
         <p class="text"></p>
-        <p class="count"></p>
       </div>
     </article>
     <!-- la tapa: al abrirlo, gira hacia la izquierda (en calma, un fundido) -->
@@ -124,27 +155,33 @@ const BOOK = 'M1 0h5v1H1zM8 0h5v1H8zM0 1h1v8H0zM13 1h1v8h-1zM6 1h2v9H6zM1 9h5v1H
   .water { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
   .water:global(.aim) { cursor: none; }
 
-  /* ── Arriba a la izquierda: volver ── */
+  /* ── Arriba: volver y, debajo, el contador (a la izquierda) y el bestiario (a la derecha) ── */
   .body { position: relative; z-index: 2; pointer-events: none; padding-top: clamp(8px, 4vh, 48px); transition: opacity .3s ease; }
   .body a { pointer-events: auto; }
   .back { padding: 11px 20px; }
-
-  /* ── Arriba a la derecha: el cuaderno ── */
+  .tally {
+    position: absolute; z-index: 3; top: calc(var(--pad) + clamp(8px, 4vh, 48px) + 56px); left: var(--pad); margin: 0;
+    gap: 9px; padding: 8px 16px; cursor: default; font: 600 1rem var(--mono); transform-origin: 20% 50%;
+  }
+  .tally:hover, .tally:active { transform: none; }
+  .tally .ico { width: 27px; height: 15px; fill: var(--river-water); flex: none; }
+  .tally.bump { animation: book-bump .45s cubic-bezier(.2, .9, .3, 1.5); }
   .corner { position: absolute; z-index: 3; top: calc(var(--pad) + clamp(8px, 4vh, 48px)); right: var(--pad); }
   .book { gap: 10px; padding: 10px 18px; }
   .ico { width: 21px; height: 15px; fill: currentColor; flex: none; }
   .n { font: 500 .85rem var(--mono); color: color-mix(in srgb, var(--ink-dark) 62%, transparent); }
+  .tally .n { font: inherit; color: var(--ink-dark); min-width: 1ch; }
   .book.done .n::after { content: ' ★'; color: var(--bubble-hl); }
   .book.bump { animation: book-bump .45s cubic-bezier(.2, .9, .3, 1.5); }
   @keyframes book-bump { 40% { scale: 1.14; } }
-  /* lo que acaba de entrar en el cuaderno (o "+1"): en una pastilla, que se lea encima de la hierba */
+  /* lo que acaba de entrar en el bestiario (o "+1", con lo que mide): en una pastilla */
   .toast {
     position: absolute; right: 12px; top: calc(100% + 10px); opacity: 0; pointer-events: none;
     padding: 5px 12px; border-radius: 99px; background: var(--paper); filter: url(#ds-ink-sm);
     font: 600 .95rem/1 var(--display); color: var(--bubble-hl); white-space: nowrap;
   }
-  .toast.go { animation: toast .9s ease-out; }
-  @keyframes toast { 0% { opacity: 0; translate: 0 -6px; } 20% { opacity: 1; translate: 0 0; } 70% { opacity: 1; } 100% { opacity: 0; translate: 0 10px; } }
+  .toast.go { animation: toast 1.3s ease-out; }
+  @keyframes toast { 0% { opacity: 0; translate: 0 -6px; } 14% { opacity: 1; translate: 0 0; } 78% { opacity: 1; } 100% { opacity: 0; translate: 0 10px; } }
 
   /* ── "!": lo coloca river.ts (translate al corcho: aquí, centrado encima de él) ── */
   .bang { position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none; opacity: 0; transition: opacity .12s ease; }
@@ -152,17 +189,19 @@ const BOOK = 'M1 0h5v1H1zM8 0h5v1H8zM0 1h1v8H0zM13 1h1v8h-1zM6 1h2v9H6zM1 9h5v1H
   .bang span {
     display: grid; place-items: center; width: 36px; height: 36px; translate: -50% -100%;
     border-radius: 50%; background: var(--paper); color: var(--ink-dark); font: 700 1.45rem/1 var(--display);
-    filter: url(#ds-ink-sm);
+    box-shadow: 0 0 0 2px var(--river-ink); filter: url(#ds-ink-sm);
   }
   .bang.on span { animation: bang .32s cubic-bezier(.2, .9, .3, 1.6); }
   @keyframes bang { 0% { scale: .2; } }
 
-  /* ── El bocadillo de abajo: blanco, con sombra de puntos, como los de la mascota. Lo escrito, en tinta; lo que falta
-        por escribir, en gris claro (así no cambia de tamaño mientras se escribe). Sale con un pop y se va subiendo ── */
+  /* ── El bocadillo de abajo: blanco, con sombra de puntos, como los de la mascota (y un filete de tinta: el laguito
+        también es blanco). Lo escrito, en tinta; lo que falta por escribir, en gris claro (así no cambia de tamaño
+        mientras se escribe). Sale con un pop y se va subiendo ── */
   .say {
     position: absolute; z-index: 3; left: 50%; bottom: calc(var(--pad) + 6px); margin: 0;
     width: max-content; max-width: min(620px, calc(100% - 2 * (var(--pad) + 64px)));
     padding: 14px 22px; border-radius: var(--radius); background: var(--paper); color: var(--ink-dark);
+    box-shadow: 0 0 0 2px var(--river-ink);
     font: 500 clamp(1.05rem, 1.25vw, 1.45rem) / 1.3 var(--display); letter-spacing: -.01em; text-align: center;
     pointer-events: none; opacity: 0; translate: -50% 12px; scale: .92; transform-origin: 50% 100%;
     transition: opacity .2s ease, translate .25s ease, scale .25s ease;
@@ -173,7 +212,8 @@ const BOOK = 'M1 0h5v1H1zM8 0h5v1H8zM0 1h1v8H0zM13 1h1v8h-1zM6 1h2v9H6zM1 9h5v1H
   .say :global(em) { font-style: normal; color: var(--bubble-hl); }
   .say :global(em .off) { color: color-mix(in srgb, var(--bubble-hl) 30%, transparent); }
 
-  /* ── La ficha de lo nuevo: el marco (con esquinas, como un visor) y el papel con lo que cuenta ── */
+  /* ── La ficha de lo nuevo: el marco (con esquinas de tinta, como un visor) y el papel con lo que cuenta. Detrás, el
+        laguito se pone más pálido (river.ts → veil) ── */
   .found {
     --fr: clamp(150px, 17vw, 230px);
     position: absolute; z-index: 4; left: 44%; top: 46%; translate: -50% -50%;
@@ -182,7 +222,7 @@ const BOOK = 'M1 0h5v1H1zM8 0h5v1H8zM0 1h1v8H0zM13 1h1v8h-1zM6 1h2v9H6zM1 9h5v1H
   }
   .found.on { visibility: visible; opacity: 1; transition: opacity .3s ease; }
   .frame, .view::after {
-    --c: var(--paper); --l: 22px; --w: 3px;
+    --c: var(--river-ink); --l: 22px; --w: 3px;
     background:
       linear-gradient(var(--c), var(--c)) top left / var(--l) var(--w), linear-gradient(var(--c), var(--c)) top left / var(--w) var(--l),
       linear-gradient(var(--c), var(--c)) top right / var(--l) var(--w), linear-gradient(var(--c), var(--c)) top right / var(--w) var(--l),
@@ -195,20 +235,30 @@ const BOOK = 'M1 0h5v1H1zM8 0h5v1H8zM0 1h1v8H0zM13 1h1v8h-1zM6 1h2v9H6zM1 9h5v1H
   @keyframes frame-in { 0% { scale: 1.25; opacity: 0; } }
   .panel {
     width: clamp(260px, 24vw, 360px); padding: 20px 22px 22px; border-radius: var(--radius);
-    background: var(--paper); color: var(--ink-dark);
+    background: var(--paper); color: var(--ink-dark); box-shadow: 0 0 0 2px var(--river-ink);
   }
   .found.on .panel { animation: panel-in .5s cubic-bezier(.2, .9, .3, 1.2) .08s backwards; }
   @keyframes panel-in { 0% { opacity: 0; translate: 0 14px; } }
   .meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 8px; }
   .tag { padding: 3px 10px; border-radius: 99px; background: var(--bubble-hl); color: var(--paper); font: 600 .78rem var(--font); }
   .found .kind { font: 500 .72rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: color-mix(in srgb, var(--ink-dark) 60%, transparent); }
-  .found .name { margin: 0 0 8px; font: 600 clamp(1.5rem, 2.2vw, 2rem)/1.05 var(--display); }
+  .found .name { margin: 0 0 2px; font: 600 clamp(1.5rem, 2.2vw, 2rem)/1.05 var(--display); }
+  .latin { margin: 0 0 8px; font: italic 400 .82rem var(--font); color: color-mix(in srgb, var(--ink-dark) 60%, transparent); }
+  .latin:empty { display: none; }
+  .found .size { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin: 0 0 10px; font: 600 .9rem var(--mono); }
+  .found .size:empty { display: none; }
+  .text { overflow-wrap: break-word; }
   .found .text { margin: 0 0 16px; font-size: .98rem; line-height: 1.45; }
   .keep { padding: 10px 18px; background: var(--ink-dark); color: var(--paper); }
+  /* la corona de los récords (como en Monster Hunter): de oro, gigante; de plata, en miniatura */
+  :global(.crown) { display: inline-flex; align-items: center; gap: 4px; vertical-align: -1px; }
+  :global(.crown svg), .slot .cr { width: 14px; height: 10px; fill: var(--river-sun); filter: drop-shadow(1px 1px 0 var(--river-ink)); }
+  :global(.crown.small svg), .slot[data-crown='small'] .cr { fill: var(--river-silver); }
+  .found :global(.crown) { padding: 2px 8px 2px 6px; border-radius: 99px; background: var(--ink-dark); color: var(--paper); font: 600 .72rem var(--font); }
 
-  /* ── El cuaderno: un librito de tapas de madera, dos páginas de pergamino ── */
+  /* ── El bestiario: un librito de tapas de madera, dos páginas de pergamino ── */
   .journal {
-    width: min(1080px, calc(100vw - 48px)); height: min(660px, calc(100svh - 40px)); max-width: none; max-height: none;
+    width: min(1080px, calc(100vw - 48px)); height: min(680px, calc(100svh - 40px)); max-width: none; max-height: none;
     padding: 0; margin: auto; border: 0; background: none; color: var(--ink-dark); overflow: visible;
   }
   .journal::backdrop { background: color-mix(in srgb, var(--river-dark) 78%, transparent); }
@@ -225,13 +275,14 @@ const BOOK = 'M1 0h5v1H1zM8 0h5v1H8zM0 1h1v8H0zM13 1h1v8h-1zM6 1h2v9H6zM1 9h5v1H
   .tome::after { content: ''; position: absolute; left: 50%; top: 10px; bottom: 10px; width: 2px; translate: -1px 0; background: var(--edge); pointer-events: none; }
   .pg { position: relative; min-height: 0; min-width: 0; display: flex; flex-direction: column; background: var(--river-parch); }
   .left { padding: 22px 26px 14px; border-radius: 8px 3px 3px 8px; box-shadow: inset -24px 0 22px -20px var(--edge); }
-  .right { padding: 22px 26px 18px; border-radius: 3px 8px 8px 3px; box-shadow: inset 24px 0 22px -20px var(--edge); }
+  .right { padding: 14px 26px 18px; border-radius: 3px 8px 8px 3px; box-shadow: inset 24px 0 22px -20px var(--edge); }
 
   .head { display: flex; align-items: baseline; gap: 12px; padding-bottom: 10px; margin-bottom: 14px; border-bottom: 2px dashed var(--hair); }
   .head h2 { margin: 0; font: 600 clamp(1.4rem, 2.1vw, 2rem)/1 var(--display); }
   .have { font: 500 .9rem var(--mono); color: var(--soft); }
   .left h3 { margin: 0 0 8px; font: 500 .72rem var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--soft); }
-  .slots { display: grid; grid-template-columns: repeat(auto-fill, var(--tile)); gap: 8px; margin-bottom: 16px; --tile: 72px; }
+  /* las casillas: 5 por fila (THUMB.wide puntos de 2 px: nunca a medias) */
+  .slots { display: grid; grid-template-columns: repeat(5, var(--tile)); gap: 10px; margin-bottom: 18px; --tile: 88px; }
   .slot {
     position: relative; width: var(--tile); height: var(--tile); padding: 0; border: 0; border-radius: 6px; overflow: hidden;
     background: var(--river-parch2); color: inherit; cursor: pointer;
@@ -243,6 +294,10 @@ const BOOK = 'M1 0h5v1H1zM8 0h5v1H8zM0 1h1v8H0zM13 1h1v8h-1zM6 1h2v9H6zM1 9h5v1H
   .slot:hover { translate: 0 -2px; }
   .slot.sel { box-shadow: 0 0 0 2px var(--river-wood), 0 0 0 5px var(--hl); }
   .slot:focus-visible { outline: 3px solid var(--hl); outline-offset: 5px; }
+  /* el número de la ficha (abajo a la izquierda) y la corona, si tienes un récord (arriba a la derecha) */
+  .slot .no { position: absolute; left: 4px; bottom: 3px; font: 600 .62rem/1 var(--mono); color: color-mix(in srgb, var(--ink-dark) 55%, transparent); }
+  .slot .cr { position: absolute; right: 5px; top: 5px; display: none; }
+  .slot[data-crown] .cr { display: block; }
   .slot .nm { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* solo para lectores de pantalla */
   .secret { display: grid; place-items: center; background: var(--river-dark); }
   .secret .star { font-size: 1.9rem; line-height: 1; color: color-mix(in srgb, var(--paper) 30%, transparent); }
@@ -252,8 +307,23 @@ const BOOK = 'M1 0h5v1H1zM8 0h5v1H8zM0 1h1v8H0zM13 1h1v8h-1zM6 1h2v9H6zM1 9h5v1H
   .reset:hover { color: var(--ink-dark); }
   .reset.sure { color: var(--ink-dark); font-weight: 700; }
 
-  /* la página de la derecha: lo elegido en 3D (con esquinas, como el visor de lo nuevo) y lo que cuenta */
-  .view { position: relative; flex: 1 1 auto; min-height: 0; margin-bottom: 14px; border-radius: 6px; background: radial-gradient(closest-side, color-mix(in srgb, var(--paper) 60%, transparent), transparent); }
+  /* la página de la derecha: la ficha. Arriba, su número y las flechas para pasar de una a otra */
+  .flip { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 8px; }
+  .flip .no { font: 600 .95rem var(--mono); letter-spacing: .06em; color: var(--soft); }
+  .arrow {
+    display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+    background: var(--river-parch2); color: var(--ink-dark); font: 500 1.4rem/1 var(--font);
+    box-shadow: 0 0 0 2px var(--river-wood); transition: translate .15s ease;
+  }
+  .arrow:hover { translate: 0 -2px; }
+  .arrow:focus-visible { outline: 3px solid var(--hl); outline-offset: 3px; }
+  /* al pasar de ficha, la página se mueve un poco hacia el lado al que vas */
+  .right:global(.turn) .view, .right:global(.turn) .info { animation: turn .32s cubic-bezier(.2, .8, .3, 1); }
+  .right:global(.turn-back) .view, .right:global(.turn-back) .info { animation: turn-back .32s cubic-bezier(.2, .8, .3, 1); }
+  @keyframes turn { 0% { opacity: 0; translate: 22px 0; } }
+  @keyframes turn-back { 0% { opacity: 0; translate: -22px 0; } }
+  /* lo elegido en 3D (con esquinas, como el visor de lo nuevo) y lo que cuenta */
+  .view { position: relative; flex: 1 1 auto; min-height: 0; margin-bottom: 12px; border-radius: 6px; background: radial-gradient(closest-side, color-mix(in srgb, var(--paper) 60%, transparent), transparent); }
   .view::after { content: ''; position: absolute; inset: 0; --c: var(--river-wood); pointer-events: none; }
   .view canvas { position: absolute; left: 0; top: 0; display: block; image-rendering: pixelated; cursor: grab; touch-action: none; }
   .view canvas:global(.dragging) { cursor: grabbing; }
@@ -264,17 +334,24 @@ const BOOK = 'M1 0h5v1H1zM8 0h5v1H8zM0 1h1v8H0zM13 1h1v8h-1zM6 1h2v9H6zM1 9h5v1H
   .right.secret .view::before { content: '?'; position: absolute; inset: 0; display: grid; place-items: center; font: 600 5rem/1 var(--display); color: var(--soft); }
   .right.secret.got .view::before { content: '★'; color: var(--hl); }
   .info { flex: none; }
-  .tags { display: flex; gap: 8px; margin: 0 0 10px; min-height: 18px; }
+  .tags { display: flex; gap: 8px; margin: 0 0 8px; min-height: 18px; }
   .tags span { padding: 4px 10px; border-radius: 99px; font: 600 .68rem/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; }
   .tags span:empty { display: none; }
   .tags .kind { background: var(--river-wood); color: var(--river-parch); }
   .tags .lv { background: var(--accent); color: var(--ink-dark); }
   .tags .lv[data-l='easy'] { background: var(--river-zone); }
   .tags .lv[data-l='hard'] { background: var(--river-float); color: var(--paper); }
-  .info .name { margin: 0 0 8px; font: 600 clamp(1.4rem, 2vw, 1.9rem)/1.05 var(--display); }
-  .info .text { margin: 0 0 8px; font-size: .98rem; line-height: 1.45; min-height: 4.35em; }
-  .info .count { margin: 0; font: 500 .8rem var(--mono); color: var(--soft); }
-  .info .count:empty { display: none; }
+  .tags .lv :global(span) { padding: 0; letter-spacing: 0; }
+  .info .name { margin: 0 0 2px; font: 600 clamp(1.4rem, 2vw, 1.9rem)/1.05 var(--display); }
+  /* los datos de la ficha: en una fila, con su etiqueta encima */
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 8px 0 10px; padding: 8px 0; border-block: 2px dashed var(--hair); }
+  .stats div[hidden] { display: none; }
+  .stats dt { margin: 0 0 3px; font: 500 .64rem var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--soft); }
+  .stats dd { margin: 0; font: 600 .85rem/1.3 var(--font); }
+  .stats :global(.rec) { display: block; white-space: nowrap; }
+  .right.secret .stats, .right.secret .tags { display: none; }
+  .info .text { margin: 0; font-size: .96rem; line-height: 1.45; min-height: 4.35em; }
+  .info .text :global(.of) { font: 500 .8rem var(--mono); color: var(--soft); }
   .right :global(em) { font-style: normal; color: var(--hl); font-weight: 600; }
 
   /* la tapa (solo mientras se abre) y el botón de cerrar */
@@ -300,15 +377,17 @@ const BOOK = 'M1 0h5v1H1zM8 0h5v1H8zM0 1h1v8H0zM13 1h1v8h-1zM6 1h2v9H6zM1 9h5v1H
   .close:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
 
   /* calma: sin rebotes, sacudidas ni la tapa girando; solo fundidos */
-  :global(.calm) .book.bump, :global(.calm) .found.on .frame, :global(.calm) .found.on .panel,
+  :global(.calm) .book.bump, :global(.calm) .tally.bump, :global(.calm) .found.on .frame, :global(.calm) .found.on .panel,
   :global(.calm) .bang.on span, :global(.calm) .secret.got .star, :global(.calm) .journal .left { animation: none; }
-  :global(.calm) .slot:hover, :global(.calm) .close:hover { translate: none; }
+  :global(.calm) .slot:hover, :global(.calm) .close:hover, :global(.calm) .arrow:hover { translate: none; }
   :global(.calm) .say, :global(.calm) .say.on, :global(.calm) .say.out { translate: -50% 0; scale: 1; transition: opacity .25s ease; }
   :global(.calm) .journal .flap { display: none; }
   :global(.calm) .journal:global(.opening) .tome { animation: fade-in .3s ease; }
+  :global(.calm) .right:global(.turn) .view, :global(.calm) .right:global(.turn) .info,
+  :global(.calm) .right:global(.turn-back) .view, :global(.calm) .right:global(.turn-back) .info { animation: fade-in .25s ease; }
   @keyframes fade-in { 0% { opacity: 0; } }
-  :global(.calm) .toast.go { animation: toast-calm .9s ease-out; }
-  @keyframes toast-calm { 0%, 100% { opacity: 0; } 25%, 70% { opacity: 1; } }
+  :global(.calm) .toast.go { animation: toast-calm 1.3s ease-out; }
+  @keyframes toast-calm { 0%, 100% { opacity: 0; } 18%, 78% { opacity: 1; } }
 
   @media (max-width: 720px) {
     .body { padding-top: 2vh; }
@@ -316,29 +395,38 @@ const BOOK = 'M1 0h5v1H1zM8 0h5v1H8zM0 1h1v8H0zM13 1h1v8h-1zM6 1h2v9H6zM1 9h5v1H
     .corner { top: calc(var(--pad) + 2vh); }
     .book { padding: 9px 13px; gap: 8px; }
     .book .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .tally { top: calc(var(--pad) + 2vh + 48px); padding: 6px 12px; gap: 7px; font-size: .9rem; }
+    .tally .ico { width: 18px; height: 10px; }
     /* el bocadillo: encima del botón de sonido, casi de lado a lado */
     .say { bottom: 64px; max-width: calc(100% - 24px); padding: 11px 16px; font-size: 1rem; }
-    /* lo nuevo: arriba (volver se aparta), el marco encima del papel */
-    .found { --fr: min(44vw, 22svh); left: 50%; top: calc(var(--pad) + 1vh); translate: -50% 0; flex-direction: column; gap: 10px; width: calc(100% - 2 * var(--pad)); }
+    /* lo nuevo: arriba (volver y el contador se apartan), el marco encima del papel */
+    .found { --fr: min(40vw, 20svh); left: 50%; top: calc(var(--pad) + 1vh); translate: -50% 0; flex-direction: column; gap: 10px; width: calc(100% - 2 * var(--pad)); }
     .panel { width: 100%; max-width: 380px; padding: 16px 18px 18px; }
     .found .text { font-size: .93rem; margin-bottom: 12px; }
-    .river.revealing .body { opacity: 0; }
-    /* el cuaderno: casi toda la pantalla, una sola columna (lo elegido arriba, las casillas abajo), puntos de 1 px */
+    .river.revealing .body, .river.revealing .tally { opacity: 0; transition: opacity .3s ease; }
+    /* el bestiario: casi toda la pantalla, una sola columna (la ficha arriba, las casillas abajo), puntos de 1 px */
     .journal { width: calc(100vw - 12px); height: calc(100svh - 12px); }
     .tome { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; padding: 6px; box-shadow: 0 0 0 2px var(--river-dark); }
     .tome::after { display: none; }
-    .right { order: -1; padding: 14px 14px 10px; border-radius: 8px 8px 3px 3px; box-shadow: none; }
+    .right { order: -1; padding: 10px 12px 8px; border-radius: 8px 8px 3px 3px; box-shadow: none; }
     .left { padding: 10px 12px 6px; border-radius: 3px 3px 8px 8px; box-shadow: inset 0 14px 14px -14px var(--edge); }
     .head { margin-bottom: 8px; padding-bottom: 6px; }
     .head h2 { font-size: 1.2rem; }
     .left h3 { margin-bottom: 5px; font-size: .66rem; }
     .slots { --tile: 48px; grid-template-columns: repeat(6, var(--tile)); justify-content: space-between; gap: 7px 0; margin-bottom: 10px; }
+    .slot .no { left: 3px; bottom: 2px; font-size: .55rem; }
+    .slot .cr { right: 3px; top: 3px; width: 10px; height: 7px; }
     .secret .star { font-size: 1.4rem; }
-    .view { margin-bottom: 8px; }
+    .flip { margin-right: 46px; margin-bottom: 4px; } /* la cruz de cerrar, arriba a la derecha */
+    .arrow { width: 30px; height: 30px; font-size: 1.2rem; }
+    .view { margin-bottom: 6px; }
     .right.secret .view::before { font-size: 3.6rem; }
-    .tags { margin-bottom: 6px; }
-    .info .name { font-size: 1.3rem; margin-bottom: 4px; }
-    .info .text { font-size: .9rem; line-height: 1.4; min-height: 0; margin-bottom: 4px; }
+    .tags { margin-bottom: 4px; }
+    .info .name { font-size: 1.3rem; }
+    .stats { gap: 6px; margin: 4px 0 6px; padding: 5px 0; }
+    .stats dt { font-size: .56rem; letter-spacing: .04em; }
+    .stats dd { font-size: .76rem; }
+    .info .text { font-size: .88rem; line-height: 1.38; min-height: 0; }
     .flap { left: 0; border-radius: 14px; }
     .shut { top: 12px; right: 12px; }
     .close { width: 38px; height: 38px; font-size: 1.4rem; }
@@ -353,14 +441,15 @@ const BOOK = 'M1 0h5v1H1zM8 0h5v1H8zM0 1h1v8H0zM13 1h1v8h-1zM6 1h2v9H6zM1 9h5v1H
 <script>
   import { calm } from '../lib/motion';
   import { sfx } from '../lib/sound';
-  import { load, persist, have, TOTAL, journal, type JournalTexts } from './river/journal';
-  import { CATCHES, type CatchId } from './river/catalog';
+  import { load, persist, have, caught, note, fresh, crownOf, TOTAL, CROWN_SVG, journal, type JournalTexts } from './river/journal';
+  import { CATCHES, toCm, type CatchId } from './river/catalog';
   import type { LineKey } from './river/river';
 
   type Texts = {
     lines: Record<LineKey | 'hello' | 'complete', string>;
     catches: Record<CatchId, { name: string; text: string; say: string }>;
-    kinds: { fish: string; treasure: string }; journal: JournalTexts;
+    kinds: { fish: string; treasure: string }; record: string; crowns: { big: string; small: string }; cm: string;
+    journal: JournalTexts;
   };
   const stage = document.querySelector<HTMLElement>('.stage.river');
   const canvas = stage?.querySelector<HTMLCanvasElement>('canvas.water');
@@ -423,32 +512,43 @@ const BOOK = 'M1 0h5v1H1zM8 0h5v1H8zM0 1h1v8H0zM13 1h1v8h-1zM6 1h2v9H6zM1 9h5v1H
       else show();
     };
 
-    // ── Lo pescado (en este navegador) y el botón del cuaderno ──
+    // ── Lo pescado (en este navegador), el contador y el botón del bestiario ──
     let save = load();
     let last: CatchId | null = null, party = false;
+    // lo último que ha salido del agua (para la pastilla de cuando llega al bestiario): lo que mide y si es un récord
+    let landed: { size: number; record: boolean } | null = null;
     const book = stage.querySelector<HTMLButtonElement>('[data-book]')!;
     const count = book.querySelector('[data-count]')!;
+    const tally = stage.querySelector<HTMLElement>('.tally')!;
+    const tallyN = tally.querySelector('[data-tally]')!;
     const toastEl = stage.querySelector<HTMLElement>('[data-toast]')!;
     const showCount = () => {
       const n = have(save.got);
       count.textContent = `${n}/${TOTAL}`;
       book.classList.toggle('done', n === TOTAL);
+      tallyN.textContent = String(caught(save.got));
     };
     showCount();
     const restart = (el: HTMLElement, cls: string) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
     const J = journal({
       dialog, texts: T.journal, save: () => save, reduced,
-      onReset: () => { save = { got: {}, done: false }; last = null; persist(save); showCount(); },
+      onReset: () => { save = fresh(); last = null; persist(save); showCount(); },
     });
+    const cmOf = (id: CatchId, size: number) => { const v = toCm(id, size); return v === null ? '' : T.cm.replace('{n}', String(v)); };
 
     // ── La ficha de lo nuevo ──
     const found = stage.querySelector<HTMLElement>('[data-found]')!;
     const frame = found.querySelector<HTMLElement>('.frame')!;
     const keep = found.querySelector<HTMLButtonElement>('[data-keep]')!;
-    const fill = (id: CatchId) => {
-      found.querySelector('[data-kind]')!.textContent = T.kinds[CATCHES[id].kind];
+    const fill = (id: CatchId, size: number) => {
+      const def = CATCHES[id];
+      found.querySelector('[data-kind]')!.textContent = T.kinds[def.kind];
       found.querySelector('[data-name]')!.textContent = T.catches[id].name;
+      found.querySelector('[data-latin]')!.textContent = def.latin ?? '';
       found.querySelector('[data-text]')!.textContent = T.catches[id].text;
+      // lo que mide (los peces) y, si es de récord, su corona
+      const c = crownOf(size), cm = cmOf(id, size);
+      found.querySelector('[data-size]')!.innerHTML = cm ? `<span>${cm}</span>${c ? `<span class="crown ${c}">${CROWN_SVG}${T.crowns[c]}</span>` : ''}` : '';
     };
     const hideFound = () => { found.classList.remove('on'); stage.classList.remove('revealing'); };
 
@@ -462,11 +562,11 @@ const BOOK = 'M1 0h5v1H1zM8 0h5v1H8zM0 1h1v8H0zM13 1h1v8h-1zM6 1h2v9H6zM1 9h5v1H
           canvas, reduced, delay: dived ? 0.9 : 0.5,
           got: () => save.got,
           line: (k) => say(T.lines[k]),
-          onCatch: (id) => { // se apunta ya (aunque te vayas antes de que llegue al cuaderno)
-            const isNew = !(save.got[id] ?? 0);
-            save.got[id] = (save.got[id] ?? 0) + 1;
+          onCatch: (id, size) => { // se apunta ya (aunque te vayas antes de que llegue al bestiario)
+            const { isNew, record } = note(save, id, size);
             persist(save);
-            if (isNew) fill(id);
+            landed = { size, record };
+            if (isNew) fill(id, size);
             return isNew;
           },
           showAt: () => {
@@ -482,11 +582,15 @@ const BOOK = 'M1 0h5v1H1zM8 0h5v1H8zM0 1h1v8H0zM13 1h1v8h-1zM6 1h2v9H6zM1 9h5v1H
           onStored: (id, isNew) => {
             last = id;
             showCount();
-            restart(book, 'bump');
-            toastEl.textContent = isNew ? T.journal.catches[id].name : '+1';
+            restart(book, 'bump'); restart(tally, 'bump');
+            // en la pastilla: lo nuevo, su nombre; lo repetido, "+1" y lo que mide (o "¡Récord!", o su corona)
+            const size = landed?.size ?? 0.5, cm = cmOf(id, size), c = crownOf(size);
+            toastEl.textContent = isNew ? T.journal.catches[id].name
+              : [c ? T.crowns[c] : landed?.record ? T.record : '+1', cm].filter(Boolean).join(' · ');
             restart(toastEl, 'go');
+            landed = null;
             if (dialog.open) J.render();
-            // ¡todo! El dato secreto: lo dice, se abre el cuaderno por ahí y, al cerrarlo, la mano lo celebra
+            // ¡todo! El dato secreto: lo dice, se abre el bestiario por ahí y, al cerrarlo, la mano lo celebra
             if (isNew && have(save.got) === TOTAL && !save.done) {
               save.done = true; persist(save);
               sfx.reward();
@@ -498,14 +602,14 @@ const BOOK = 'M1 0h5v1H1zM8 0h5v1H8zM0 1h1v8H0zM13 1h1v8h-1zM6 1h2v9H6zM1 9h5v1H
           book: () => book.getBoundingClientRect(),
           bang: stage.querySelector<HTMLElement>('.bang')!,
         });
-        // las miniaturas del cuaderno, cuando no haya nada que hacer (así se abre al momento)
+        // las miniaturas del bestiario, cuando no haya nada que hacer (así se abre al momento)
         window.setTimeout(() => { if ('requestIdleCallback' in window) requestIdleCallback(() => J.preload(), { timeout: 3000 }); else J.preload(); }, 3500);
-      } catch { /* sin WebGL: el fondo de color, sin juego (el cuaderno sí se puede mirar) */ }
+      } catch { /* sin WebGL: el fondo blanco, sin juego (el bestiario sí se puede mirar) */ }
     });
 
     keep.addEventListener('click', () => river?.dismiss());
     addEventListener('keydown', (e) => { if (e.key === 'Escape' && river?.showing() && !dialog.open) river.dismiss(); });
-    // con el cuaderno abierto, el laguito espera (que no pique nada mientras lees)
+    // con el bestiario abierto, el laguito espera (que no pique nada mientras lees)
     function openBook(id?: CatchId | 'secret') { river?.hold(true); J.open(id); }
     book.addEventListener('click', () => openBook(last ?? undefined));
     dialog.addEventListener('close', () => {

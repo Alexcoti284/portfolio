@@ -1,27 +1,30 @@
 // ─────────────────────────────────────────────────────────────
 //  Lo que se puede pescar en el laguito (la zona personal; por dentro aún se
-//  llama "river"): 8 peces —los "épicos" (pez espada, tiburón martillo, pez
-//  globo y rape abisal), la raya, el pulpo y el cangrejo (en este laguito pica
-//  de todo) y el siluro, el favorito de Alex, que vive en lo más hondo— y 9
-//  "tesoros" que cuentan algo de Alex (sus videojuegos, animes y animales
-//  favoritos, y la pesca). Cada cosa tiene su ficha en el cuaderno (textos:
-//  content.ts → river.catches, en los 3 idiomas) y su modelo 3D (models.ts).
-//  Aquí, sin three.js: el orden del cuaderno, lo difícil que es cada uno (de
-//  eso depende lo grande que es su sombra y cómo pica: river.ts → LEVEL) y la
-//  forma de su sombra en el agua.
+//  llama "river"): 10 bichos de agua dulce (Alex pidió peces de río en vez de
+//  los del mar) —el carpín dorado, la perca, el cangrejo de río, la trucha
+//  arcoíris, la carpa koi, la anguila, el ajolote, el lucio, el esturión y el
+//  siluro, el favorito de Alex, que vive en lo más hondo— y 9 "tesoros" que
+//  cuentan algo de Alex (sus videojuegos, animes y animales favoritos, y la
+//  pesca). Cada cosa tiene su ficha en el bestiario (textos: content.ts →
+//  river.catches, en los 3 idiomas) y su modelo 3D (models.ts).
+//  Aquí, sin three.js: el orden del bestiario, lo difícil que es cada uno (de
+//  eso depende lo grande que es su sombra y cómo pica: river.ts → LEVEL), la
+//  forma de su sombra, por dónde anda (home) y lo que mide (cm).
 // ─────────────────────────────────────────────────────────────
 
-/** El orden del cuaderno: primero los peces (el siluro, el último) y luego los tesoros */
-export const CATCH_IDS = ['swordfish', 'hammerhead', 'puffer', 'angler', 'ray', 'octopus', 'crab', 'wels', 'tire', 'pickaxe', 'd6', 'mask', 'whistle', 'hourglass', 'yarn', 'venom', 'boot'] as const;
+/** El orden del bestiario: primero los peces (el siluro, el último) y luego los tesoros */
+export const CATCH_IDS = ['goldfish', 'perch', 'crayfish', 'trout', 'koi', 'eel', 'axolotl', 'pike', 'sturgeon', 'wels', 'tire', 'pickaxe', 'd6', 'mask', 'whistle', 'hourglass', 'yarn', 'venom', 'boot'] as const;
 export type CatchId = (typeof CATCH_IDS)[number];
 export type CatchKind = 'fish' | 'treasure';
-/** Lo difícil que es de pescar: lo grande que es su sombra, lo que tarda en decidirse y el margen para hacer clic
- *  cuando pica (river.ts → LEVEL). Lo difícil es también lo más raro */
+/** Lo difícil que es de pescar: lo grande que es su sombra, lo que tarda en decidirse, si sale corriendo y el margen
+ *  para hacer clic cuando pica (river.ts → LEVEL). Lo difícil es también lo más raro */
 export type Level = 'easy' | 'normal' | 'hard';
-/** La forma de su sombra (river.ts la dibuja; el número es el que va al shader): un pez, la raya (un rombo con cola),
- *  algo redondo (el pez globo, el pulpo, el cangrejo), un pez con espada, uno con la cabeza de martillo, uno con su
- *  lucecita delante (el rape) y algo quieto en el fondo que brilla (los tesoros) */
-export const SHAPES = { fish: 0, ray: 1, round: 2, sword: 3, hammer: 4, angler: 5, thing: 6 } as const;
+/** Por dónde anda: cerca de la orilla, en medio o en lo más hondo (el bestiario lo dice: así sabes dónde echar el corcho) */
+export type Home = 'shore' | 'open' | 'deep';
+/** La forma de su sombra (el número va al shader, world.ts → shape): un pez rechoncho, uno alargado, una anguila, un
+ *  cangrejo de río, el siluro (cabeza ancha y bigotes), el esturión (el morro en punta), el ajolote (branquias y
+ *  patitas) y algo quieto en el fondo que brilla (los tesoros) */
+export const SHAPES = { fish: 0, long: 1, eel: 2, craw: 3, cat: 4, sturgeon: 5, axolotl: 6, thing: 7 } as const;
 export type Shape = keyof typeof SHAPES;
 
 export interface CatchDef {
@@ -29,35 +32,43 @@ export interface CatchDef {
   level: Level;
   /** la forma de su sombra */
   shape: Shape;
+  /** por dónde anda (los tesoros: dónde se quedan, en el fondo) */
+  home: Home;
   /** lo fácil que es que salga (relativo a los demás) */
   odds: number;
   /** solo sale en lo más hondo, y cuando ya tienes media colección: el siluro */
   deep?: boolean;
   /** su sombra, algo más grande o más pequeña que las de su dificultad (1 = igual) */
   size?: number;
+  /** lo que mide, del más pequeño al más grande (cm): cada uno sale de un tamaño (el bestiario guarda el récord) */
+  cm?: [number, number];
+  /** su nombre científico (en latín: el mismo en todos los idiomas) */
+  latin?: string;
 }
 
 export const CATCHES: Record<CatchId, CatchDef> = {
-  swordfish:  { kind: 'fish', level: 'hard', shape: 'sword', odds: 0.8 },
-  hammerhead: { kind: 'fish', level: 'hard', shape: 'hammer', odds: 0.8 },
-  puffer:     { kind: 'fish', level: 'normal', shape: 'round', odds: 1.1, size: 0.9 },
-  angler:     { kind: 'fish', level: 'normal', shape: 'angler', odds: 0.9 },
-  ray:        { kind: 'fish', level: 'easy', shape: 'ray', odds: 1.1, size: 1.15 },
-  octopus:    { kind: 'fish', level: 'normal', shape: 'round', odds: 1 },
-  crab:       { kind: 'fish', level: 'easy', shape: 'round', odds: 1.1, size: 0.85 },
-  wels:       { kind: 'fish', level: 'hard', shape: 'fish', odds: 0.7, deep: true, size: 1.35 },
-  tire:       { kind: 'treasure', level: 'normal', shape: 'thing', odds: 0.8 },
-  pickaxe:    { kind: 'treasure', level: 'normal', shape: 'thing', odds: 0.8 },
-  d6:         { kind: 'treasure', level: 'hard', shape: 'thing', odds: 0.8 },
-  mask:       { kind: 'treasure', level: 'hard', shape: 'thing', odds: 0.8 },
-  whistle:    { kind: 'treasure', level: 'normal', shape: 'thing', odds: 0.8 },
-  hourglass:  { kind: 'treasure', level: 'normal', shape: 'thing', odds: 0.8 },
-  yarn:       { kind: 'treasure', level: 'easy', shape: 'thing', odds: 0.8 },
-  venom:      { kind: 'treasure', level: 'normal', shape: 'thing', odds: 0.8 },
-  boot:       { kind: 'treasure', level: 'easy', shape: 'thing', odds: 1.1 },
+  goldfish:  { kind: 'fish', level: 'easy', shape: 'fish', home: 'shore', odds: 1.2, size: 0.78, cm: [8, 30], latin: 'Carassius auratus' },
+  perch:     { kind: 'fish', level: 'easy', shape: 'fish', home: 'open', odds: 1.15, size: 0.95, cm: [12, 45], latin: 'Perca fluviatilis' },
+  crayfish:  { kind: 'fish', level: 'easy', shape: 'craw', home: 'shore', odds: 1.05, size: 0.9, cm: [6, 16], latin: 'Austropotamobius pallipes' },
+  trout:     { kind: 'fish', level: 'normal', shape: 'long', home: 'open', odds: 1, size: 1.05, cm: [25, 75], latin: 'Oncorhynchus mykiss' },
+  koi:       { kind: 'fish', level: 'normal', shape: 'fish', home: 'open', odds: 0.95, size: 1.1, cm: [35, 95], latin: 'Cyprinus rubrofuscus' },
+  eel:       { kind: 'fish', level: 'normal', shape: 'eel', home: 'shore', odds: 0.9, size: 1.3, cm: [40, 130], latin: 'Anguilla anguilla' },
+  axolotl:   { kind: 'fish', level: 'normal', shape: 'axolotl', home: 'shore', odds: 0.85, size: 0.95, cm: [15, 30], latin: 'Ambystoma mexicanum' },
+  pike:      { kind: 'fish', level: 'hard', shape: 'long', home: 'shore', odds: 0.85, size: 1.05, cm: [45, 130], latin: 'Esox lucius' },
+  sturgeon:  { kind: 'fish', level: 'hard', shape: 'sturgeon', home: 'deep', odds: 0.7, size: 1.2, cm: [80, 250], latin: 'Acipenser sturio' },
+  wels:      { kind: 'fish', level: 'hard', shape: 'cat', home: 'deep', odds: 0.7, deep: true, size: 1.3, cm: [80, 270], latin: 'Silurus glanis' },
+  tire:      { kind: 'treasure', level: 'normal', shape: 'thing', home: 'open', odds: 0.8 },
+  pickaxe:   { kind: 'treasure', level: 'normal', shape: 'thing', home: 'open', odds: 0.8 },
+  d6:        { kind: 'treasure', level: 'hard', shape: 'thing', home: 'deep', odds: 0.8 },
+  mask:      { kind: 'treasure', level: 'hard', shape: 'thing', home: 'deep', odds: 0.8 },
+  whistle:   { kind: 'treasure', level: 'normal', shape: 'thing', home: 'deep', odds: 0.8 },
+  hourglass: { kind: 'treasure', level: 'normal', shape: 'thing', home: 'open', odds: 0.8 },
+  yarn:      { kind: 'treasure', level: 'easy', shape: 'thing', home: 'shore', odds: 0.8 },
+  venom:     { kind: 'treasure', level: 'normal', shape: 'thing', home: 'open', odds: 0.8 },
+  boot:      { kind: 'treasure', level: 'easy', shape: 'thing', home: 'shore', odds: 1.1 },
 };
 
-/** El siluro solo sale cuando ya tienes esta parte del cuaderno */
+/** El siluro solo sale cuando ya tienes esta parte del bestiario */
 export const DEEP_AFTER = 8;
 
 /** Lo que sale (una sombra nueva en el agua): al azar, con más suerte para lo que aún no tienes (got = cuántos de cada
@@ -72,3 +83,15 @@ export function pickCatch(got: Partial<Record<CatchId, number>>, deep: boolean, 
   for (let i = 0; i < pool.length; i++) { r -= w[i]; if (r <= 0) return pool[i]; }
   return pool[pool.length - 1];
 }
+
+/** Lo grande que sale cada uno (0 = el más pequeño · 1 = el más grande; su sombra, también). Casi siempre, de por
+ *  medio; a veces, uno gigante o uno en miniatura (con corona, como en Monster Hunter) */
+export const CROWN = { big: 0.93, small: 0.07 };
+export function rollSize() {
+  const r = Math.random();
+  if (r < 0.05) return CROWN.big + Math.random() * (1 - CROWN.big);
+  if (r < 0.1) return Math.random() * CROWN.small;
+  return 0.1 + 0.8 * ((Math.random() + Math.random()) / 2);
+}
+/** De 0 → 1 a centímetros (lo que no tiene medida, null) */
+export const toCm = (id: CatchId, x: number) => { const c = CATCHES[id].cm; return c ? Math.round(c[0] + (c[1] - c[0]) * x) : null; };

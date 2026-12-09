@@ -1,50 +1,50 @@
 // ─────────────────────────────────────────────────────────────
 //  El laguito (la zona personal): LA MANO de la mascota con su caña, que hace
-//  de cursor (como el guante del saco de boxeo, guide/boxGlove.ts). Es el
-//  guante blanco de la mascota, con su puño de borde enrollado, cerrado sobre
-//  el mango de corcho de la caña (mascot/rod.ts, aquí más corta), en 3D y con
-//  el dithering de 1 bit de la mascota (puntos de 2 px; 1 en móvil).
+//  de cursor (como el guante del saco de boxeo, guide/boxGlove.ts, y como la
+//  mano de la pesca de Wii Play). Es el guante blanco de la mascota, con su puño
+//  de borde enrollado, cerrado sobre el mango de corcho de la caña
+//  (mascot/rod.ts), en 3D y con el dithering de 1 bit de la mascota, con un
+//  contorno de tinta para que se lea encima del agua.
 //
-//  · Se ve desde arriba y un poco desde delante (TILT), como el laguito: lo
-//    alto sube en la pantalla. Así el sedal cuelga de la punta "hacia abajo" y
-//    el corcho, colgando, queda encima de su sombra en el agua.
-//  · El punto del agua que queda bajo la punta de la caña es el "cursor" (donde
-//    cae el corcho): la mano se coloca para que ese punto quede justo bajo el
-//    puntero (ella queda al lado, abajo a la derecha).
+//  · Va DENTRO de la escena (world.ts), con su misma cámara: la punta de la
+//    caña queda en alto, justo encima del punto del agua al que apuntas (de ahí
+//    cuelga el corcho, con el sedal largo) y la mano, más baja, por delante
+//    (hacia ti) y un poco a la derecha: la caña levantada, como en la pesca de
+//    Wii Play (así se ve larga). Del puño sale la manga de la sudadera (como
+//    la de la mascota): se lee como un brazo.
 //  · Sigue al puntero y se ladea con la inercia (y el corcho, colgando, se
 //    balancea); aparece creciendo y se va encogiendo.
 //  · lower: la caña baja (el corcho llega al agua) o sube · jerk: un tirón
 //    hacia arriba (¡clic!) · bend: lo que se dobla cuando tira algo · reel: la
 //    manivela gira · cheer: lo celebra · shake: "ahí no" (no hay agua).
-//  Se pinta en el lienzo del laguito (river.ts), encima del agua y debajo de
-//  lo que sale del agua. En calma: sin inercia, sin balanceo ni rebotes.
+//  Se pinta encima de la escena y debajo de lo que sale del agua. En calma: sin
+//  inercia, sin balanceo ni rebotes.
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
 import { createDither } from '../mascot/dither';
-import { addLights, ROUGH } from '../mascot/model';
-import { COLORES as C } from '../mascot/look';
+import { ROUGH } from '../mascot/model';
+import { AJUSTES as A, COLORES as C } from '../mascot/look';
 import { buildRod } from '../mascot/rod';
+import { WATER } from './world';
 
-type Pt = { x: number; y: number };
-
-const FOV = 35;            // la perspectiva (como el guante de boxeo)
-const TILT = 0.55;         // rad: lo que se inclina la vista (0 = desde arriba del todo): lo alto sube en la pantalla
-const ROD_LEN = 2.3;       // el largo de la caña (unidades de la mascota; la que llevaba ella en la mano, 3,4)
-const LINE = 1.15;         // lo que cuelga el sedal de la punta (unidades)
-const AIR = { h: 0.95, pitch: 0.36 }; // la caña arriba: la mano a esa altura del agua y la caña así de levantada (rad)
-const LOW = { h: 0.6, pitch: 0.06 };  // la caña bajada: el corcho, en el agua
-const YAW = 0.42;          // hacia dónde apunta: hacia arriba y un poco a la izquierda (rad)…
-const YAW_X = 0.55;        // …y más hacia el lado por el que vas (como si estuvieras de pie abajo, en medio)
-const ROLL = 0.85;         // lo que gira el puño sobre la caña: los dedos, hacia arriba (que se vean desde aquí)
-const LEAN = 0.3;          // lo que se ladea al moverla rápido (rad, como mucho)
-const SWING = 26;          // lo que se balancea el corcho colgando (px, como mucho)
+const FIST = 0.5;             // el tamaño del puño (y de la manga): unidades del suelo por cada unidad de la mascota
+const LEN = 0.84;             // lo que mide la caña en la escena (unidades del suelo: el laguito mide 2 de fondo)…
+const ROD_LEN = LEN / FIST;   // …y en el modelo (unidades de la mascota)
+const LINE = 0.46;            // lo que cuelga el sedal de la punta, con la caña levantada (largo, como en Wii Play)
+const AIR = { tip: 1.2, hand: 0.55 };  // la caña levantada: la punta y la mano, así de altas sobre el agua
+const LOW = { tip: 0.78, hand: 0.42 }; // la caña bajada: el corcho, en el agua
+const SIDE = 0.24;            // la mano, a la derecha de la línea que va de ti al corcho
+const PLAYER = 2.7;           // dónde estás tú (delante del laguito: z = esto × su fondo): la caña apunta lejos de ti
+const ROLL = -0.25;           // lo que gira el puño sobre la caña: se ven los nudillos y la manga sale hacia abajo a la derecha
+const LEAN = 0.32;            // lo que se ladea al moverla rápido (rad, como mucho)
+const SWING = 0.11;           // lo que se balancea el corcho colgando (unidades, como mucho)
 const GROW = 0.32, SHRINK = 0.22; // s que tarda en aparecer (crece pasándose un pelín) y en irse
 
-/** El puño cerrado sobre el mango, en el marco de la caña: x hacia la punta, y a la izquierda, z hacia arriba (el
- *  cielo). Es el guante de la mascota (model.ts → makeArm: blanco, dedos gorditos de largos distintos, el pulgar corto
- *  y gordo y el puño con el borde enrollado), cerrado sobre el mango de corcho: los cuatro dedos lo rodean por la
- *  izquierda, uno detrás de otro (del índice, delante, al meñique); el dorso, a la derecha; el pulgar, encima, a lo
- *  largo de la caña, y el puño del guante sale hacia atrás (hacia la muñeca), con el borde enrollado y por dentro gris */
+/** El puño cerrado sobre el mango, en el marco de la caña: x hacia la punta, y a la izquierda, z hacia arriba. Es el
+ *  guante de la mascota (model.ts → makeArm: blanco, dedos gorditos de largos distintos, el pulgar corto y gordo y el
+ *  puño con el borde enrollado), cerrado sobre el mango de corcho: los cuatro dedos lo rodean por la izquierda, uno
+ *  detrás de otro (del índice, delante, al meñique); el dorso, a la derecha; el pulgar, encima, a lo largo de la caña,
+ *  y el puño del guante sale hacia atrás (hacia la muñeca), con el borde enrollado y, de él, la manga de la sudadera */
 function buildFist() {
   const glove = new THREE.MeshStandardMaterial({ color: C.guante, roughness: ROUGH.guante });
   const inside = new THREE.MeshStandardMaterial({ color: '#7d7d7d', roughness: 0.9 });
@@ -76,21 +76,25 @@ function buildFist() {
   });
   // el pulgar: encima, a lo largo de la caña (hacia la punta), corto y gordo, un poco a la izquierda
   add(new THREE.CapsuleGeometry(0.068, 0.15, 6, 12), [0.1, 0.035, 0.14], [1, 1, 1], rot(Z, -Math.PI / 2).premultiply(rot(Y, 0.12)));
-  // el puño del guante, hacia la muñeca (atrás, a la derecha y un poco abajo): un poco más ancho hacia el codo, con el
-  // borde enrollado y, por dentro, gris (como el del guante de boxeo)
-  const w = new THREE.Vector3(-0.8, -0.5, -0.25).normalize();
+  // el puño del guante, hacia la muñeca (atrás y a la derecha): un poco más ancho hacia el codo y con
+  // el borde enrollado (como el de la mascota)…
+  const w = new THREE.Vector3(-0.9, -0.4, -0.05).normalize();
   const along = new THREE.Quaternion().setFromUnitVectors(Y, w);
   const base = new THREE.Vector3(-0.08, -0.1, 0);
   const at = (k: number) => base.clone().addScaledVector(w, k).toArray() as [number, number, number];
   add(new THREE.CylinderGeometry(0.235, 0.2, 0.26, 28), at(0.3), [1, 1, 1], along);
   add(new THREE.TorusGeometry(0.232, 0.034, 8, 28), at(0.43), [1, 1, 1], new THREE.Quaternion().setFromUnitVectors(Z, w));
   add(new THREE.CircleGeometry(0.21, 28), at(0.432), [1, 1, 1], new THREE.Quaternion().setFromUnitVectors(Z, w), inside);
+  // …y, saliendo de él hacia ti, la manga de la sudadera (un pelín más estrecha que el puño, con el codo redondo): así
+  // no parece un jarrón, sino un brazo
+  const sleeve = new THREE.MeshStandardMaterial({ color: A.cuerpo.sudadera, roughness: ROUGH.tela });
+  add(new THREE.CapsuleGeometry(0.19, 0.62, 6, 24), at(0.43 + 0.31), [1, 1, 1], along, sleeve);
   return g;
 }
 
 export interface Hand {
-  /** el punto del agua que va bajo la punta de la caña (px de pantalla): el puntero */
-  to(x: number, y: number, snap?: boolean): void;
+  /** el punto del agua (x, z) al que apuntas: la punta de la caña queda encima */
+  to(x: number, z: number, snap?: boolean): void;
   /** se ve o no (crece / encoge) */
   show(on: boolean): void;
   /** la caña baja (el corcho llega al agua) o sube */
@@ -105,11 +109,12 @@ export interface Hand {
   shake(): void;
   step(dt: number): void;
   render(time: number): void;
-  setSize(W: number, H: number, w: number, h: number, narrow: boolean): void;
-  /** dónde están (px de pantalla): la punta, el corcho colgando, el punto del agua bajo la punta y la mano (su sombra) */
-  readonly tip: Pt; readonly air: Pt; readonly ground: Pt; readonly palm: Pt;
-  /** lo que mide (px por unidad de la mascota: para la sombra de la mano) y si se ve */
-  readonly unit: number; readonly shown: number;
+  /** el tamaño del lienzo (en puntos) y el fondo del laguito (para saber dónde estás tú) */
+  setSize(w: number, h: number, rz: number): void;
+  /** dónde están (en la escena): la punta de la caña, el corcho colgando y la mano */
+  readonly tip: THREE.Vector3; readonly air: THREE.Vector3; readonly palm: THREE.Vector3;
+  /** si se ve (0 → 1) */
+  readonly shown: number;
   dispose(): void;
 }
 
@@ -121,60 +126,41 @@ const spring = (s: { x: number; v: number }, to: number, w: number, dt: number) 
   s.x += s.v * dt;
 };
 
-export function createHand(renderer: THREE.WebGLRenderer, reduced: boolean): Hand {
+export function createHand(renderer: THREE.WebGLRenderer, reduced: boolean, camera: THREE.Camera): Hand {
   const scene = new THREE.Scene();
-  addLights(scene);
-  const camera = new THREE.PerspectiveCamera(FOV, 1, 1, 10000);
+  // la luz: de arriba a la izquierda y un poco de delante (como la de la escena), y una suave general
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x6a6a6a, 0.55));
+  const key = new THREE.DirectionalLight(0xffffff, 2.5);
+  key.position.set(-3, 2.5, 2);
+  scene.add(key);
   const dither = createDither(renderer);
   const fx = { sil: 0, dissolve: 0, noise: 0, flash: 0, outline: 1 }; // con contorno: que se lea encima del agua
 
-  // aim: dónde está y lo que mide · view: la vista inclinada · body: la mano, a su altura del agua · yawG / pitchG:
-  // hacia dónde apunta la caña y lo levantada que va · grip: el puño y la caña (x = a lo largo de la caña)
-  const aim = new THREE.Group(), view = new THREE.Group(), body = new THREE.Group();
-  const yawG = new THREE.Group(), pitchG = new THREE.Group(), grip = new THREE.Group();
-  view.rotation.x = -TILT;
-  aim.add(view); view.add(body); body.add(yawG); yawG.add(pitchG); pitchG.add(grip);
-  grip.add(buildFist());
+  // grip: el puño y la caña (x = a lo largo de la caña), colocados en la escena. El puño gira sobre la caña (inner, que
+  // se vean los dedos); la caña no: así, al doblarse, se dobla hacia el agua
+  const grip = new THREE.Group(), inner = new THREE.Group(), holder = new THREE.Group();
+  grip.add(inner, holder);
+  inner.add(buildFist());
   const rod = buildRod(ROD_LEN);
-  rod.root.rotation.z = -Math.PI / 2; // su +y, a lo largo de la caña (x); el carrete, encima (z)
-  grip.add(rod.root);
-  scene.add(aim);
-  aim.visible = false;
+  holder.rotation.z = -Math.PI / 2; // su +y, a lo largo de la caña (x)…
+  rod.root.rotation.y = Math.PI;    // …y el carrete, debajo (-z: colgando, como el de una caña de verdad)
+  holder.add(rod.root);
+  scene.add(grip);
+  grip.visible = false;
 
-  let W = 1, H = 1, D = 1, U = 90;
-  let tx = 0, ty = 0, px = 0, py = 0, vx = 0, vy = 0, placed = false, on = false, vis = 0, time = 0;
-  const low = { x: 0, v: 0 }, bend = { x: 0, v: 0 }, jerk = { x: 0, v: 0 }, bob = { x: 0, v: 0 };
+  let rz = 1, tx = 0, tz = 0, px = 0, pz = 0, vx = 0, vz = 0, placed = false, on = false, vis = 0, time = 0;
+  const low = { x: 0, v: 0 }, bend = { x: 0, v: 0 }, jerk = { x: 0, v: 0 };
   let lowTo = 0, bendTo = 0, reeling = false, crank = 0, cheerT = -1, shakeT = -1;
-  const swing = { x: 0, y: 0, vx: 0, vy: 0 }, tipV = { x: 0, y: 0 }, lastTip = { x: 0, y: 0 };
-  const out = { tip: { x: 0, y: 0 }, air: { x: 0, y: 0 }, ground: { x: 0, y: 0 }, palm: { x: 0, y: 0 } };
-  const v3 = new THREE.Vector3(), w3 = new THREE.Vector3(), t3 = new THREE.Vector3();
-
-  const project = (p: THREE.Vector3, o: Pt) => {
-    v3.copy(p).project(camera);
-    o.x = ((v3.x + 1) / 2) * W; o.y = ((1 - v3.y) / 2) * H;
-    return o;
-  };
-  /** El punto del agua bajo la punta (en el mundo) */
-  const groundOf = (o: THREE.Vector3) => { rod.tip.getWorldPosition(o); view.worldToLocal(o); o.z = 0; return view.localToWorld(o); };
-  const tmp = { x: 0, y: 0 };
-  /** Coloca la mano para que el punto del agua bajo la punta quede en (x, y) (dos pasadas: con perspectiva no es lineal) */
-  const place = (x: number, y: number) => {
-    aim.position.set(x, -y, 0);
-    for (let i = 0; i < 2; i++) {
-      aim.updateMatrixWorld(true);
-      groundOf(w3);
-      project(w3, tmp);
-      const k = (D - w3.z) / D; // a esa profundidad, un px de pantalla es esto en el mundo
-      aim.position.x += (x - tmp.x) * k;
-      aim.position.y -= (y - tmp.y) * k;
-    }
-    aim.updateMatrixWorld(true);
-  };
+  const swing = { x: 0, z: 0, vx: 0, vz: 0 }, tipV = new THREE.Vector3(), lastTip = new THREE.Vector3();
+  const out = { tip: new THREE.Vector3(), air: new THREE.Vector3(), palm: new THREE.Vector3() };
+  const T = new THREE.Vector3(), Hp = new THREE.Vector3(), A = new THREE.Vector3(), Up = new THREE.Vector3(0, 1, 0);
+  const Xb = new THREE.Vector3(), Yb = new THREE.Vector3(), Zb = new THREE.Vector3(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
+  const AX = new THREE.Vector3(1, 0, 0);
 
   const hand: Hand = {
-    to(x, y, snap = false) {
-      tx = x; ty = y;
-      if (snap || !placed) { px = x; py = y; vx = vy = 0; swing.x = swing.y = swing.vx = swing.vy = 0; placed = true; }
+    to(x, z, snap = false) {
+      tx = x; tz = z;
+      if (snap || !placed) { px = x; pz = z; vx = vz = 0; swing.x = swing.z = swing.vx = swing.vz = 0; placed = true; }
     },
     show(v) { on = v; },
     lower(v) { lowTo = v ? 1 : 0; },
@@ -186,87 +172,87 @@ export function createHand(renderer: THREE.WebGLRenderer, reduced: boolean): Han
     step(dt) {
       time += dt;
       vis = reduced ? +on : clamp(vis + (on ? dt / GROW : -dt / SHRINK), 0, 1);
-      aim.visible = vis > 0.001;
+      grip.visible = vis > 0.001;
       // la velocidad del puntero (suavizada): para ladearla con la inercia
       if (dt > 0) {
         const k = 1 - Math.exp(-dt * 10);
-        vx += ((tx - px) / dt - vx) * k; vy += ((ty - py) / dt - vy) * k;
+        vx += ((tx - px) / dt - vx) * k; vz += ((tz - pz) / dt - vz) * k;
       }
-      px = tx; py = ty;
+      px = tx; pz = tz;
       spring(low, lowTo, reduced ? 30 : 15, dt);
       spring(bend, bendTo, 16, dt);
       spring(jerk, 0, 10, dt);
-      spring(bob, 0, 6, dt);
       if (reeling) { crank += dt * 18; rod.crank(crank); }
       const sway = (v: number, m: number) => (reduced ? 0 : clamp(v, -m, m));
-      let yaw = Math.PI / 2 + YAW + (YAW_X * (W / 2 - px)) / Math.max(1, W) + sway(-vx / 1800, LEAN);
-      let pitch = AIR.pitch + (LOW.pitch - AIR.pitch) * low.x + jerk.x * 0.9 + sway(vy / 2600, LEAN * 0.5);
-      let h = AIR.h + (LOW.h - AIR.h) * low.x + jerk.x * 0.22;
-      if (!reduced) h += Math.sin(time * 1.7) * 0.015 * (1 - low.x); // respira un poco (colgando, el corcho se mece)
+      // hacia dónde apunta la caña: lejos de ti (de donde estás, delante del laguito, al punto al que apuntas); al
+      // moverla, la mano se queda un poco atrás (se ladea)
+      let yaw = Math.atan2(px, pz - PLAYER * rz) + sway(-vx * 0.35, LEAN);
+      let tipH = AIR.tip + (LOW.tip - AIR.tip) * low.x + jerk.x * 0.1;
+      let handH = AIR.hand + (LOW.hand - AIR.hand) * low.x + jerk.x * 0.05;
+      if (!reduced) tipH += Math.sin(time * 1.7) * 0.006 * (1 - low.x); // respira un poco (colgando, el corcho se mece)
       // lo celebra: la caña arriba, dando saltitos y meneándola
       if (cheerT >= 0) {
         cheerT += dt;
         const k = Math.min(1, cheerT / 1.3), env = Math.sin(k * Math.PI);
-        if (!reduced) { pitch += 0.55 * env; h += Math.abs(Math.sin(cheerT * 11)) * 0.22 * env; yaw += Math.sin(cheerT * 9) * 0.3 * env; }
+        if (!reduced) { tipH += 0.12 * env; handH += 0.06 * env + Math.abs(Math.sin(cheerT * 11)) * 0.07 * env; yaw += Math.sin(cheerT * 9) * 0.25 * env; }
         if (k >= 1) cheerT = -1;
       }
       // "ahí no": un meneo de lado a lado
       if (shakeT >= 0) {
         shakeT += dt;
         const k = Math.min(1, shakeT / 0.36);
-        yaw += Math.sin(k * Math.PI * 4) * 0.14 * (1 - k);
+        yaw += Math.sin(k * Math.PI * 4) * 0.16 * (1 - k);
         if (k >= 1) shakeT = -1;
       }
-      body.position.z = h;
-      yawG.rotation.z = yaw;
-      pitchG.rotation.y = -pitch;
-      grip.rotation.x = ROLL + sway(vx / 3500, 0.25); // y gira un poco más sobre la caña al moverla de lado
-      rod.bend(-bend.x);
+      // dónde va la punta (encima del punto) y dónde la mano (de vuelta hacia ti, a la derecha y más alta)
+      const ux = Math.sin(yaw), uz = Math.cos(yaw); // de ti hacia el punto (en el suelo)
+      const nx = -uz, nz = ux;                      // a la derecha (en la pantalla)
+      T.set(px, WATER + tipH, pz);
+      const dh = handH - tipH, back = Math.sqrt(Math.max(0.01, LEN * LEN - dh * dh - SIDE * SIDE));
+      // (la caña no se estira: si la punta sube más de lo que llega, se queda donde llega; el sedal sale de su punta)
+      Hp.set(px - ux * back + nx * SIDE, WATER + handH, pz - uz * back + nz * SIDE);
+      // la caña, de la mano a la punta: x a lo largo, z hacia arriba (lo más posible), y a la izquierda
+      Xb.subVectors(T, Hp).normalize();
+      Zb.copy(Up).addScaledVector(Xb, -Xb.dot(Up)).normalize();
+      Yb.crossVectors(Zb, Xb);
+      m4.makeBasis(Xb, Yb, Zb);
+      grip.quaternion.setFromRotationMatrix(m4);
+      inner.quaternion.copy(q.setFromAxisAngle(AX, ROLL + sway(vx * 0.12, 0.25)));
+      grip.position.copy(Hp);
+      rod.bend(bend.x); // (con el carrete debajo, doblarse hacia su +z es hacia el agua)
       const g = on ? easeOutBack(vis) : vis; // crece pasándose un pelín · encoge seguido
-      aim.scale.setScalar(U * Math.max(0.001, g));
-      place(px, py);
-      // dónde quedan las cosas en la pantalla: la punta, el agua de debajo, el corcho colgando y la mano (su sombra)
-      rod.tip.getWorldPosition(w3); project(w3, out.tip);
-      t3.copy(w3); view.worldToLocal(t3); // la punta, en la vista: z = su altura sobre el agua
-      w3.set(t3.x, t3.y, 0); view.localToWorld(w3); project(w3, out.ground);
-      w3.set(t3.x, t3.y, Math.max(0, t3.z - LINE)); view.localToWorld(w3); project(w3, out.air);
-      body.getWorldPosition(w3); view.worldToLocal(w3); w3.z = 0; view.localToWorld(w3); project(w3, out.palm);
+      grip.scale.setScalar(FIST * Math.max(0.001, g));
+      grip.updateMatrixWorld(true);
+      // dónde quedan las cosas: la punta (con lo doblada que esté), el corcho colgando y la mano
+      rod.tip.getWorldPosition(out.tip);
+      out.palm.copy(Hp);
       // el corcho colgando se balancea: va detrás de la punta cuando la mueves y vuelve (un péndulo)
       if (dt > 0) {
         const k = 1 - Math.exp(-dt * 14);
-        const nvx = (out.tip.x - lastTip.x) / dt, nvy = (out.tip.y - lastTip.y) / dt;
-        const ax = nvx - tipV.x, ay = nvy - tipV.y;
-        tipV.x += (nvx - tipV.x) * k; tipV.y += (nvy - tipV.y) * k;
+        const nvx = (out.tip.x - lastTip.x) / dt, nvz = (out.tip.z - lastTip.z) / dt;
+        const ax = nvx - tipV.x, az = nvz - tipV.z;
+        tipV.x += (nvx - tipV.x) * k; tipV.z += (nvz - tipV.z) * k;
         if (!reduced && placed && vis > 0.5) {
-          swing.vx += (-40 * swing.x - 4.5 * swing.vx) * dt - ax * 0.1 * k;
-          swing.vy += (-40 * swing.y - 4.5 * swing.vy) * dt - ay * 0.05 * k;
+          swing.vx += (-22 * swing.x - 2.6 * swing.vx) * dt - ax * 0.12 * k;
+          swing.vz += (-22 * swing.z - 2.6 * swing.vz) * dt - az * 0.12 * k;
           swing.x = clamp(swing.x + swing.vx * dt, -SWING, SWING);
-          swing.y = clamp(swing.y + swing.vy * dt, -SWING * 0.4, SWING * 0.4);
-        } else { swing.x = swing.y = swing.vx = swing.vy = 0; }
+          swing.z = clamp(swing.z + swing.vz * dt, -SWING, SWING);
+        } else { swing.x = swing.z = swing.vx = swing.vz = 0; }
       }
-      lastTip.x = out.tip.x; lastTip.y = out.tip.y;
+      lastTip.copy(out.tip);
       const hang = 1 - low.x; // al bajar la caña, el corcho deja de balancearse
-      out.air.x += swing.x * hang; out.air.y += swing.y * hang;
+      out.air.set(out.tip.x + swing.x * hang, out.tip.y - LINE, out.tip.z + swing.z * hang);
     },
     render(t) {
       if (vis > 0.001) dither.render(scene, camera, fx, t, false);
     },
-    setSize(w0, h0, w, h, narrow) {
-      W = w0; H = h0;
+    setSize(w, h, depth) {
       dither.setSize(w, h);
-      U = narrow ? clamp(W * 0.22, 64, 96) : clamp(H * 0.14, 90, 140);
-      D = H / 2 / Math.tan((FOV * Math.PI) / 360); // a esa distancia, 1 unidad del mundo = 1 px en z = 0
-      camera.aspect = W / H;
-      camera.position.set(W / 2, -H / 2, D);
-      camera.near = D * 0.05; camera.far = D * 4;
-      camera.lookAt(W / 2, -H / 2, 0);
-      camera.updateProjectionMatrix();
+      rz = depth;
     },
     get tip() { return out.tip; },
     get air() { return out.air; },
-    get ground() { return out.ground; },
     get palm() { return out.palm; },
-    get unit() { return U; },
     get shown() { return vis; },
     dispose() {
       dither.dispose();

@@ -2,20 +2,22 @@
 //  Lo que sale del agua, en 3D (modelos nuestros, hechos con piezas
 //  sencillas): EN COLOR y con luz suave; cel.ts los pasa a puntos (dithering de
 //  color, con la matriz de Bayer de la mascota) con su contorno.
-//    Peces (y lo demás que pica en el laguito, donde pica de todo): pez espada,
-//    tiburón martillo, pez globo, rape abisal, raya, pulpo, cangrejo y el siluro
-//    (el favorito de Alex: vive en lo más hondo).
+//    Peces (y lo demás que pica en el laguito; todo, de agua dulce): el carpín
+//    dorado, la perca, el cangrejo de río, la trucha arcoíris, la carpa koi, la
+//    anguila, el ajolote, el lucio, el esturión y el siluro (el favorito de Alex:
+//    vive en lo más hondo).
 //    Tesoros (catalog.ts: qué cuenta cada uno de Alex): la rueda de Junkrat
 //    (Overwatch), un pico de cubos (Minecraft), el D6 (The Binding of Isaac),
 //    la máscara de piedra (JoJo's), un silbato de explorador (Made in Abyss),
 //    un reloj de arena (Re:Zero), un ovillo, el veneno de Twitch (League of
 //    Legends y las ratas) y una bota vieja.
-//  Casi todos se mueven (anim): la cola de los peces, el pez globo se hincha,
-//  la luz del rape late, el dado se tira, el veneno burbujea, a la máscara le
-//  salen los pinchos, el reloj se da la vuelta, el pico pica…
+//  Casi todos se mueven (anim): la cola de los peces, el cangrejo abre las
+//  pinzas, la anguila ondula, el ajolote mueve las branquias, el lucio abre la
+//  boca, el dado se tira, el veneno burbujea, a la máscara le salen los
+//  pinchos, el reloj se da la vuelta, el pico pica…
 //  Todos miden 1 en su lado más largo y van centrados en el origen. Los peces
 //  miran hacia +x (la cabeza); lo que tiene cara (face) o se ve desde arriba
-//  (la raya, el pulpo, el cangrejo), hacia la cámara (+z).
+//  (el cangrejo de río), hacia la cámara (+z).
 // ─────────────────────────────────────────────────────────────
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -105,6 +107,8 @@ interface FishOpts {
   eye: [number, number, number, number]; iris?: string;
   dorsal: [number, number][]; tail: [number, number][];
   anal?: [number, number][]; pectoral?: [number, number][];
+  /** el color de la aleta de arriba, si no es el de las demás (la perca: verde, y las de abajo, rojas) */
+  dorsalColor?: string;
 }
 function fish(o: FishOpts) {
   const root = new THREE.Group(), body = new THREE.Group(), tail = new THREE.Group();
@@ -124,7 +128,7 @@ function fish(o: FishOpts) {
   add(body, lathe, painted(), [0, 0, 0], [o.h, 1, o.w], [0, 0, -Math.PI / 2]);
   const R = Math.max(...o.prof.map(([r]) => r));
   fishEye(body, o.eye[0], o.eye[1], o.eye[2], o.eye[3], o.iris);
-  add(body, flat(o.dorsal), fins);
+  add(body, flat(o.dorsal), o.dorsalColor ? mat(o.dorsalColor) : fins);
   if (o.anal) add(body, flat(o.anal), fins);
   if (o.pectoral) for (const s of [-1, 1]) add(body, flat(o.pectoral), fins, [0, 0, s * R * o.w * 0.9], undefined, [0, s * 0.5, 0]);
   tail.position.set(-0.47, 0, 0);
@@ -148,7 +152,14 @@ function fish(o: FishOpts) {
     const geo = new THREE.LatheGeometry([new THREE.Vector2(rAt(x0) * lift + 0.002, x0), new THREE.Vector2(rAt(x1) * lift + 0.002, x1)], 32, (3 * Math.PI) / 2 - d, 2 * d);
     return add(body, geo, m, [0, 0, 0], [o.h, 1, o.w], [0, 0, -Math.PI / 2]);
   };
-  return { root, body, tail, skinAt, band };
+  /** Una franja a lo largo, a los dos lados, de x0 a x1 y entre v0 (arriba) y v1 (abajo): la franja rosa de la trucha */
+  const stripe = (x0: number, x1: number, v0: number, v1: number, m: THREE.Material) => {
+    const a0 = Math.acos(Math.min(1, Math.max(-1, v0))), a1 = Math.acos(Math.min(1, Math.max(-1, v1))), lift = 1.02;
+    const xs = [x0, ...o.prof.map(([, y]) => y).filter((y) => y > x0 && y < x1), x1];
+    const prof = xs.map((x) => new THREE.Vector2(rAt(x) * lift + 0.002, x));
+    for (const start of [(3 * Math.PI) / 2 + a0, (3 * Math.PI) / 2 - a1]) add(body, new THREE.LatheGeometry(prof, 12, start, a1 - a0), m, [0, 0, 0], [o.h, 1, o.w], [0, 0, -Math.PI / 2]);
+  };
+  return { root, body, tail, skinAt, band, stripe };
 }
 function fishEye(parent: THREE.Object3D, x: number, y: number, z: number, r: number, iris = '#e2bd52') {
   for (const s of [-1, 1]) {
@@ -158,140 +169,219 @@ function fishEye(parent: THREE.Object3D, x: number, y: number, z: number, r: num
   }
 }
 
-function swordfish(): CatchModel { // el pez espada: largo y azul (el lomo azul marino, los costados azul plata y la panza blanca), la espada larga y plana delante, la aleta de arriba alta como una vela (la sube y la baja), la cola en media luna y los ojos grandes
+function goldfish(): CatchModel { // un carpín dorado: rechoncho y naranja (el lomo más oscuro y la panza clara), la cola grande y vaporosa en dos lóbulos, las aletas anchas y los ojos dorados
   const f = fish({
-    prof: [[0.02, -0.5], [0.04, -0.42], [0.07, -0.3], [0.1, -0.14], [0.118, 0.02], [0.115, 0.16], [0.1, 0.28], [0.075, 0.38], [0.045, 0.46], [0.02, 0.5]],
-    h: 1.2, w: 0.75, back: '#1d3a78', skin: '#6f8fc0', belly: '#e9eef3', fin: '#22346c', eye: [0.37, 0.03, 0.058, 0.034], iris: '#c3d6ee',
-    dorsal: [[-0.36, 0.05], [-0.4, 0.1], [-0.42, 0.04]], // la segunda, pequeñita, junto a la cola (la vela va aparte)
-    tail: [[0.02, 0.025], [-0.17, 0.27], [-0.12, 0.08], [-0.1, 0], [-0.12, -0.08], [-0.17, -0.27], [0.02, -0.025]],
-    anal: [[-0.2, -0.08], [-0.3, -0.16], [-0.32, -0.07]],
-    pectoral: [[0.27, -0.06], [0.04, -0.2], [0.18, -0.08]],
+    prof: [[0.02, -0.5], [0.05, -0.44], [0.1, -0.34], [0.155, -0.2], [0.185, -0.04], [0.185, 0.1], [0.16, 0.24], [0.12, 0.36], [0.07, 0.45], [0.02, 0.5]],
+    h: 1.25, w: 0.8, back: '#cf4d16', skin: '#ef7a25', belly: '#fbc77e', fin: '#f49a48', eye: [0.33, 0.05, 0.085, 0.042], iris: '#ecc75c',
+    dorsal: [[0.16, 0.18], [0.09, 0.33], [-0.05, 0.34], [-0.19, 0.25], [-0.24, 0.16]],
+    tail: [[0.02, 0.04], [-0.16, 0.27], [-0.31, 0.25], [-0.22, 0.1], [-0.17, 0], [-0.22, -0.1], [-0.31, -0.25], [-0.16, -0.27], [0.02, -0.04]],
+    anal: [[-0.12, -0.19], [-0.2, -0.29], [-0.27, -0.19]],
+    pectoral: [[0.24, -0.06], [0.09, -0.18], [0.2, -0.1]],
   });
-  // la espada: larga, plana y un poco más oscura
-  add(f.body, new THREE.ConeGeometry(0.034, 0.54, 12), mat('#3a4f86'), [0.75, 0.012, 0], [1, 1, 0.45], [0, 0, -Math.PI / 2]);
-  // la vela: alta y con la punta hacia atrás
-  const sail = new THREE.Group();
-  sail.position.set(0.26, 0.1, 0);
-  f.body.add(sail);
-  add(sail, flat([[0, 0], [-0.07, 0.31], [-0.13, 0.33], [-0.12, 0.22], [-0.2, 0.08], [-0.26, 0]]), mat('#22346c'));
-  f.band(-0.3, 0.3, 0.55, mat('#2a4a92')); // el lomo, más oscuro
-  return { root: f.root, tail: f.tail, anim: (t) => { sail.scale.y = 0.75 + 0.25 * (0.5 + 0.5 * Math.sin(t * 2.2)); } };
+  return { root: f.root, tail: f.tail };
 }
-function hammerhead(): CatchModel { // el tiburón martillo, visto desde arriba (así se ve su forma de T): el lomo gris, las aletas del pecho abiertas a los lados, la de arriba alta, la cola con el lóbulo de arriba largo y, delante, el martillo (ancho y plano) con un ojo en cada punta. Lo mueve de un lado a otro, buscando
+function perch(): CatchModel { // una perca: verde dorada con seis rayas oscuras, la aleta de arriba de pinchos (con su mancha negra), la de detrás blanda, y las de abajo y la cola, rojas
   const f = fish({
-    prof: [[0.02, -0.5], [0.04, -0.4], [0.07, -0.26], [0.105, -0.08], [0.12, 0.06], [0.11, 0.18], [0.085, 0.28], [0.06, 0.36], [0.045, 0.42], [0.035, 0.46]],
-    h: 1, w: 1.05, back: '#56687a', skin: '#8d9ca8', belly: '#eef0ec', fin: '#4d5e6f', eye: [0.47, 0.0, 0.335, 0.001], iris: '#e0c35a',
-    dorsal: [[0.17, 0.1], [0.07, 0.37], [0.02, 0.36], [0.0, 0.1]],
-    tail: [[0.02, 0.025], [-0.25, 0.28], [-0.2, 0.1], [-0.1, -0.02], [-0.14, -0.13], [0.02, -0.03]],
-    anal: [[-0.22, -0.06], [-0.27, -0.12], [-0.3, -0.05]],
+    prof: [[0.02, -0.5], [0.045, -0.42], [0.08, -0.3], [0.13, -0.14], [0.155, 0.02], [0.15, 0.16], [0.125, 0.3], [0.085, 0.41], [0.045, 0.48], [0.015, 0.505]],
+    h: 1.2, w: 0.7, back: '#3c5720', skin: '#a3b24a', belly: '#efe9c4', fin: '#e0582a', eye: [0.37, 0.04, 0.062, 0.036], iris: '#e7b93c',
+    dorsal: [[-0.1, 0.13], [-0.13, 0.25], [-0.3, 0.19], [-0.33, 0.11]], dorsalColor: '#6b7a39',
+    tail: [[0.02, 0.03], [-0.15, 0.2], [-0.12, 0.07], [-0.1, 0], [-0.12, -0.07], [-0.15, -0.2], [0.02, -0.03]],
+    anal: [[-0.18, -0.1], [-0.26, -0.19], [-0.31, -0.1]],
+    pectoral: [[0.24, -0.05], [0.1, -0.15], [0.2, -0.08]],
   });
-  // las aletas del pecho, planas hacia los lados (desde arriba se ven enteras)
-  const finM = mat('#4d5e6f');
-  for (const s of [-1, 1]) add(f.body, flat([[0.2, 0.06], [0.02, 0.3], [-0.04, 0.29], [0.06, 0.06]]), finM, [0, -0.03, 0], undefined, [s * Math.PI / 2, 0, 0]);
-  // el martillo: de un lado a otro (en z), plano, con el borde de delante un poco ondulado
-  const head = new THREE.Group();
-  f.body.add(head);
-  add(head, ball(), mat('#56687a'), [0.475, 0.006, 0], [0.062, 0.036, 0.38]);
-  add(head, ball(), mat('#e7e9e4'), [0.475, -0.014, 0], [0.056, 0.024, 0.36]); // por debajo, claro
-  add(head, new THREE.BoxGeometry(0.01, 0.01, 0.62), mat('#3b4855'), [0.43, 0.04, 0]);    // el borde de atrás del martillo
-  fishEye(head, 0.475, 0.0, 0.375, 0.03, '#e0c35a');
-  // las agallas: cinco rayitas a cada lado, detrás de la cabeza
-  const gill = mat('#3b4855');
-  for (const s of [-1, 1]) for (let i = 0; i < 5; i++) add(f.body, new THREE.BoxGeometry(0.007, 0.075, 0.006), gill, f.skinAt(0.33 - i * 0.026, -0.05, s), undefined, [0, 0, 0.18]);
-  add(f.body, ball(), mat('#2b2f33'), [0.45, -0.045, 0], [0.03, 0.01, 0.06]); // la boca, por debajo
-  f.body.rotation.x = Math.PI / 2; // el lomo, hacia la cámara
-  f.root.rotation.z = 0.5;           // y nadando en diagonal, hacia arriba
-  return { root: f.root, tail: f.tail, face: true, anim: (t) => { head.rotation.y = Math.sin(t * 2.6) * 0.12; } };
+  // la aleta de pinchos: púas con su membrana y, atrás, una mancha negra (a los dos lados)
+  add(f.body, flat([[0.22, 0.14], [0.2, 0.33], [0.17, 0.2], [0.13, 0.34], [0.1, 0.21], [0.06, 0.33], [0.03, 0.2], [-0.01, 0.3], [-0.04, 0.18], [-0.07, 0.23], [-0.09, 0.12]]), mat('#5d6c30'));
+  for (const s of [-1, 1]) add(f.body, new THREE.CircleGeometry(0.028, 14), mat('#1c1d14'), [-0.03, 0.21, s * 0.003]);
+  // las rayas: de arriba abajo, hasta media panza
+  for (const x of [0.2, 0.09, -0.02, -0.13, -0.24, -0.34]) f.band(x - 0.026, x + 0.026, -0.4, mat('#2b3a15'));
+  return { root: f.root, tail: f.tail };
 }
-function puffer(): CatchModel { // un pez globo: una bola con pinchos que se hincha y se deshincha (los pinchos salen al hincharse), los ojos grandes y saltones, la boquita de pico, manchas oscuras en el lomo, la panza clara y las aletitas, que no paran
-  const root = new THREE.Group(), body = new THREE.Group(), tail = new THREE.Group();
-  root.add(body);
-  // la bola, con el color en cada vértice: el lomo con manchas, los costados y la panza clara
-  const geo = new THREE.SphereGeometry(0.3, 40, 28);
-  const pos = geo.getAttribute('position'), col = new Float32Array(pos.count * 3), c = new THREE.Color(), v = new THREE.Vector3();
-  const BACK = new THREE.Color('#c08a34'), SIDE = new THREE.Color('#e6c05a'), BELLY = new THREE.Color('#f7efdc'), SPOT = new THREE.Color('#5f3f1c');
-  const rnd = seeded(5), dots = Array.from({ length: 16 }, () => new THREE.Vector3(rnd() * 1.6 - 1.1, rnd() * 0.9 + 0.15, rnd() * 2 - 1).normalize());
-  for (let i = 0; i < pos.count; i++) {
-    v.set(pos.getX(i), pos.getY(i), pos.getZ(i)).normalize();
-    c.copy(v.y > 0.3 ? BACK : v.y > -0.28 ? SIDE : BELLY);
-    if (v.y > -0.15 && v.x < 0.6 && dots.some((d) => d.distanceTo(v) < 0.17)) c.copy(SPOT);
-    col.set([c.r, c.g, c.b], i * 3);
+function crayfish(): CatchModel { // un cangrejo de río, visto desde arriba: el caparazón alargado con su punta, la cola de anillos con el abanico, las pinzas grandes delante (las abre y las cierra, con la punta clara), los ojillos en sus palitos, las antenas largas y cuatro patas a cada lado
+  const root = new THREE.Group();
+  const shell = mat('#a8432a'), shell2 = mat('#b9553a'), dark = mat('#6c2416'), light = mat('#d88a5e'), tipM = mat('#efdfc0'), eyeM = mat('#120c0a');
+  // el caparazón y su punta (la cabeza, hacia +y; la cámara mira desde +z)
+  add(root, ball(), shell, [0, 0.1, 0], [0.1, 0.165, 0.075]);
+  add(root, new THREE.ConeGeometry(0.028, 0.08, 8), shell, [0, 0.29, 0.012]);
+  add(root, tube([[-0.06, 0.05, 0.064], [0, 0.025, 0.074], [0.06, 0.05, 0.064]], 0.005, 10), dark); // el surco
+  // la cola: cinco anillos cada vez más pequeños y el abanico (se mueve)
+  const tail = new THREE.Group();
+  tail.position.set(0, -0.055, 0); root.add(tail);
+  for (let i = 0; i < 5; i++) add(tail, ball(), i % 2 ? shell : shell2, [0, -0.03 - i * 0.048, 0.005], [0.082 - i * 0.008, 0.031, 0.05 - i * 0.005]);
+  const fan = new THREE.Group();
+  fan.position.set(0, -0.285, 0.004); tail.add(fan);
+  for (const [a, s] of [[0, 1], [0.5, 0.92], [-0.5, 0.92], [1.0, 0.78], [-1.0, 0.78]] as [number, number][]) add(fan, ball(), light, [Math.sin(a) * 0.04, -0.045 * Math.cos(a), 0], [0.028 * s, 0.052 * s, 0.012], [0, 0, a]);
+  // los ojos, en sus palitos
+  for (const s of [-1, 1]) {
+    bar(root, [s * 0.03, 0.23, 0.03], [s * 0.052, 0.275, 0.05], 0.01, shell);
+    add(root, new THREE.SphereGeometry(0.018, 10, 8), eyeM, [s * 0.055, 0.283, 0.055]);
   }
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  add(body, geo, painted(), [0, 0, 0], [1.1, 1, 0.95]);
-  // los pinchos, repartidos por la bola (en la cara, no)
-  const spikes: THREE.Mesh[] = [], spikeM = mat('#f0dca6'), N = 70;
-  for (let i = 0; i < N; i++) {
-    const y = 1 - (2 * (i + 0.5)) / N, r = Math.sqrt(1 - y * y), a = i * 2.39996;
-    const d = new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r);
-    if (d.x > 0.72) continue;
-    const m = add(body, new THREE.ConeGeometry(0.017, 0.085, 6), spikeM);
-    m.position.set(d.x * 0.335, d.y * 0.305, d.z * 0.29);
-    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
-    spikes.push(m);
-  }
-  fishEye(body, 0.2, 0.11, 0.19, 0.072, '#86c9a3');
-  // la boca: un piquito
-  add(body, ball(), mat('#d88d6b'), [0.335, -0.045, 0], [0.04, 0.034, 0.05]);
-  add(body, ball(), mat('#3a2415'), [0.37, -0.045, 0], [0.01, 0.02, 0.03]);
-  // la cola, las pectorales y las dos de atrás (arriba y abajo)
-  const finM = mat('#d6a447');
-  tail.position.set(-0.32, 0, 0);
-  add(tail, flat([[0, 0.02], [-0.12, 0.11], [-0.15, 0], [-0.12, -0.11], [0, -0.02]]), finM);
-  body.add(tail);
-  const pecs = [-1, 1].map((s) => {
+  // las antenas: largas, hacia atrás (se mecen)
+  const ants: THREE.Group[] = [];
+  for (const s of [-1, 1]) {
     const g = new THREE.Group();
-    g.position.set(0.1, -0.02, s * 0.27);
-    body.add(g);
-    add(g, flat([[0, 0.04], [-0.09, 0.08], [-0.11, -0.02], [0, -0.03]]), finM, [0, 0, 0], undefined, [0, s * 0.6, 0]);
-    return g;
-  });
-  add(body, flat([[-0.17, 0.25], [-0.3, 0.3], [-0.28, 0.17]]), finM);
-  add(body, flat([[-0.17, -0.25], [-0.3, -0.3], [-0.28, -0.17]]), finM);
-  // se hincha (con t = 0, hinchado: el tamaño de la ficha se mide así) y se deshincha
-  const anim = (t: number) => {
-    const puff = easeIO(0.5 + 0.5 * Math.cos(t * 1.5));
-    body.scale.setScalar(0.8 + 0.26 * puff);
-    for (const m of spikes) m.scale.set(1, 0.2 + 0.95 * puff, 1);
-    pecs.forEach((g, i) => { g.rotation.y = (i ? 1 : -1) * Math.sin(t * 16) * 0.5; });
-  };
-  anim(0);
-  return { root, tail, anim };
-}
-function angler(): CatchModel { // el rape abisal: casi todo cabeza y boca (enorme, con la mandíbula de abajo hacia fuera y los dientes largos), los ojillos arriba, el cuerpo que se estrecha hasta la cola y, colgando de la frente, su caña con la lucecita (late y se mece)
-  const f = fish({
-    prof: [[0.02, -0.5], [0.05, -0.42], [0.09, -0.3], [0.14, -0.15], [0.2, 0.0], [0.25, 0.13], [0.27, 0.24], [0.25, 0.34], [0.2, 0.42], [0.1, 0.48], [0.02, 0.5]],
-    h: 1, w: 0.85, back: '#3b2e4c', skin: '#614d74', belly: '#a8919f', fin: '#2f2540', eye: [0.33, 0.17, 0.15, 0.03], iris: '#eef5b8',
-    dorsal: [[-0.05, 0.18], [-0.12, 0.27], [-0.25, 0.2], [-0.28, 0.1]],
-    tail: [[0.02, 0.03], [-0.14, 0.15], [-0.19, 0.05], [-0.19, -0.05], [-0.14, -0.15], [0.02, -0.03]],
-    anal: [[-0.1, -0.14], [-0.24, -0.2], [-0.27, -0.08]],
-    pectoral: [[0.12, -0.1], [-0.02, -0.21], [0.04, -0.06]],
-  });
-  // la boca: un hueco oscuro enorme delante y la mandíbula de abajo, hacia fuera, con los dientes
-  const tooth = mat('#f4f0e2');
-  add(f.body, ball(), mat('#160e1b'), [0.43, -0.03, 0], [0.09, 0.13, 0.2]);
-  add(f.body, ball(), mat('#614d74'), [0.45, -0.155, 0], [0.11, 0.045, 0.21]);
-  for (let i = 0; i < 9; i++) {
-    const z = -0.15 + (i / 8) * 0.3, x = 0.5 - Math.abs(z) * 0.45;
-    add(f.body, new THREE.ConeGeometry(0.013, 0.075, 6), tooth, [x, 0.05, z], undefined, [Math.PI, 0, -0.15]);
-    if (i % 2 === 0) add(f.body, new THREE.ConeGeometry(0.014, 0.09, 6), tooth, [x + 0.03, -0.11, z], undefined, [0, 0, -0.2]);
+    g.position.set(s * 0.02, 0.3, 0.02); root.add(g);
+    add(g, tube([[0, 0, 0], [s * 0.07, 0.1, 0.01], [s * 0.18, 0.13, 0], [s * 0.3, 0.06, -0.01]], 0.0045, 20), dark);
+    ants.push(g);
   }
-  // la caña de la frente y la lucecita (un material propio: brilla)
-  const lure = new THREE.Group();
-  lure.position.set(0.3, 0.25, 0);
-  f.body.add(lure);
-  add(lure, tube([[0, 0, 0], [0.05, 0.15, 0], [0.17, 0.22, 0], [0.26, 0.15, 0]], 0.009, 16), mat('#2f2540'));
-  const glow = new THREE.MeshLambertMaterial({ color: '#e4ff9e', emissive: new THREE.Color('#c6ff66'), emissiveIntensity: 0.8 });
-  const bulb = add(lure, new THREE.SphereGeometry(0.046, 14, 10), glow, [0.265, 0.11, 0]);
-  return {
-    root: f.root, tail: f.tail,
-    anim: (t) => {
-      lure.rotation.z = Math.sin(t * 1.8) * 0.12;
-      const b = 0.5 + 0.5 * Math.sin(t * 4);
-      glow.emissiveIntensity = 0.5 + 0.7 * b;
-      bulb.scale.setScalar(0.9 + 0.18 * b);
-    },
+  // las pinzas: el brazo, la palma y los dos dedos (el de fuera, quieto; el de dentro se mueve)
+  const fingers: THREE.Group[] = [];
+  for (const s of [-1, 1]) {
+    bar(root, [s * 0.07, 0.19, 0], [s * 0.15, 0.25, 0.01], 0.021, shell);
+    bar(root, [s * 0.15, 0.25, 0.01], [s * 0.14, 0.34, 0.02], 0.024, shell);
+    add(root, ball(), shell2, [s * 0.135, 0.41, 0.025], [0.052, 0.085, 0.035], [0, 0, -s * 0.12]);
+    bar(root, [s * 0.155, 0.47, 0.025], [s * 0.15, 0.565, 0.025], 0.016, tipM);
+    const f = new THREE.Group();
+    f.position.set(s * 0.115, 0.47, 0.025); root.add(f);
+    bar(f, [0, 0, 0], [-s * 0.004, 0.085, 0], 0.014, tipM);
+    fingers.push(f);
+  }
+  // cuatro patas a cada lado, hacia fuera y hacia atrás
+  const legs: THREE.Group[] = [];
+  for (const s of [-1, 1]) for (let k = 0; k < 4; k++) {
+    const g = new THREE.Group();
+    g.position.set(s * 0.075, 0.12 - k * 0.045, -0.01); root.add(g);
+    const knee: V3 = [s * 0.075, 0.015 - k * 0.012, 0.02], foot: V3 = [s * 0.125, -0.035 - k * 0.02, -0.01];
+    bar(g, [0, 0, 0], knee, 0.009, shell);
+    bar(g, knee, foot, 0.007, dark);
+    legs.push(g);
+  }
+  const pose = (t: number) => {
+    fingers.forEach((f, i) => { const s = i ? 1 : -1; f.rotation.z = s * (0.04 + 0.45 * Math.abs(Math.sin(t * 2.2 + i * 1.3)) ** 3); });
+    ants.forEach((g, i) => { g.rotation.z = Math.sin(t * 1.6 + i * 2) * 0.14; });
+    legs.forEach((g, i) => { g.rotation.z = Math.sin(t * 6 + i * 1.1) * 0.08; });
+    tail.rotation.x = Math.sin(t * 1.3) * 0.1;
   };
+  pose(0);
+  return { root, tail: null, face: true, anim: pose };
+}
+function trout(): CatchModel { // una trucha arcoíris: alargada, el lomo verde oliva con pintas negras, la franja rosa del costado y la panza plateada; las aletas de arriba y la cola, también con pintas, y la aletita adiposa
+  const f = fish({
+    prof: [[0.02, -0.5], [0.04, -0.43], [0.065, -0.32], [0.095, -0.16], [0.11, 0], [0.11, 0.14], [0.095, 0.28], [0.07, 0.39], [0.04, 0.47], [0.015, 0.505]],
+    h: 1.2, w: 0.72, back: '#526a39', skin: '#c0c8b6', belly: '#f2efe6', fin: '#7c8a5e', eye: [0.39, 0.03, 0.05, 0.03], iris: '#d9c27a',
+    dorsal: [[0.08, 0.11], [0.04, 0.21], [-0.06, 0.19], [-0.09, 0.1]],
+    tail: [[0.02, 0.025], [-0.14, 0.17], [-0.11, 0.06], [-0.1, 0], [-0.11, -0.06], [-0.14, -0.17], [0.02, -0.025]],
+    anal: [[-0.17, -0.08], [-0.23, -0.15], [-0.28, -0.07]],
+    pectoral: [[0.27, -0.04], [0.14, -0.12], [0.22, -0.07]],
+  });
+  f.stripe(-0.42, 0.44, 0.28, -0.22, mat('#e47487')); // la franja rosa (el arcoíris)
+  add(f.body, flat([[-0.27, 0.07], [-0.3, 0.12], [-0.34, 0.065]]), mat('#7c8a5e')); // la aletita adiposa
+  // las pintas negras: por el lomo y los costados de arriba, en la aleta de arriba y en la cola
+  const rnd = seeded(7), spot = mat('#1b2014');
+  for (let i = 0; i < 34; i++) add(f.body, ball(), spot, f.skinAt(-0.44 + rnd() * 0.84, 0.3 + rnd() * 0.68, rnd() < 0.5 ? -1 : 1), [0.011, 0.011, 0.011]);
+  for (let i = 0; i < 8; i++) { const x = -0.03 - rnd() * 0.06, y = (rnd() - 0.5) * (0.06 - x * 1.1); for (const s of [-1, 1]) add(f.tail, new THREE.CircleGeometry(0.008, 8), spot, [x, y, s * 0.002]); }
+  return { root: f.root, tail: f.tail };
+}
+function koi(): CatchModel { // una carpa koi (kohaku): blanca con grandes manchas rojas en el lomo, unas pintas negras, los bigotes cortos y las aletas grandes y vaporosas
+  const f = fish({
+    prof: [[0.02, -0.5], [0.045, -0.42], [0.08, -0.3], [0.12, -0.15], [0.14, 0], [0.14, 0.14], [0.12, 0.28], [0.085, 0.39], [0.05, 0.47], [0.02, 0.505]],
+    h: 1.05, w: 0.92, back: '#f1ebe1', skin: '#f6f1e9', belly: '#fbf8f2', fin: '#eee5d6', eye: [0.38, 0.04, 0.07, 0.03], iris: '#d8c9a8',
+    dorsal: [[0.12, 0.13], [0.06, 0.23], [-0.18, 0.21], [-0.25, 0.12]],
+    tail: [[0.02, 0.03], [-0.17, 0.21], [-0.25, 0.19], [-0.16, 0.05], [-0.14, 0], [-0.16, -0.05], [-0.25, -0.19], [-0.17, -0.21], [0.02, -0.03]],
+    anal: [[-0.18, -0.1], [-0.24, -0.16], [-0.28, -0.08]],
+    pectoral: [[0.27, -0.06], [0.07, -0.23], [0.2, -0.1]],
+  });
+  const red = mat('#e1452a'), black = mat('#1e1a18');
+  for (const [x, w, v] of [[0.36, 0.06, 0.25], [0.13, 0.1, 0.05], [-0.12, 0.08, 0.3], [-0.3, 0.05, 0.4]] as [number, number, number][]) f.band(x - w, x + w, v, red);
+  for (const [x, v, s] of [[0.01, 0.75, 1], [-0.2, 0.5, -1], [0.24, 0.62, -1]] as [number, number, number][]) add(f.body, ball(), black, f.skinAt(x, v, s), [0.02, 0.02, 0.02]);
+  for (const s of [-1, 1]) add(f.body, tube([[0.47, -0.03, s * 0.025], [0.52, -0.06, s * 0.04], [0.53, -0.09, s * 0.05]], 0.005, 8), mat('#e9d9c3')); // los bigotes
+  return { root: f.root, tail: f.tail };
+}
+function eel(): CatchModel { // una anguila: larga como una serpiente (el lomo verde oliva y la panza amarillenta), la cabecita con el morro en punta, los ojillos y las aletitas del pecho; ondula entera, de lado a lado
+  const root = new THREE.Group();
+  const RINGS = 42, back = '#55532b';
+  const tp = taper(RINGS, 12, 0.036, 0.009, back, '#d8c76a', 1);
+  add(root, tp.geo, painted());
+  const head = new THREE.Group();
+  root.add(head);
+  add(head, ball(), mat(back), [0.01, 0.002, 0], [0.075, 0.046, 0.044]);
+  add(head, ball(), mat('#d8c76a'), [0.02, -0.02, 0], [0.06, 0.024, 0.036]);
+  fishEye(head, 0.045, 0.018, 0.032, 0.011, '#cbb46a');
+  for (const s of [-1, 1]) add(head, flat([[0, 0], [-0.03, 0.02], [-0.04, -0.01]]), mat('#6e6a35'), [-0.03, -0.005, s * 0.04], undefined, [0, s * 0.6, 0]);
+  const pts = Array.from({ length: RINGS }, () => new THREE.Vector3());
+  const pose = (t: number) => {
+    for (let k = 0; k < RINGS; k++) { const s = k / (RINGS - 1); pts[k].set(0.4 - s * 0.9, 0, Math.sin(t * 3 - s * 7.5) * 0.075 * (0.35 + s)); }
+    tp.update(pts);
+    head.position.set(pts[0].x + 0.03, 0, pts[0].z);
+    head.rotation.y = -Math.atan2(pts[0].z - pts[1].z, pts[0].x - pts[1].x);
+  };
+  pose(0);
+  return { root, tail: null, anim: pose, pose: 1.1 };
+}
+function axolotl(): CatchModel { // un ajolote (rosa): la cabeza ancha con su sonrisa, los ojillos negros, tres branquias como plumas a cada lado (las mueve), cuatro patitas con sus deditos y la cola plana con la cresta que le sube por el lomo
+  const root = new THREE.Group();
+  const skin = mat('#f2a0b4'), pale = mat('#f8c9d4'), gill = mat('#dc4a71'), eyeM = mat('#1b1013'), mouthM = mat('#a2485f');
+  add(root, ball(), skin, [-0.03, 0, 0], [0.23, 0.072, 0.075]);
+  add(root, flat([[0.12, 0.05], [-0.06, 0.1], [-0.24, 0.082], [-0.24, 0.04], [0.12, 0.04]]), pale); // la cresta del lomo
+  const head = new THREE.Group();
+  head.position.set(0.24, 0.012, 0); root.add(head);
+  add(head, ball(), skin, [0, 0, 0], [0.1, 0.072, 0.115]);
+  for (const s of [-1, 1]) add(head, new THREE.SphereGeometry(0.016, 10, 8), eyeM, [0.045, 0.04, s * 0.074]);
+  add(head, tube([[0.078, -0.022, -0.07], [0.097, -0.03, 0], [0.078, -0.022, 0.07]], 0.006, 12), mouthM); // la sonrisa
+  const gills: THREE.Group[] = [];
+  for (const s of [-1, 1]) for (let k = 0; k < 3; k++) {
+    const g = new THREE.Group();
+    g.position.set(-0.03, 0.035 - k * 0.022, s * 0.1); head.add(g);
+    const a = 0.75 - k * 0.6, tip: V3 = [-0.1, Math.sin(a) * 0.11, s * (0.06 + Math.cos(a) * 0.025)];
+    add(g, tube([[0, 0, 0], [-0.04, tip[1] * 0.5, s * 0.03], tip], 0.008, 10), gill);
+    for (let j = 1; j <= 4; j++) { const kk = j / 4.5; add(g, ball(), gill, [tip[0] * kk, tip[1] * kk, tip[2] * kk], [0.011, 0.024, 0.008], [0, 0, a + 0.4]); }
+    gills.push(g);
+  }
+  const legs: THREE.Group[] = [];
+  for (const [x, s] of [[0.13, -1], [0.13, 1], [-0.15, -1], [-0.15, 1]] as [number, number][]) {
+    const g = new THREE.Group();
+    g.position.set(x, -0.03, s * 0.06); root.add(g);
+    bar(g, [0, 0, 0], [0.01, -0.05, s * 0.05], 0.014, skin);
+    for (const k of [-1, 0, 1]) bar(g, [0.01, -0.05, s * 0.05], [0.028, -0.062, s * 0.05 + k * 0.016], 0.006, pale);
+    legs.push(g);
+  }
+  const tail = new THREE.Group();
+  tail.position.set(-0.22, 0, 0); root.add(tail);
+  add(tail, flat([[0, 0.07], [-0.12, 0.085], [-0.27, 0.045], [-0.31, 0], [-0.27, -0.03], [-0.12, -0.05], [0, -0.06]]), pale);
+  add(tail, ball(), skin, [-0.05, 0, 0], [0.1, 0.045, 0.04]);
+  const pose = (t: number) => {
+    gills.forEach((g, i) => { g.rotation.y = Math.sin(t * 2.4 + i) * 0.12; g.rotation.z = Math.sin(t * 1.9 + i * 0.7) * 0.12; });
+    tail.rotation.y = Math.sin(t * 2) * 0.3;
+    legs.forEach((g, i) => { g.rotation.z = Math.sin(t * 2.6 + i * 1.6) * 0.3; });
+  };
+  pose(0);
+  return { root, tail: null, anim: pose };
+}
+function pike(): CatchModel { // un lucio: largo como un torpedo, el morro de pato con los dientes (abre y cierra la boca), verde con manchas claras alargadas, las aletas de arriba y de abajo muy atrás, junto a la cola, y el ojo dorado
+  const f = fish({
+    prof: [[0.02, -0.5], [0.04, -0.42], [0.06, -0.3], [0.085, -0.14], [0.095, 0], [0.092, 0.14], [0.08, 0.26], [0.065, 0.36], [0.05, 0.44], [0.035, 0.5]],
+    h: 1.15, w: 0.85, back: '#2e4824', skin: '#5f7d36', belly: '#ebe6c6', fin: '#8a6a33', eye: [0.37, 0.045, 0.05, 0.028], iris: '#e7c454',
+    dorsal: [[-0.2, 0.08], [-0.26, 0.17], [-0.36, 0.14], [-0.37, 0.06]],
+    tail: [[0.02, 0.025], [-0.15, 0.17], [-0.11, 0.05], [-0.09, 0], [-0.11, -0.05], [-0.15, -0.17], [0.02, -0.025]],
+    anal: [[-0.22, -0.07], [-0.28, -0.15], [-0.37, -0.11], [-0.37, -0.05]],
+    pectoral: [[0.28, -0.05], [0.17, -0.11], [0.24, -0.07]],
+  });
+  add(f.body, ball(), mat('#45642a'), [0.55, 0.008, 0], [0.11, 0.028, 0.055]); // el morro de pato
+  const jaw = new THREE.Group();
+  jaw.position.set(0.47, -0.02, 0); f.body.add(jaw);
+  add(jaw, ball(), mat('#dcd6b2'), [0.09, -0.004, 0], [0.11, 0.018, 0.05]);
+  for (let i = 0; i < 6; i++) for (const s of [-1, 1]) add(jaw, new THREE.ConeGeometry(0.006, 0.02, 5), mat('#fbf7ea'), [0.03 + i * 0.025, 0.013, s * (0.04 - i * 0.005)]);
+  const rnd = seeded(5), spotM = mat('#d6d189');
+  for (let i = 0; i < 34; i++) add(f.body, ball(), spotM, f.skinAt(-0.42 + rnd() * 0.8, -0.15 + rnd() * 0.85, rnd() < 0.5 ? -1 : 1), [0.022, 0.009, 0.01]);
+  return { root: f.root, tail: f.tail, anim: (t) => { jaw.rotation.z = -Math.max(0, Math.sin(t * 1.3)) * 0.18; } };
+}
+function sturgeon(): CatchModel { // un esturión: largo y prehistórico, el lomo gris pardo con cinco filas de escudos de hueso (claros), el morro largo en punta (un poco hacia arriba) con cuatro bigotes debajo, las aletas del pecho grandes y la cola con el lóbulo de arriba largo, como la de un tiburón
+  const f = fish({
+    prof: [[0.015, -0.5], [0.03, -0.42], [0.05, -0.3], [0.075, -0.14], [0.09, 0], [0.09, 0.14], [0.08, 0.26], [0.06, 0.36], [0.04, 0.44], [0.02, 0.5]],
+    h: 1.1, w: 1, back: '#4b5256', skin: '#868d92', belly: '#e8e5da', fin: '#5b6266', eye: [0.33, 0.04, 0.06, 0.02], iris: '#c9c4b2',
+    dorsal: [[-0.24, 0.08], [-0.3, 0.15], [-0.36, 0.07]],
+    tail: [[0.02, 0.02], [-0.12, 0.1], [-0.3, 0.21], [-0.2, 0.05], [-0.1, -0.02], [-0.13, -0.08], [0.02, -0.03]],
+    anal: [[-0.2, -0.06], [-0.25, -0.12], [-0.31, -0.06]],
+    pectoral: [[0.24, -0.06], [0.05, -0.2], [0.18, -0.08]],
+  });
+  add(f.body, new THREE.ConeGeometry(0.045, 0.22, 12), mat('#6b7276'), [0.6, 0.025, 0], [1, 1, 0.75], [0, 0, -Math.PI / 2 + 0.12]); // el morro
+  for (const s of [-1, 1]) for (const x of [0.54, 0.59]) add(f.body, tube([[x, -0.01, s * 0.012], [x + 0.005, -0.05, s * 0.02]], 0.004, 6), mat('#d8d2c0'));
+  const scute = mat('#ebe4cf'), dia = new THREE.OctahedronGeometry(1);
+  for (let i = 0; i < 12; i++) add(f.body, dia, scute, f.skinAt(-0.36 + i * 0.066, 1, 1), [0.02, 0.024, 0.013]);
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 14; i++) add(f.body, dia, scute, f.skinAt(-0.4 + i * 0.062, 0.15, s), [0.017, 0.014, 0.014]);
+    for (let i = 0; i < 9; i++) add(f.body, dia, scute, f.skinAt(-0.25 + i * 0.06, -0.55, s), [0.012, 0.011, 0.011]);
+  }
+  return { root: f.root, tail: f.tail };
 }
 function wels(): CatchModel { // el siluro: largo y oscuro, a manchas, cabeza ancha y aplastada, bigotes largos
   const root = new THREE.Group(), body = new THREE.Group(), tail = new THREE.Group();
@@ -327,61 +417,9 @@ function wels(): CatchModel { // el siluro: largo y oscuro, a manchas, cabeza an
   }
   return { root, tail };
 }
-function ray(): CatchModel { // raya de clavos, vista desde arriba: el rombo con las alas redondeadas (las mueve, como al nadar), marrón con pintas claras y oscuras, los ojos con los espiráculos detrás, los clavos por el medio y la cola larga
-  const root = new THREE.Group();
-  const skin = mat('#8b6945'), mid = mat('#7a5a3b'), light = mat('#dcc193'), dark = mat('#4b3724'), thorn = mat('#efe3c6');
-  // un ala, la de la derecha (la otra, en espejo): del morro a la punta (el borde de delante, un poco cóncavo), la punta
-  // redonda, el borde de atrás y la aletita de abajo, junto a la cola
-  const s = new THREE.Shape();
-  s.moveTo(0, 0.42);
-  s.quadraticCurveTo(0.2, 0.2, 0.44, 0.07);
-  s.quadraticCurveTo(0.53, 0.02, 0.45, -0.05);
-  s.quadraticCurveTo(0.26, -0.18, 0.12, -0.29);
-  s.quadraticCurveTo(0.16, -0.36, 0.1, -0.4);
-  s.quadraticCurveTo(0.05, -0.42, 0, -0.34);
-  s.lineTo(0, 0.42);
-  const wingGeo = slab(s, 0.03, 0.012);
-  const rnd = seeded(11);
-  const inWing = (x: number, y: number) => x > 0.07 && x < 0.42 && y < 0.38 - 0.78 * x && y > -0.26 + (x - 0.12) * 0.7;
-  const wings = [1, -1].map((side) => {
-    const g = new THREE.Group(), inner = new THREE.Group();
-    inner.scale.x = side;
-    g.add(inner); root.add(g);
-    add(inner, wingGeo, skin);
-    for (let n = 0; n < 14;) { // las pintas: claras y, alguna, oscura
-      const x = rnd() * 0.45, y = -0.3 + rnd() * 0.7;
-      if (!inWing(x, y)) continue;
-      add(inner, new THREE.CircleGeometry(0.012 + rnd() * 0.016, 10), n % 4 === 3 ? dark : light, [x, y, 0.029]);
-      n++;
-    }
-    return g;
-  });
-  // el cuerpo, en medio, un poco abultado: los ojos (arriba), los espiráculos y los clavos
-  add(root, ball(), mid, [0, 0, 0.012], [0.12, 0.3, 0.04]);
-  for (const sd of [-1, 1]) {
-    add(root, new THREE.SphereGeometry(0.03, 12, 8), mat('#cdb98a'), [sd * 0.055, 0.2, 0.035]);
-    add(root, new THREE.SphereGeometry(0.017, 10, 8), mat('#17120d'), [sd * 0.058, 0.206, 0.058]);
-    add(root, ball(), dark, [sd * 0.062, 0.135, 0.04], [0.022, 0.013, 0.008]);
-  }
-  for (const y of [0.08, 0, -0.08, -0.16, -0.24]) add(root, new THREE.ConeGeometry(0.012, 0.035, 6), thorn, [0, y, 0.06], undefined, [Math.PI / 2, 0, 0]);
-  // la cola: larga, en dos trozos (se mueve), con clavos
-  const t1 = new THREE.Group(), t2 = new THREE.Group();
-  t1.position.set(0, -0.32, 0.01); root.add(t1);
-  add(t1, new THREE.CylinderGeometry(0.026, 0.018, 0.26, 10), skin, [0, -0.13, 0]);
-  for (const y of [-0.06, -0.13, -0.2]) add(t1, new THREE.ConeGeometry(0.009, 0.026, 6), thorn, [0, y, 0.025], undefined, [Math.PI / 2, 0, 0]);
-  t2.position.set(0, -0.26, 0); t1.add(t2);
-  add(t2, new THREE.CylinderGeometry(0.018, 0.005, 0.24, 8), skin, [0, -0.12, 0]);
-  const pose = (t: number) => {
-    const a = Math.sin(t * 2.4) * 0.2;
-    wings[0].rotation.y = -a; wings[1].rotation.y = a; // las dos puntas a la vez, arriba y abajo
-    t1.rotation.z = Math.sin(t * 2.4 - 0.7) * 0.16; t2.rotation.z = Math.sin(t * 2.4 - 1.5) * 0.3;
-  };
-  pose(0);
-  return { root, tail: null, face: true, anim: pose };
-}
 /** Un tubo que se estrecha (r0 → r1) por unos puntos (en el plano x-y, sobre todo), con el color en cada vértice: por
  *  fuera, skin, y por la cara de dentro de la curva (la que mira hacia donde se enrosca, según side), inner (las
- *  ventosas del pulpo). update(pts) lo vuelve a doblar: los mismos vértices, así se puede mover en cada fotograma */
+ *  panza de la anguila). update(pts) lo vuelve a doblar: los mismos vértices, así se puede mover en cada fotograma */
 function taper(rings: number, radial: number, r0: number, r1: number, skin: string, inner: string, side: number) {
   const geo = new THREE.BufferGeometry(), count = rings * radial + 1;
   const pos = new THREE.BufferAttribute(new Float32Array(count * 3), 3), col = new Float32Array(count * 3);
@@ -420,102 +458,6 @@ function taper(rings: number, radial: number, r0: number, r1: number, skin: stri
     geo.computeBoundingSphere();
   };
   return { geo, update };
-}
-function octopus(): CatchModel { // un pulpo, de frente y con mucha cara (como los iconos de un bestiario): la cabeza (el manto) grande y redonda, con manchas; los ojos grandes, con la pupila en raya, su brillo y el párpado; y ocho brazos gruesos que se estrechan y se enroscan en la punta (por dentro, claros: las ventosas). Los brazos se mueven como una ola
-  const root = new THREE.Group();
-  const SKIN = '#e2583e', skin = mat(SKIN), dark = mat('#a63426'), PALE = '#f8d2bd';
-  // el manto: grande, un poco echado hacia atrás, con manchas
-  const mantle = add(root, ball(), skin, [0, 0.31, -0.07], [0.27, 0.3, 0.25], [-0.35, 0, 0]);
-  for (const [x, y, z, s] of [[-0.5, 0.45, 0.74, 0.17], [0.45, 0.62, 0.64, 0.13], [0.08, 0.86, 0.5, 0.15], [-0.84, 0.12, 0.53, 0.12], [0.86, 0.22, 0.46, 0.14], [0.22, 0.38, 0.9, 0.09]] as [number, number, number, number][]) {
-    const d = new THREE.Vector3(x, y, z).normalize();
-    add(mantle, ball(), dark, [d.x, d.y, d.z], [s, s * 0.85, 0.07]);
-  }
-  // la cara: más ancha abajo, de donde salen los brazos
-  add(root, ball(), skin, [0, 0.04, 0.02], [0.22, 0.14, 0.19]);
-  for (const s of [-1, 1]) {
-    add(root, new THREE.SphereGeometry(0.078, 18, 12), mat('#fcf2de'), [s * 0.1, 0.1, 0.15]);                // el ojo
-    add(root, new THREE.BoxGeometry(0.07, 0.034, 0.02), mat('#1a1210'), [s * 0.1, 0.092, 0.224]);            // la pupila, en raya
-    add(root, new THREE.SphereGeometry(0.015, 8, 6), mat('#ffffff'), [s * 0.1 + 0.022, 0.116, 0.228]);      // el brillo
-    add(root, ball(), skin, [s * 0.1, 0.168, 0.135], [0.085, 0.034, 0.07], [0.3, 0, s * -0.18]);           // el párpado
-  }
-  add(root, tube([[0.17, -0.01, 0.1], [0.24, -0.03, 0.12], [0.285, 0.01, 0.14]], 0.022, 8), skin);           // el sifón
-  // los brazos: cuatro a cada lado, abiertos en abanico hacia abajo y hacia fuera (unos delante y otros detrás);
-  // se enroscan hacia arriba en la punta. Una ola los recorre
-  const RINGS = 26, LEN = 0.44, arms: ((t: number) => void)[] = [];
-  for (let i = 0; i < 8; i++) {
-    const side = i < 4 ? -1 : 1, rank = i < 4 ? 3 - i : i - 4; // rank 0 = el de abajo del todo · 3 = el de más arriba
-    const phi = -Math.PI / 2 + side * (0.16 + rank * 0.36);
-    const z0 = rank % 2 ? -0.06 : 0.07, curl = 2.9 + ((i * 7) % 5) * 0.15;
-    const tp = taper(RINGS, 10, 0.062, 0.011, SKIN, PALE, side);
-    add(root, tp.geo, painted());
-    const pts = Array.from({ length: RINGS }, () => new THREE.Vector3());
-    // cada brazo, paso a paso: sale hacia fuera y, hacia la punta, gira cada vez más (se enrosca sobre sí mismo)
-    const up = (t: number) => {
-      const w = Math.sin(t * 2.1 + i * 0.9), ds = LEN / (RINGS - 1);
-      let x = Math.cos(phi) * 0.1, y = -0.02 + Math.sin(phi) * 0.07;
-      for (let k = 0; k < RINGS; k++) {
-        const s = k / (RINGS - 1), h = phi + side * (curl * s ** 3 + 0.3 * w * s * s);
-        pts[k].set(x, y, z0 + (rank % 2 ? -0.05 : 0.05) * s);
-        x += Math.cos(h) * ds; y += Math.sin(h) * ds;
-      }
-      tp.update(pts);
-    };
-    up(0);
-    arms.push(up);
-  }
-  return { root, tail: null, face: true, anim: (t) => arms.forEach((a) => a(t)) };
-}
-function crab(): CatchModel { // un cangrejo de las rocas (como el cranc pelut: rojizo, con la punta de las pinzas negra), visto desde arriba: el caparazón ancho con sus dientes en el borde, los ojos en sus palitos, las pinzas (las abre y las cierra) y cuatro patas a cada lado
-  const root = new THREE.Group();
-  const shell = mat('#c8563a'), rim = mat('#9f3f29'), leg = mat('#b84c31'), black = mat('#231511'), eye = mat('#120e0c'), speck = mat('#e39a73');
-  // el caparazón: el contorno (con cuatro dientes a cada lado, delante), grueso y con el canto redondeado, y una cúpula encima
-  const ell = (th: number, out = 0): [number, number] => [(0.34 + out) * Math.cos(th), 0.02 + (0.2 + out) * Math.sin(th)];
-  const A0 = 1.22, A1 = 0.06, NT = 4, right: [number, number][] = [];
-  for (let k = 0; k < NT; k++) {
-    const a = A0 + ((A1 - A0) * k) / NT, b = A0 + ((A1 - A0) * (k + 1)) / NT;
-    right.push(ell(a), ell(b + (a - b) * 0.25, 0.04));
-  }
-  right.push(ell(A1), [0.3, -0.07], [0.2, -0.17], [0.15, -0.2]);
-  const outline: [number, number][] = [[0, 0.19], ...right, ...right.slice().reverse().map(([x, y]): [number, number] => [-x, y])];
-  add(root, slab(new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(x, y))), 0.05, 0.018), shell);
-  add(root, ball(), shell, [0, 0, 0.03], [0.26, 0.17, 0.045]);
-  add(root, tube([[-0.1, 0.09, 0.07], [0, 0.05, 0.077], [0.1, 0.09, 0.07]], 0.006, 12), rim); // el surco
-  const dome = (x: number, y: number) => 0.03 + 0.045 * Math.sqrt(Math.max(0, 1 - (x / 0.26) ** 2 - (y / 0.17) ** 2));
-  for (const [x, y] of [[-0.14, 0.02], [0.12, -0.03], [-0.04, -0.09], [0.18, 0.08], [-0.2, 0.09], [0.04, 0.12]] as [number, number][]) add(root, ball(), speck, [x, y, Math.max(0.043, dome(x, y))], [0.014, 0.014, 0.006]);
-  for (const s of [-1, 1]) { // los ojos, en sus palitos
-    bar(root, [s * 0.05, 0.16, 0.05], [s * 0.068, 0.235, 0.07], 0.012, rim);
-    add(root, new THREE.SphereGeometry(0.022, 10, 8), eye, [s * 0.07, 0.245, 0.075]);
-  }
-  // las pinzas: el brazo, la muñeca, la palma y los dos dedos (negros) hacia dentro; el de arriba se mueve
-  const fingers: THREE.Group[] = [];
-  for (const s of [-1, 1]) {
-    bar(root, [s * 0.2, 0.13, 0.02], [s * 0.33, 0.23, 0.03], 0.03, leg);
-    bar(root, [s * 0.33, 0.23, 0.03], [s * 0.27, 0.33, 0.04], 0.034, leg);
-    add(root, ball(), shell, [s * 0.2, 0.37, 0.045], [0.105, 0.062, 0.05], [0, 0, -s * 0.3]);
-    bar(root, [s * 0.12, 0.37, 0.045], [s * 0.035, 0.395, 0.045], 0.017, black);
-    const f = new THREE.Group();
-    f.position.set(s * 0.13, 0.415, 0.05); root.add(f);
-    bar(f, [0, 0, 0], [-s * 0.085, 0.012, 0], 0.016, black);
-    fingers.push(f);
-  }
-  // cuatro patas a cada lado, hacia fuera (las de atrás, más hacia atrás), con la punta fina
-  const legs: THREE.Group[] = [];
-  for (const s of [-1, 1]) for (let k = 0; k < 4; k++) {
-    const g = new THREE.Group(), back = k * 0.045;
-    g.position.set(s * (0.27 - k * 0.03), 0.05 - k * 0.07, 0.01);
-    root.add(g);
-    const knee: V3 = [s * 0.13, 0.035 - back * 0.4, 0.025], foot: V3 = [s * 0.21, -0.06 - back, 0], tipP: V3 = [s * 0.235, -0.1 - back * 1.2, -0.01];
-    bar(g, [0, 0, 0], knee, 0.021, leg);
-    bar(g, knee, foot, 0.016, leg);
-    bar(g, foot, tipP, 0.009, rim);
-    legs.push(g);
-  }
-  const pose = (t: number) => {
-    fingers.forEach((f, i) => { const s = i ? 1 : -1; f.rotation.z = -s * (0.06 + 0.42 * Math.abs(Math.sin(t * 2.6 + i * 1.4)) ** 3); });
-    legs.forEach((g, i) => { g.rotation.z = Math.sin(t * 6 + i * 1.3) * 0.07; });
-  };
-  pose(0);
-  return { root, tail: null, face: true, anim: pose };
 }
 
 // ── Tesoros ──
@@ -948,7 +890,7 @@ function boot(): CatchModel { // una bota vieja, una bota de verdad (de lado, un
   return { root, tail: null, anim: (t) => { g.rotation.z = -0.42 + Math.sin(t * 1.7) * 0.13; } };
 }
 
-const BUILD: Record<CatchId, () => CatchModel> = { swordfish, hammerhead, puffer, angler, ray, octopus, crab, wels, tire, pickaxe, d6, mask, whistle, hourglass, yarn, venom, boot };
+const BUILD: Record<CatchId, () => CatchModel> = { goldfish, perch, crayfish, trout, koi, eel, axolotl, pike, sturgeon, wels, tire, pickaxe, d6, mask, whistle, hourglass, yarn, venom, boot };
 
 /** Suelta lo que ocupa en la tarjeta gráfica un modelo que ya no se usa (los materiales de color, que se comparten, se quedan) */
 export function disposeCatch(m: CatchModel) {
