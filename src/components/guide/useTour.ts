@@ -51,11 +51,13 @@ const WEAR: Record<string, OutfitName[]> = { experience: ['tie'], console: ['pho
 // El gesto con el que acompaña cada frase, en el orden de sus frases (content.ts → guide; si falta, 'present': la
 // mano abierta hacia el contenido). En móvil, 'point' pasa a 'pointUp': ahí el contenido queda ENCIMA de la mascota
 const SCRIPT: Record<string, Gesture[]> = {
-  // proyecto final · consola desde cero (lo explica) · Godot y Raspberry · la web (la señala) · el botón de arriba
-  console: ['present', 'explain', 'present', 'point', 'pointUp'],
-  // lo que cocino · capturas, spots y sesiones (lo explica) · web y móvil (lo señala) · "¿Se nota?" (el pulgar arriba)
+  // proyecto final · consola desde cero (lo explica) · Godot · Raspberry Pi · la web (la señala) · GitHub, en el botón
+  // de arriba
+  console: ['present', 'explain', 'present', 'explain', 'point', 'pointUp'],
+  // proyecto actual · capturas, spots y sesiones (lo explica) · web y móvil (lo señala) · "dos de mis pasiones" (el
+  // pulgar arriba)
   fishing: ['present', 'explain', 'point', 'thumbsUp'],
-  // "Hasta aquí el recorrido" (¡tachán!) · escríbeme (señala el email)
+  // "Aquí concluye el recorrido" (¡tachán!) · escríbeme (señala el email)
   contact: ['tada', 'point'],
 };
 

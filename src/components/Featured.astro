@@ -124,8 +124,8 @@ const lines = t[lang].guide[id].length;
     .mascot-right .browser { left: auto; }
     .phone { height: min(100cqh, 100cqw * 19.5 / 9); opacity: 0; transform: translateY(12px); }
     /* frases impares → se ve el móvil */
-    :global([data-line='1']) .phone, :global([data-line='3']) .phone { opacity: 1; transform: none; }
-    :global([data-line='1']) .browser, :global([data-line='3']) .browser { opacity: 0; transform: translateY(12px); }
+    :global([data-line='1']) .phone, :global([data-line='3']) .phone, :global([data-line='5']) .phone { opacity: 1; transform: none; }
+    :global([data-line='1']) .browser, :global([data-line='3']) .browser, :global([data-line='5']) .browser { opacity: 0; transform: translateY(12px); }
   }
   :global(.calm) .browser, :global(.calm) .phone { transition-property: opacity; } /* calma: solo el fundido */
 </style>

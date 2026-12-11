@@ -225,7 +225,12 @@ html.boxing, html.boxing * { cursor: none !important; }
   .g-menu button { padding: 6px 8px; font-size: .85rem; }
 
   /* avatar de tecnologías: el bocadillo a su lado (deja libre el botón de sonido) */
-  .guide .g-bubble.side-corner, .side-corner > .g-bubble.said { left: calc(var(--circle) + 24px); right: auto; max-width: calc(100% - var(--circle) - 24px - 64px); bottom: calc(12px + var(--circle) * .25); }
+  .guide .g-bubble.side-corner, .side-corner > .g-bubble.said { left: calc(var(--circle) + 24px); right: auto; max-width: calc(100% - var(--circle) - 24px - 56px); bottom: calc(12px + var(--circle) * .25); }
+}
+/* móviles estrechos (360 px): al lado de la mascota quedan unas 20 letras por línea y alguna frase llegaba a 4 líneas
+   (Alex: como mucho 3, y sin partir las frases). Un pelín más pequeños, con el mismo sitio */
+@media (max-width: 380px) {
+  .guide .g-bubble { font-size: .94rem; padding: 9px 12px; }
 }
 
 /* calma (reducir movimiento, lib/motion.ts): la mascota cambia de sitio sin hundirse y los bocadillos salen con

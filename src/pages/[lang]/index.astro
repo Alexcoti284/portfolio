@@ -22,4 +22,6 @@ const lang = Astro.params.lang as Lang;
   <Featured lang={lang} id="fishing" theme="coral" side="left" />
   <Stack lang={lang} />
   <Contact lang={lang} />
+  <!-- La barra de progreso de abajo (en vez de la barra de scroll del navegador, que se esconde): page.ts → progress() -->
+  <div class="progress" aria-hidden="true" data-progress><span></span></div>
 </Layout>

@@ -178,23 +178,32 @@ function cards() {
   const clamp = (k: number) => Math.min(1, Math.max(0, k));
   const smooth = (k: number) => { const c = clamp(k); return c * c * (3 - 2 * c); };
   const px = (v: number) => Math.round(v * devicePixelRatio) / devicePixelRatio; // en píxeles enteros: puntos nítidos
-  const W = 6.5;    // muelle de q (más bajo = más lento)
+  const W = 11;     // muelle de q (más bajo = más lento). Con 6,5, bajando rápido las cartas llegaban tarde a su frase
+  const CATCH = 0.3; // si q se queda más de esto por detrás del scroll, el muelle aprieta (como mucho, ×2): no se retrasa
+  // cuándo se lanza cada carta, en tramos desde que empieza a salir su frase (t de useTour: 0 = sale, ~0,6 = escrita):
+  // coge impulso al final de la frase de antes, la suelta (THROW.RELEASE) justo cuando asoma la suya y cae cuando
+  // acaba de escribirse. Así la carta que vuela es siempre la de la frase que se lee (antes caía durante la frase
+  // anterior: la del DAM volaba mientras hablaba de CPU, lo vio Alex)
+  const THROW_AT = [-0.3, 0.55] as const;
+  // en qué frase cae cada carta (content.ts → path.deal; Path.astro): entre una y otra puede haber varias frases
+  const deal = (stage.dataset.deal ?? '').split(',').map(Number).filter((n) => n > 0);
+  const landAt = (k: number) => deal[k] ?? k + 1;
   const SPIN = 300; // grados que gira en el aire (si no se sabe cómo la tenía en la mano)
   let fan = 8, pivot = 0.95, shift = 0, shade = 6;
 
-  // q según el scroll (u = tramos bajados en la sección)
+  // q según el scroll (u = tramos bajados en la sección; la frase n sale en u = n): la carta k vuela mientras sale su
+  // frase (THROW_AT alrededor de u = landAt(k)); entre medias, el reparto espera
   const goal = () => {
     const r = sec.getBoundingClientRect(), mid = innerHeight * 0.5;
     const seg = Math.max(1, r.height - mid) / lines;
     const u = (mid - r.top) / seg;
-    if (reduced) {
-      if (u < 0.8) return -1;
-      const k = Math.floor(u - 1), f = u - 1 - k;
-      return Math.min(last, Math.max(0, k + (f >= 0.8 ? 1 : 0)));
+    const [a, z] = THROW_AT;
+    for (let k = 0; k <= last; k++) {
+      const f = u - landAt(k); // la t de su frase
+      if (reduced) { if (f < 0.1) return k - 1; continue; } // en calma: aparece con su frase
+      if (f < z) return k - 1 + smooth((f - a) / (z - a));
     }
-    if (u < 1) return -1 + smooth((u - 0.4) / 0.6); // la primera cae cuando sale la frase 1
-    const k = Math.floor(u - 1), f = u - 1 - k;
-    return Math.min(last, k + smooth((f - 0.55) / 0.45));
+    return last;
   };
   const measure = () => {
     const cs = getComputedStyle(stage);
@@ -221,7 +230,11 @@ function cards() {
     const jump = Number.isNaN(q) || reduced || Math.abs(to - q) > 1.5; // al cargar o tras un salto: sin vuelo ni sonido
     if (jump) { q = to; v = 0; }
     else {
-      v += (W * W * (to - q) - 2 * W * v) * dt; q += v * dt;
+      const w = W * Math.min(2, 1 + Math.max(0, Math.abs(to - q) - CATCH) * 2);
+      const q0 = q;
+      v += (w * w * (to - q) - 2 * w * v) * dt; q += v * dt;
+      // sin pasarse: al aflojar el muelle tras apretar, q se pasaba de largo y una carta asomaba de la mano y volvía
+      if ((to - q0) * (to - q) < 0) { q = to; v = 0; }
       if (Math.abs(to - q) < 0.0005 && Math.abs(v) < 0.002) { q = to; v = 0; }
     }
     const st = stage.getBoundingClientRect();
@@ -354,16 +367,33 @@ function toEnd() {
 /** El corcho escondido del contacto: al tocarlo, se hunde, la mascota se tira al agua y se pasa al laguito (la zona
  *  personal, dive.ts). Con Ctrl, Mayús… (abrir en otra pestaña) va como un enlace normal. De vuelta del laguito
  *  (html.water = 'surface'), el agua que tapa la pantalla baja. Va en el hueco entre "© … Alex Correa" y "Vísteme":
- *  aquí se mide (--float-x y, para el móvil, --float-y: el borde de abajo de esa fila) */
+ *  aquí se mide (--float-x). En móvil, abajo están la mascota y el botón de sonido: va entre los dos */
 function hook() {
   const a = document.querySelector<HTMLAnchorElement>('[data-hook]');
   const copy = document.querySelector<HTMLElement>('#contact .bottom .small'), dress = copy?.nextElementSibling;
   const stage = a?.parentElement;
+  const narrow = matchMedia('(max-width: 720px)');
+  // el ancho de la mascota en móvil (--guide-w; en el contacto va 1,4 veces más grande y en el centro)
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:fixed;left:0;top:0;height:1px;width:var(--guide-w);visibility:hidden;pointer-events:none';
+  document.body.append(probe);
   const place = () => {
     if (!a || !copy || !dress || !stage) return;
-    const s = stage.getBoundingClientRect(), l = copy.getBoundingClientRect(), r = dress.getBoundingClientRect();
-    a.style.setProperty('--float-x', `${Math.round((l.right + r.left) / 2 - s.left)}px`);
-    a.style.setProperty('--float-y', `${Math.round(l.bottom - s.top)}px`);
+    const s = stage.getBoundingClientRect();
+    let x: number;
+    if (narrow.matches) {
+      // en móvil, también a ras del borde de abajo (el agua), pero en el hueco entre el cuerpo de la mascota (el
+      // hombro derecho: ~0,36 de su ancho desde el centro) y el botón de sonido. En medio de la página se veía
+      // suelto y, en pantallas bajas, lo tapaba el bocadillo
+      const body = innerWidth / 2 + probe.offsetWidth * 1.4 * 0.36;
+      const snd = document.querySelector('.sound-toggle')?.getBoundingClientRect();
+      const end = snd && snd.width ? snd.left : innerWidth - 60;
+      x = (body + end) / 2;
+    } else {
+      const l = copy.getBoundingClientRect(), r = dress.getBoundingClientRect();
+      x = (l.right + r.left) / 2;
+    }
+    a.style.setProperty('--float-x', `${Math.round(x - s.left)}px`);
   };
   place();
   addEventListener('resize', place);
@@ -380,8 +410,31 @@ function hook() {
   if (root.dataset.water === 'surface') import('./dive').then(({ drain }) => drain());
 }
 
+/** La barra de progreso de abajo ([data-progress], pedido por Alex): se rellena con lo que llevas bajado y toma el
+ *  tema de la sección que tiene debajo (la que toca el borde de abajo de la pantalla) */
+function progress() {
+  const bar = document.querySelector<HTMLElement>('[data-progress]');
+  if (!bar) return;
+  const screens = [...document.querySelectorAll<HTMLElement>('.screen')];
+  let raf = 0, theme = '';
+  const update = () => {
+    raf = 0;
+    const max = document.documentElement.scrollHeight - innerHeight;
+    bar.style.setProperty('--p', max > 0 ? Math.min(1, Math.max(0, scrollY / max)).toFixed(4) : '0');
+    const under = screens.find((s) => { const r = s.getBoundingClientRect(); return r.top < innerHeight - 1 && r.bottom >= innerHeight - 1; }) ?? screens[screens.length - 1];
+    const t = [...(under?.classList ?? [])].find((c) => c.startsWith('t-')) ?? '';
+    if (t !== theme) { if (theme) bar.classList.remove(theme); if (t) bar.classList.add(t); theme = t; }
+  };
+  const kick = () => { if (!raf) raf = requestAnimationFrame(update); };
+  addEventListener('scroll', kick, { passive: true });
+  addEventListener('resize', kick);
+  addEventListener('load', kick);
+  update();
+}
+
 awayTitle();
 trickButtons();
+progress();
 toEnd();
 hook();
 riseIn();

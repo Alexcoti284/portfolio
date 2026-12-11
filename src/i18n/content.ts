@@ -97,7 +97,9 @@ type Dict = {
   meta: { title: string; description: string; away: string; ogAlt: string };
   hero: { role: string; title: string; cta: string };
   about: { title: string; paragraph: string };
-  path: { title: string; stops: Stop[]; kinds: Record<StopKind, string> }; // kinds = etiqueta de cada tipo de carta
+  // kinds = etiqueta de cada tipo de carta · deal = en qué frase de guide.experience (su índice) cae cada carta: así
+  // una carta puede llevar varias frases cortas (Alex prefiere más bocadillos cortos que uno largo)
+  path: { title: string; stops: Stop[]; kinds: Record<StopKind, string>; deal: number[] };
   console: Featured;
   fishing: Featured;
   featured: { view: string; soon: string; screenshot: string };
@@ -126,38 +128,39 @@ export const t: Record<Lang, Dict> = {
       title: 'Alex Correa - Desarrollador Full Stack',
       away: 'Te espero aquí',
       description: 'Portfolio de Alex Correa, desarrollador full stack y técnico IT en Granollers (Barcelona).',
-      ogAlt: 'Alex Correa, desarrollador full stack: «Construyo apps de principio a fin.», junto a su mascota de puntos saludando.',
+      ogAlt: 'Alex Correa, desarrollador full stack: «Desarrollo aplicaciones de principio a fin.», junto a su mascota de puntos saludando.',
     },
     hero: {
       role: 'Desarrollador Full Stack',
-      title: 'Construyo apps de principio a fin.',
+      title: 'Desarrollo aplicaciones de principio a fin.',
       cta: 'Hablemos',
     },
     about: {
       title: 'Sobre mí',
       paragraph:
-        'Soy desarrollador full stack con base en Barcelona y trabajo tanto el backend como el frontend. Construyo webs y aplicaciones rápidas y accesibles, pensadas para *quien las va a usar*, y cuido que todo encaje: el código por dentro, el diseño por fuera y cada detalle entre medias.',
+        "Soy desarrollador full stack con residencia en Barcelona y formación en DAM. Construyo webs y aplicaciones rápidas y accesibles, y lo que más cuido es *la experiencia de quien las usa*: interfaces claras, fluidas y bien pensadas.",
     },
     path: {
       title: 'Trayectoria',
       stops: [
         { name: 'Grado medio SMR', role: 'Sistemas y redes', kind: 'study' },
         { name: 'CPU Informàtica Nord', role: 'Soporte IT', kind: 'work' },
-        { name: 'Grado superior DAM', role: 'Desarrollo de apps', kind: 'study' },
+        { name: 'Grado superior DAM', role: 'Desarrollo de aplicaciones', kind: 'study' },
         { name: 'SetDevelopers', role: 'Full stack', kind: 'work' },
         { name: 'Mailboxes', role: 'Operaciones y soporte', kind: 'work' },
         { name: '¿Tu equipo?', role: 'Por descubrir', kind: 'next' },
       ],
       kinds: { study: 'Formación', work: 'Trabajo', next: 'Próximamente' },
+      deal: [2, 3, 5, 7, 8, 9], // en qué frase de guide.experience cae cada carta
     },
     console: {
       title: 'Consola propia',
-      text: 'Un videojuego hecho en Godot, un sistema operativo a medida sobre Raspberry Pi y una web de compraventa para cerrar el círculo.',
+      text: 'Un videojuego desarrollado en Godot, un sistema operativo a medida sobre Raspberry Pi y una plataforma web de compraventa.',
       tags: ['Godot', 'Raspberry Pi', 'Linux', 'Web'],
     },
     fishing: {
       title: 'App de pesca',
-      text: 'Web y móvil para apuntar capturas, guardar spots y registrar sesiones de pesca, con un toque social.',
+      text: 'Aplicación web y móvil para registrar capturas, puntos de pesca y sesiones, con una vertiente social.',
       tags: ['Web', 'Móvil', 'TypeScript'],
     },
     featured: { view: 'Ver proyecto', soon: 'Pronto en GitHub', screenshot: 'Captura en camino' },
@@ -174,8 +177,8 @@ export const t: Record<Lang, Dict> = {
     },
     contact: {
       title: '¿Hablamos?',
-      text: 'Busco una nueva oportunidad como desarrollador o técnico IT.',
-      copied: '*¡Copiado!* Ahora te toca a ti.',
+      text: 'Busco una nueva oportunidad profesional como desarrollador o técnico IT.',
+      copied: '*¡Copiado!* Quedo a la espera de tu mensaje.',
       trick: 'Haz un truco',
       dress: 'Vísteme',
       hook: 'Bajar al laguito (zona personal)',
@@ -253,16 +256,17 @@ export const t: Record<Lang, Dict> = {
       sneeze: '*¡Achís!* …¡Ay, *mi ropa*! ¿Me la lanzas otra vez?',
     },
     guide: {
-      top: ['Hola, soy *Alex*. Baja con la rueda y te lo cuento todo.'],
+      top: ["Hola, soy *Alex*. Desplázate y te presento mi trabajo."],
       about: [], // sin bocadillos: el párrafo de la sección lo dice él
-      // una frase de entrada y una por carta (path.stops): con cada frase reparte la carta de la que habla
-      experience: ['Te reparto mis *cartas de presentación*: una por cada etapa.', 'La primera: el *grado medio de sistemas y redes*.', 'En *CPU Informàtica Nord* reparaba equipos y atendía a clientes.', 'Luego, el *grado superior de DAM*: ahí me enganché a programar.', 'En *SetDevelopers*, full stack con *.NET*, *Node.js* y *Kafka*.', 'Y en *Mailboxes*, operaciones y soporte (imprenta digital incluida).', '¿Y la siguiente carta? La de *tu equipo*, si me haces un hueco.'],
-      console: ['Mi siguiente proyecto: *mi proyecto final de DAM*.', 'Una *consola de videojuegos* montada desde cero.', 'El juego en *Godot* y el sistema sobre una *Raspberry Pi*…', '…y hasta una web para comprarla y venderla.', 'El botón de arriba te llevará al código *cuando esté en GitHub*.'],
-      fishing: ['Y esto es lo que estoy *cocinando ahora*.', 'Una app para apuntar *capturas*, *spots* y sesiones de pesca.', 'Web y móvil, con una parte social para compartir lo pescado.', 'Sí, mezclo mis dos aficiones. *¿Se nota?*'],
-      stack: ['Estas son *mis herramientas*.', 'Y debajo, lo que he estudiado y los idiomas que hablo.'],
-      contact: ['Hasta aquí el recorrido.', 'Si te gusta lo que hago, *escríbeme* y hablamos.'],
+      // frases de 3 líneas como mucho y siempre enteras, sin cortarlas con "…" (pedido por Alex): dos de entrada y una o
+      // dos por carta; cada carta cae con la frase que dice path.deal
+      experience: ["Estas son mis *cartas de presentación*.", "Una por cada etapa de mi trayectoria.", "Comencé con el *grado medio en Sistemas y Redes*.", "Después trabajé en *CPU Informàtica Nord*.", "Allí me ocupé del *mantenimiento de equipos* y de la atención al cliente.", "Luego cursé el *grado superior de DAM*.", "Allí descubrí mi *vocación por el desarrollo*.", "En *SetDevelopers* trabajé como *full stack*, en backend y frontend.", "En *Mailboxes* gestioné operaciones, soporte e imprenta digital.", "Me gustaría que la siguiente carta fuera la de *tu equipo*."],
+      console: ["Este es mi *proyecto final de DAM*.", "Una *consola de videojuegos* construida desde cero.", "Incluye un juego desarrollado en *Godot*.", "Y un sistema operativo a medida sobre *Raspberry Pi*.", "Además, cuenta con una *plataforma web* de compraventa.", "El código estará disponible *en GitHub* desde el botón de arriba."],
+      fishing: ["Este es mi *proyecto actual*.", "Una aplicación para registrar *capturas*, *puntos de pesca* y sesiones.", "Funciona en *web* y *móvil*, con una parte social para compartir.", "Une *dos de mis pasiones*: el desarrollo y la pesca."],
+      stack: ["Estas son las *tecnologías* con las que trabajo.", "Debajo, mi formación y los idiomas que domino."],
+      contact: ["Aquí concluye el recorrido.", "Si mi perfil encaja con lo que buscas, *escríbeme* y lo hablamos."],
     },
-    guideBack: 'Anda, *has vuelto*. ¿Repetimos el recorrido?',
+    guideBack: 'Me alegra *verte de nuevo*. ¿Repasamos el recorrido?',
     tricks: {
       title: '¿Qué *hago*?',
       open: 'Pídeme un truco',
@@ -298,38 +302,39 @@ export const t: Record<Lang, Dict> = {
       title: 'Alex Correa - Desenvolupador Full Stack',
       away: "T'espero aquí",
       description: "Portfolio de l'Alex Correa, desenvolupador full stack i tècnic IT a Granollers (Barcelona).",
-      ogAlt: "L'Alex Correa, desenvolupador full stack: «Construeixo apps de principi a fi.», al costat de la seva mascota de punts saludant.",
+      ogAlt: "L'Alex Correa, desenvolupador full stack: «Desenvolupo aplicacions de principi a fi.», al costat de la seva mascota de punts saludant.",
     },
     hero: {
       role: 'Desenvolupador Full Stack',
-      title: 'Construeixo apps de principi a fi.',
+      title: 'Desenvolupo aplicacions de principi a fi.',
       cta: 'Parlem',
     },
     about: {
       title: 'Sobre mi',
       paragraph:
-        'Soc desenvolupador full stack amb base a Barcelona i treballo tant el backend com el frontend. Construeixo webs i aplicacions ràpides i accessibles, pensades per a *qui les farà servir*, i cuido que tot encaixi: el codi per dins, el disseny per fora i cada detall entremig.',
+        "Soc desenvolupador full stack amb residència a Barcelona i formació en DAM. Construeixo webs i aplicacions ràpides i accessibles, i el que més cuido és *l'experiència de qui les fa servir*: interfícies clares, fluides i ben pensades.",
     },
     path: {
       title: 'Trajectòria',
       stops: [
         { name: 'Grau mitjà SMX', role: 'Sistemes i xarxes', kind: 'study' },
         { name: 'CPU Informàtica Nord', role: 'Suport IT', kind: 'work' },
-        { name: 'Grau superior DAM', role: "Desenvolupament d'apps", kind: 'study' },
+        { name: 'Grau superior DAM', role: "Desenvolupament d'aplicacions", kind: 'study' },
         { name: 'SetDevelopers', role: 'Full stack', kind: 'work' },
         { name: 'Mailboxes', role: 'Operacions i suport', kind: 'work' },
         { name: 'El teu equip?', role: 'Per descobrir', kind: 'next' },
       ],
       kinds: { study: 'Formació', work: 'Feina', next: 'Properament' },
+      deal: [2, 3, 5, 7, 8, 9], // en qué frase de guide.experience cae cada carta
     },
     console: {
       title: 'Consola pròpia',
-      text: 'Un videojoc fet amb Godot, un sistema operatiu a mida sobre Raspberry Pi i una web de compravenda per tancar el cercle.',
+      text: 'Un videojoc desenvolupat amb Godot, un sistema operatiu a mida sobre Raspberry Pi i una plataforma web de compravenda.',
       tags: ['Godot', 'Raspberry Pi', 'Linux', 'Web'],
     },
     fishing: {
       title: 'App de pesca',
-      text: 'Web i mòbil per apuntar captures, desar spots i registrar sessions de pesca, amb un toc social.',
+      text: 'Aplicació web i mòbil per registrar captures, punts de pesca i sessions, amb una vessant social.',
       tags: ['Web', 'Mòbil', 'TypeScript'],
     },
     featured: { view: 'Veure projecte', soon: 'Aviat a GitHub', screenshot: 'Captura en camí' },
@@ -346,8 +351,8 @@ export const t: Record<Lang, Dict> = {
     },
     contact: {
       title: 'Parlem?',
-      text: 'Busco una nova oportunitat com a desenvolupador o tècnic IT.',
-      copied: '*Copiat!* Ara et toca a tu.',
+      text: 'Busco una nova oportunitat professional com a desenvolupador o tècnic IT.',
+      copied: '*Copiat!* Espero el teu missatge.',
       trick: 'Fes un truc',
       dress: 'Vesteix-me',
       hook: "Baixar a l'estany (zona personal)",
@@ -425,15 +430,15 @@ export const t: Record<Lang, Dict> = {
       sneeze: '*Atxim!* …Ai, *la meva roba*! Me la tornes a llançar?',
     },
     guide: {
-      top: ["Hola, sóc l'*Alex*. Baixa amb la roda i t'ho explico tot."],
+      top: ["Hola, soc l'*Alex*. Desplaça't i et presento la meva feina."],
       about: [],
-      experience: ['Et reparteixo les meves *cartes de presentació*: una per etapa.', 'La primera: el *grau mitjà de sistemes i xarxes*.', 'A *CPU Informàtica Nord* reparava equips i atenia clients.', "Després, el *grau superior de DAM*: aquí em vaig enganxar a programar.", 'A *SetDevelopers*, full stack amb *.NET*, *Node.js* i *Kafka*.', 'I a *Mailboxes*, operacions i suport (impremta digital inclosa).', 'I la següent carta? La del *teu equip*, si em fas un lloc.'],
-      console: ['El meu següent projecte: *el projecte final de DAM*.', 'Una *consola de videojocs* muntada des de zero.', 'El joc amb *Godot* i el sistema sobre una *Raspberry Pi*…', '…i fins i tot una web per comprar-la i vendre-la.', "El botó de dalt et portarà al codi *quan sigui a GitHub*."],
-      fishing: ['I això és el que estic *cuinant ara*.', 'Una app per apuntar *captures*, *spots* i sessions de pesca.', 'Web i mòbil, amb una part social per compartir el que has pescat.', 'Sí, barrejo les meves dues aficions. *Es nota?*'],
-      stack: ['Aquestes són *les meves eines*.', 'I a sota, el que he estudiat i els idiomes que parlo.'],
-      contact: ["Fins aquí el recorregut.", "Si t'agrada el que faig, *escriu-me* i en parlem."],
+      experience: ["Aquestes són les meves *cartes de presentació*.", "Una per cada etapa de la meva trajectòria.", "Vaig començar amb el *grau mitjà en Sistemes i Xarxes*.", "Després vaig treballar a *CPU Informàtica Nord*.", "Allà em vaig ocupar del *manteniment d'equips* i de l'atenció al client.", "Més tard vaig cursar el *grau superior de DAM*.", "Allà vaig descobrir la meva *vocació pel desenvolupament*.", "A *SetDevelopers* vaig treballar com a *full stack*, al backend i al frontend.", "A *Mailboxes* vaig gestionar operacions, suport i impremta digital.", "M'agradaria que la següent carta fos la del *teu equip*."],
+      console: ["Aquest és el meu *projecte final de DAM*.", "Una *consola de videojocs* construïda des de zero.", "Inclou un joc desenvolupat amb *Godot*.", "I un sistema operatiu a mida sobre *Raspberry Pi*.", "A més, té una *plataforma web* de compravenda.", "El codi estarà disponible *a GitHub* des del botó de dalt."],
+      fishing: ["Aquest és el meu *projecte actual*.", "Una aplicació per registrar *captures*, *punts de pesca* i sessions.", "Funciona en *web* i *mòbil*, amb una part social per compartir.", "Uneix *dues passions meves*: el desenvolupament i la pesca."],
+      stack: ["Aquestes són les *tecnologies* amb què treballo.", "A sota, la meva formació i els idiomes que domino."],
+      contact: ["Aquí conclou el recorregut.", "Si el meu perfil encaixa amb el que busques, *escriu-me* i en parlem."],
     },
-    guideBack: 'Ei, *has tornat*. Repetim el recorregut?',
+    guideBack: "M'alegra *tornar-te a veure*. Repassem el recorregut?",
     tricks: {
       title: 'Què *faig*?',
       open: "Demana'm un truc",
@@ -469,38 +474,39 @@ export const t: Record<Lang, Dict> = {
       title: 'Alex Correa - Full Stack Developer',
       away: "I'll wait here",
       description: 'Portfolio of Alex Correa, full stack developer and IT technician based in Granollers (Barcelona).',
-      ogAlt: 'Alex Correa, full stack developer: “I build apps from end to end.”, next to a waving dotted mascot.',
+      ogAlt: 'Alex Correa, full stack developer: “I develop applications from start to finish.”, next to a waving dotted mascot.',
     },
     hero: {
       role: 'Full Stack Developer',
-      title: 'I build apps from end to end.',
+      title: 'I develop applications from start to finish.',
       cta: "Let's talk",
     },
     about: {
       title: 'About me',
       paragraph:
-        "I'm a full stack developer based in Barcelona, working on both the backend and the frontend. I build fast, accessible websites and apps designed for *the people who use them*, and I make sure everything fits together: the code inside, the design outside and every detail in between.",
+        "I'm a full stack developer based in Barcelona, trained in multiplatform app development. I build fast, accessible websites and applications, and what I care about most is *the experience of the people who use them*: clear, smooth, well-crafted interfaces.",
     },
     path: {
       title: 'Career path',
       stops: [
         { name: 'SMR diploma', role: 'Systems & networks', kind: 'study' },
         { name: 'CPU Informàtica Nord', role: 'IT support', kind: 'work' },
-        { name: 'DAM higher diploma', role: 'App development', kind: 'study' },
+        { name: 'DAM higher diploma', role: 'Application development', kind: 'study' },
         { name: 'SetDevelopers', role: 'Full stack', kind: 'work' },
         { name: 'Mailboxes', role: 'Operations & support', kind: 'work' },
         { name: 'Your team?', role: 'Yet to be revealed', kind: 'next' },
       ],
       kinds: { study: 'Education', work: 'Work', next: 'Coming soon' },
+      deal: [2, 3, 5, 7, 8, 9], // en qué frase de guide.experience cae cada carta
     },
     console: {
       title: 'My own console',
-      text: 'A video game made in Godot, a custom operating system on a Raspberry Pi and a marketplace website to close the loop.',
+      text: 'A video game developed in Godot, a custom operating system on a Raspberry Pi and a web marketplace platform.',
       tags: ['Godot', 'Raspberry Pi', 'Linux', 'Web'],
     },
     fishing: {
       title: 'Fishing app',
-      text: 'Web and mobile app to log catches, save spots and track fishing sessions, with a social twist.',
+      text: 'Web and mobile application to log catches, fishing spots and sessions, with a social side.',
       tags: ['Web', 'Mobile', 'TypeScript'],
     },
     featured: { view: 'View project', soon: 'Coming to GitHub', screenshot: 'Screenshot on its way' },
@@ -517,8 +523,8 @@ export const t: Record<Lang, Dict> = {
     },
     contact: {
       title: 'Shall we talk?',
-      text: "I'm looking for a new opportunity as a developer or IT technician.",
-      copied: '*Copied!* Your move now.',
+      text: "I'm looking for a new professional opportunity as a developer or IT technician.",
+      copied: '*Copied!* I look forward to your message.',
       trick: 'Do a trick',
       dress: 'Dress me up',
       hook: 'Go down to the pond (personal zone)',
@@ -596,15 +602,15 @@ export const t: Record<Lang, Dict> = {
       sneeze: '*Atchoo!* …Oh no, *my clothes*! Throw them back?',
     },
     guide: {
-      top: ["Hi, I'm *Alex*. Scroll down and I'll tell you everything."],
+      top: ["Hi, I'm *Alex*. Scroll down and I'll show you my work."],
       about: [],
-      experience: ["Let me deal you my *calling cards*: one for each step.", 'The first one: a *diploma in systems and networks*.', 'At *CPU Informàtica Nord* I repaired computers and helped customers.', "Then the *DAM higher diploma*: that's where I got hooked on coding.", 'At *SetDevelopers*, full stack with *.NET*, *Node.js* and *Kafka*.', 'And at *Mailboxes*, operations and support (digital print shop included).', "And the next card? *Your team's*, if you'll have me."],
-      console: ['My next project: *my final degree project*.', 'A *video game console* built from scratch.', 'The game in *Godot*, the system on a *Raspberry Pi*…', '…and even a website to buy and sell it.', "The button up there will take you to the code *once it's on GitHub*."],
-      fishing: ["And this is what I'm *cooking right now*.", 'An app to log *catches*, *spots* and fishing sessions.', 'Web and mobile, with a social side to share your catch.', "Yes, I'm mixing my two hobbies. *Can you tell?*"],
-      stack: ['These are *my tools*.', 'And below, what I studied and the languages I speak.'],
-      contact: ["That's the end of the tour.", "If you like what I do, *drop me a line* and let's talk."],
+      experience: ["These are my *calling cards*.", "One for each stage of my career.", "I started with a *diploma in Systems and Networks*.", "Then I worked at *CPU Informàtica Nord*.", "There I handled *hardware maintenance* and customer service.", "Next, I completed the *DAM higher diploma*.", "That's where I found my *vocation for development*.", "At *SetDevelopers* I worked as a *full stack* developer.", "At *Mailboxes* I handled operations, support and digital printing.", "I'd like the next card to be *your team's*."],
+      console: ["This is my *final DAM project*.", "A *video game console* built from scratch.", "It includes a game developed in *Godot*.", "And a custom operating system on a *Raspberry Pi*.", "It also has a *web marketplace* platform.", "The code will be available *on GitHub* through the button above."],
+      fishing: ["This is my *current project*.", "An application to log *catches*, *fishing spots* and sessions.", "It works on *web* and *mobile*, with a social side for sharing.", "It combines *two of my passions*: development and fishing."],
+      stack: ["These are the *technologies* I work with.", "Below, my education and the languages I speak."],
+      contact: ["This concludes the tour.", "If my profile fits what you're looking for, *write to me* and let's talk."],
     },
-    guideBack: "Oh, *you're back*. Fancy the tour again?",
+    guideBack: 'Good to *see you again*. Shall we go over the tour once more?',
     tricks: {
       title: 'Pick a *trick*',
       open: 'Ask me for a trick',

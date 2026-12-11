@@ -150,6 +150,25 @@ h1, h2, h3 { font-family: var(--display); font-weight: 600; letter-spacing: -.02
 .pill[aria-disabled='true'] { opacity: .7; cursor: default; transform: none; }
 
 /* ── Botón de sonido (fijo) ── */
+/* LA BARRA DE PROGRESO (pedido por Alex: la gente veía la web poco intuitiva): abajo de todo, a todo el ancho, se
+   va rellenando con lo que llevas bajado (page.ts → progress()). Sin números. Toma el tema de la sección que tiene
+   debajo (--text, --line): se ve igual sobre el azul, el blanco o el negro. La barra de scroll del navegador se
+   esconde (se sigue pudiendo bajar con la rueda, el dedo o el teclado) */
+:root { --bar-h: 6px; }
+@media (max-width: 720px) { :root { --bar-h: 4px; } }
+html { scrollbar-width: none; }
+html::-webkit-scrollbar { display: none; }
+.progress {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; height: var(--bar-h);
+  background: var(--line); pointer-events: none; transition: background-color .3s ease;
+}
+.progress span {
+  display: block; height: 100%; background: var(--text);
+  transform-origin: 0 50%; transform: scaleX(var(--p, 0)); transition: background-color .3s ease;
+}
+.js:not(.risen) .progress { opacity: 0; }
+.risen .progress { animation: ui-fade .6s ease .6s backwards; }
+
 .sound-toggle {
   position: fixed; right: 20px; bottom: 20px; z-index: 50;
   width: 48px; height: 48px; padding: 0; justify-content: center;

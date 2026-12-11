@@ -94,13 +94,13 @@ for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) {
 
   /* El corcho escondido: pequeñito, con dithering (puntos de 2 px, en píxeles enteros: nítido), en la línea del agua,
      que es el borde de abajo de la pantalla, a ras (lo de debajo no se ve). En escritorio va en el hueco entre "©" y "Vísteme"
-     (page.ts lo mide: --float-x); en móvil, ahí no cabe y abajo están la mascota y su mano: va debajo de esa fila, en el
-     hueco entre las dos. Para que no llame la atención al bajar de Stack, solo sube cuando la mascota ya ha llegado al
+     (page.ts lo mide: --float-x); en móvil, también a ras del borde de abajo, en el hueco entre la mascota (que va en
+     el centro) y el botón de sonido. Para que no llame la atención al bajar de Stack, solo sube cuando la mascota ya ha llegado al
      contacto y ha pasado un rato, salpicando unas gotas. Se mece, hace ondas y, al pasar por encima, "pica" (y vuelve
      a salpicar); al tocarlo (scripts/dive.ts), se hunde */
   .float {
     --u: 2px; --pad: 8;
-    position: absolute; z-index: 1; bottom: 0;
+    position: absolute; z-index: 1; bottom: var(--bar-h, 0px); /* flota encima de la barra de progreso (global.css) */
     left: calc(var(--float-x, 50%) - (var(--pad) + var(--fw) / 2) * var(--u));
     width: calc((var(--fw) + 2 * var(--pad)) * var(--u)); height: calc((var(--wl) + 2) * var(--u));
     overflow: hidden; display: block; visibility: hidden;
@@ -153,9 +153,6 @@ for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) {
   @media (max-width: 720px) {
     .main { max-width: 100%; }
     .bottom { column-gap: 22px; }
-    /* debajo de "© … Alex Correa" y "Vísteme", en el hueco entre los dos (page.ts: --float-x, --float-y = el borde de
-       abajo de esa fila): abajo del todo están la mascota y su mano */
-    .float { bottom: auto; top: calc(var(--float-y, 50%) + 36px - (var(--wl) + 2) * var(--u)); }
     .text { margin-bottom: 24px; }
     /* todo arriba y, abajo, libre la franja de la mascota (aquí 1,4 veces más grande y en el centro) y su
        bocadillo, que va encima de la cabeza: no tapan los enlaces. Si no cabe, se encoge ([data-fit]) */

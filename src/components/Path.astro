@@ -27,6 +27,9 @@ interface Props { lang: Lang }
 const { lang } = Astro.props;
 const p = t[lang].path;
 const lines = t[lang].guide.experience.length;
+// en qué frase cae cada carta (content.ts → path.deal): una por carta, en orden y dentro de las frases
+if (p.deal.length !== p.stops.length || p.deal.some((n, i) => n < 1 || n >= lines || (i && n <= p.deal[i - 1])))
+  throw new Error(`path.deal (${lang}): una frase por carta, en orden y entre 1 y ${lines - 1}`);
 const TILT = [-2, 1.5, -1, 2, -1.5, 0.8]; // cada carta cae un pelín torcida (grados)
 const initials = profile.name.split(' ').map((w) => w[0]).join('');
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -73,7 +76,7 @@ const back = (k: number) => `<svg viewBox="0 0 ${BW} ${BH}" preserveAspectRatio=
   `<text class="dk" x="${BW / 2}" y="${BH / 2 + 1}" text-anchor="middle" dominant-baseline="central" font-size="${u(BACK.font)}">${esc(initials)}</text></svg>`;
 ---
 <section class="screen t-navy mascot-left" id="experience" style={`--lines:${lines}`} data-line="0">
-<div class="stage table" data-cards data-lines={lines}>
+<div class="stage table" data-cards data-lines={lines} data-deal={p.deal.join(',')}>
   <header class="head reveal">
     <h2>{p.title}</h2>
   </header>
