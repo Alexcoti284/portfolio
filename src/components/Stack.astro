@@ -1,14 +1,14 @@
 ---
-// "Stack y formación": tecnologías con su logo, formación e idiomas en tarjetas.
-// Logos de simple-icons (CC0, se meten en el HTML al compilar: no van en el JS de la página).
-// C# y SQL no están en simple-icons: son dibujos nuestros (CUSTOM).
-// Los logos van en tinta y, al pasar el ratón, se ponen del color de su marca.
+// Stack y formación: tecnologías con su logo, formación e idiomas en tarjetas.
+// Los logos salen de simple-icons (CC0) y se meten en el HTML al compilar; C# y SQL son dibujos propios.
 import {
   siDotnet, siNodedotjs, siApachekafka, siTypescript, siJavascript, siReact, siAstro, siHtml5, siCss,
   siMysql, siMariadb, siMongodb, siGit, siDocker, siLinux, siPython, siGodotengine, siRaspberrypi,
 } from 'simple-icons';
 import { t, stack, type Lang } from '../i18n/content';
+
 interface Props { lang: Lang }
+
 const { lang } = Astro.props;
 const s = t[lang].stack;
 const lines = t[lang].guide.stack.length;
@@ -18,7 +18,8 @@ const ICONS: Record<string, { path: string; hex: string }> = {
   react: siReact, astro: siAstro, html5: siHtml5, css: siCss, mysql: siMysql, mariadb: siMariadb, mongodb: siMongodb,
   git: siGit, docker: siDocker, linux: siLinux, python: siPython, godotengine: siGodotengine, raspberrypi: siRaspberrypi,
 };
-// color de marca al pasar el ratón de los dibujos propios
+
+// color de marca de los dibujos propios (al pasar el ratón)
 const CUSTOM: Record<string, string> = { csharp: '7c4dcc', sql: '2f6fb0' };
 ---
 <section class="screen t-sage no-cut" id="stack" style={`--lines:${lines}`}>
@@ -74,75 +75,301 @@ const CUSTOM: Record<string, string> = { csharp: '7c4dcc', sql: '2f6fb0' };
 </section>
 
 <style>
-  /* abajo se deja sitio para la mascota en modo avatar y su bocadillo (no tapan las tarjetas) */
-  .stack { padding-top: clamp(28px, 5vh, 80px); padding-bottom: calc(clamp(120px, 11vw, 190px) + 44px); } /* sitio para el círculo de la mascota */
-  .stack > .inner { padding-left: clamp(0px, 6vw, 120px); }
-  .head { margin-bottom: clamp(24px, 5vh, 64px); } /* título más arriba y separado de las tarjetas */
-  h2 { font-size: clamp(2.2rem, 4.4vw, 6rem); }
-  /* rejilla de 8: arriba las 4 de tecnologías (2 cada una); abajo formación 5 + idiomas 3 */
-  .cards { display: grid; grid-template-columns: repeat(8, 1fr); gap: 16px; }
-  .card { grid-column: span 2; }
-  .card.edu { grid-column: span 5; }
-  .card.lang { grid-column: span 3; }
-  .card { --ink: var(--ink-dark); background: var(--paper); color: var(--ink-dark); border-radius: var(--radius); padding: 16px 18px 18px; }
-  h3 { font: 600 clamp(1.05rem, 1.15vw, 1.4rem) var(--display); margin-bottom: 10px; }
+  /* ── Disposición ── */
 
-  /* Logos */
-  .techs { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(var(--cols), 1fr); gap: 6px; }
-  .tech {
-    display: grid; justify-items: center; align-content: center; gap: 5px;
-    padding: clamp(10px, 1.1vw, 18px) 4px clamp(8px, .9vw, 14px); border-radius: 12px;
-    background: color-mix(in srgb, var(--ink-dark) 4%, transparent);
-    transition: transform .25s cubic-bezier(.34, 1.6, .5, 1), background-color .25s;
+  /* abajo, sitio para el círculo de la mascota y su bocadillo */
+  .stack {
+    padding-top: clamp(28px, 5vh, 80px);
+    padding-bottom: calc(clamp(120px, 11vw, 190px) + 44px);
   }
-  .tech svg { width: clamp(24px, 2.7vw, 48px); height: auto; fill: currentColor; transition: color .25s; }
-  .tech svg .line { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
-  .tech svg text { font: 700 8.2px var(--display); fill: currentColor; }
-  .tech span { font: 500 clamp(.7rem, .78vw, .95rem) var(--font); text-align: center; line-height: 1.15; }
-  .tech:hover { transform: translateY(-3px); background: color-mix(in srgb, var(--ink-dark) 7%, transparent); }
-  .tech:hover svg { color: var(--brand); }
 
-  .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: .92rem; }
-  .list strong { font-weight: 600; }
-  .list p { margin: 1px 0 0; color: color-mix(in srgb, var(--ink-dark) 65%, transparent); font-size: .86rem; }
-  .card.edu .list { grid-template-columns: 1fr 1fr; gap: 8px 24px; }
-  .card.lang .list { grid-template-columns: repeat(3, auto); justify-content: start; gap: 6px 28px; }
+  .stack > .inner {
+    padding-left: clamp(0px, 6vw, 120px);
+  }
 
-  /* ── Entrada al llegar a la sección (Layout.astro pone .in en la sección) ──
-     el título sube desde su ranura y las tarjetas saltan una tras otra */
-  .rise-slot { overflow: hidden; padding-bottom: .12em; margin-bottom: -.12em; }
-  .rise-slot span { display: inline-block; transform: translateY(110%); transition: transform 1s cubic-bezier(.16, 1, .3, 1); }
-  :global(.in) .rise-slot span { transform: none; }
-  .pop { opacity: 0; transform: translateY(36px) scale(.96); transition: opacity .5s ease, transform .7s cubic-bezier(.34, 1.5, .5, 1); transition-delay: calc(250ms + var(--k) * 80ms); }
-  :global(.in) .pop { opacity: 1; transform: none; }
-  /* calma (lib/motion.ts): el título y las tarjetas aparecen con un fundido, sin subir ni saltar */
-  :global(.calm) .rise-slot span { transform: none; opacity: 0; transition: opacity .8s ease; }
-  :global(.calm .in) .rise-slot span { opacity: 1; }
-  :global(.calm) .pop { transform: none; transition: opacity .6s ease calc(250ms + var(--k) * 80ms); }
-  :global(.calm) .tech { transition: background-color .25s; }
-  :global(.calm) .tech:hover { transform: none; }
+  .head {
+    margin-bottom: clamp(24px, 5vh, 64px);
+  }
 
-  @media (max-width: 1000px) { .cards { grid-template-columns: repeat(2, 1fr); } .card, .card.edu, .card.lang { grid-column: span 1; } .card.edu .list, .card.lang .list { grid-template-columns: 1fr; } }
-  /* ── Móvil: todo tiene que caber en la pantalla, entre el borde de arriba y el avatar de la mascota (abajo a
-     la izquierda, 96 px + su bocadillo). Versión compacta: las tecnologías en filas (logo pequeño + nombre),
-     formación e idiomas a todo el ancho. Si aun así no cabe (pantallas bajitas), scripts/page.ts → fitContent()
-     lo encoge entero ([data-fit]) ── */
+  h2 {
+    font-size: clamp(2.2rem, 4.4vw, 6rem);
+  }
+
+  /* rejilla de 8: arriba las 4 de tecnologías (2 cada una); abajo, formación (5) e idiomas (3) */
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 16px;
+  }
+
+  .card {
+    grid-column: span 2;
+  }
+
+  .card.edu {
+    grid-column: span 5;
+  }
+
+  .card.lang {
+    grid-column: span 3;
+  }
+
+  .card {
+    background: var(--paper);
+    color: var(--ink-dark);
+    border-radius: var(--radius);
+    padding: 16px 18px 18px;
+  }
+
+  h3 {
+    font: 600 clamp(1.05rem, 1.15vw, 1.4rem) var(--display);
+    margin-bottom: 10px;
+  }
+
+  /* ── Tecnologías ── */
+
+  .techs {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(var(--cols), 1fr);
+    gap: 6px;
+  }
+
+  .tech {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: 5px;
+    padding: clamp(10px, 1.1vw, 18px) 4px clamp(8px, 0.9vw, 14px);
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--ink-dark) 4%, transparent);
+    transition:
+      transform 0.25s cubic-bezier(0.34, 1.6, 0.5, 1),
+      background-color 0.25s;
+  }
+
+  .tech svg {
+    width: clamp(24px, 2.7vw, 48px);
+    height: auto;
+    fill: currentColor;
+    transition: color 0.25s;
+  }
+
+  .tech svg .line {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linejoin: round;
+  }
+
+  .tech svg text {
+    font: 700 8.2px var(--display);
+    fill: currentColor;
+  }
+
+  .tech span {
+    font: 500 clamp(0.7rem, 0.78vw, 0.95rem) var(--font);
+    text-align: center;
+    line-height: 1.15;
+  }
+
+  .tech:hover {
+    transform: translateY(-3px);
+    background: color-mix(in srgb, var(--ink-dark) 7%, transparent);
+  }
+
+  .tech:hover svg {
+    color: var(--brand);
+  }
+
+  /* ── Formación e idiomas ── */
+
+  .list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+    font-size: 0.92rem;
+  }
+
+  .list strong {
+    font-weight: 600;
+  }
+
+  .list p {
+    margin: 1px 0 0;
+    color: color-mix(in srgb, var(--ink-dark) 65%, transparent);
+    font-size: 0.86rem;
+  }
+
+  .card.edu .list {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 24px;
+  }
+
+  .card.lang .list {
+    grid-template-columns: repeat(3, auto);
+    justify-content: start;
+    gap: 6px 28px;
+  }
+
+  /* ── Entrada: el título sube desde su ranura y las tarjetas saltan una tras otra (.in) ── */
+
+  .rise-slot {
+    overflow: hidden;
+    padding-bottom: 0.12em;
+    margin-bottom: -0.12em;
+  }
+
+  .rise-slot span {
+    display: inline-block;
+    transform: translateY(110%);
+    transition: transform 1s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  :global(.in) .rise-slot span {
+    transform: none;
+  }
+
+  .pop {
+    opacity: 0;
+    transform: translateY(36px) scale(0.96);
+    transition:
+      opacity 0.5s ease,
+      transform 0.7s cubic-bezier(0.34, 1.5, 0.5, 1);
+    transition-delay: calc(250ms + var(--k) * 80ms);
+  }
+
+  :global(.in) .pop {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* calma: solo fundidos */
+  :global(.calm) .rise-slot span {
+    transform: none;
+    opacity: 0;
+    transition: opacity 0.8s ease;
+  }
+
+  :global(.calm .in) .rise-slot span {
+    opacity: 1;
+  }
+
+  :global(.calm) .pop {
+    transform: none;
+    transition: opacity 0.6s ease calc(250ms + var(--k) * 80ms);
+  }
+
+  :global(.calm) .tech {
+    transition: background-color 0.25s;
+  }
+
+  :global(.calm) .tech:hover {
+    transform: none;
+  }
+
+  /* ── Tablet y móvil ── */
+
+  @media (max-width: 1000px) {
+    .cards {
+      grid-template-columns: repeat(2, 1fr);
+    }
+
+    .card,
+    .card.edu,
+    .card.lang {
+      grid-column: span 1;
+    }
+
+    .card.edu .list,
+    .card.lang .list {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* móvil, en versión compacta; si aun así no cabe, scripts/fit.ts lo encoge entero ([data-fit]) */
   @media (max-width: 720px) {
-    .stack { padding-top: 14px; padding-bottom: 132px; }
-    .stack > .inner { padding-left: 0; }
-    .head { margin-bottom: 14px; }
-    h2 { font-size: clamp(1.9rem, 8vw, 3rem); }
-    .cards { grid-template-columns: 1fr 1fr; gap: 10px; }
-    .card { padding: 10px 12px 12px; }
-    .card.edu, .card.lang { grid-column: span 2; }
-    h3 { font-size: 1rem; margin-bottom: 6px; }
-    .techs { grid-template-columns: 1fr; gap: 2px; }
-    .tech { display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 8px; background: none; }
-    .tech svg { width: 16px; flex: none; }
-    .tech span { font-size: .8rem; text-align: left; }
-    .list { gap: 6px; font-size: .85rem; }
-    .list p { font-size: .78rem; }
-    .card.edu .list { grid-template-columns: 1fr; }
-    .card.lang .list { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+    .stack {
+      padding-top: 14px;
+      padding-bottom: 132px;
+    }
+
+    .stack > .inner {
+      padding-left: 0;
+    }
+
+    .head {
+      margin-bottom: 14px;
+    }
+
+    h2 {
+      font-size: clamp(1.9rem, 8vw, 3rem);
+    }
+
+    .cards {
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .card {
+      padding: 10px 12px 12px;
+    }
+
+    .card.edu,
+    .card.lang {
+      grid-column: span 2;
+    }
+
+    h3 {
+      font-size: 1rem;
+      margin-bottom: 6px;
+    }
+
+    .techs {
+      grid-template-columns: 1fr;
+      gap: 2px;
+    }
+
+    .tech {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 3px 6px;
+      border-radius: 8px;
+      background: none;
+    }
+
+    .tech svg {
+      width: 16px;
+      flex: none;
+    }
+
+    .tech span {
+      font-size: 0.8rem;
+      text-align: left;
+    }
+
+    .list {
+      gap: 6px;
+      font-size: 0.85rem;
+    }
+
+    .list p {
+      font-size: 0.78rem;
+    }
+
+    .card.edu .list {
+      grid-template-columns: 1fr;
+    }
+
+    .card.lang .list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 18px;
+    }
   }
 </style>

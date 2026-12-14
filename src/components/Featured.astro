@@ -1,16 +1,16 @@
 ---
-// Pantalla de proyecto, al estilo de las de sebg.ch:
-// solo título + botón arriba y la maqueta grande llenando el cuadrado.
-// La explicación la da la mascota en el bocadillo (frases en content.ts → guide).
-// La mascota va en el lado `side`; el contenido ocupa el resto.
-// El guía pone data-line="n" en la sección activa: sirve para cambiar la maqueta según la frase.
+// Pantalla de un proyecto: título y botón arriba y la maqueta (navegador + móvil) llenando el resto.
+// Lo que explica el proyecto lo dice la mascota (content.ts → guide), que va en el lado `side`.
+// data-line (lo pone el guía) es la frase actual: en móvil sirve para alternar la maqueta.
 import { t, type Lang, type Theme } from '../i18n/content';
+
 interface Props {
   lang: Lang;
   id: 'console' | 'fishing';
   theme: Theme;
   side: 'left' | 'right';
 }
+
 const { lang, id, theme, side } = Astro.props;
 const d = t[lang][id];
 const f = t[lang].featured;
@@ -46,86 +46,254 @@ const lines = t[lang].guide[id].length;
 </section>
 
 <style>
-  /* ── Escritorio: la mascota ocupa ~30 % de un lado; el contenido, el resto ── */
-  .featured { display: flex; height: 100vh; height: 100svh; }
-  .content {
-    flex: 1; min-width: 0; min-height: 0;
-    display: grid; grid-template-rows: auto 1fr; gap: clamp(16px, 3vh, 36px);
+  /* ── Disposición: la mascota ocupa ~30 % de un lado y el contenido, el resto ── */
+
+  .featured {
+    display: flex;
+    height: 100vh;
+    height: 100svh;
   }
-  .mascot-left .content { margin-left: 30vw; }
-  .mascot-right .content { margin-right: 30vw; }
 
-  .head { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; }
-  h2 { font-size: clamp(2.2rem, 5.2vw, 7.5rem); overflow-wrap: anywhere; }
-  @media (min-width: 721px) { #fishing .titles { padding-left: clamp(20px, 3.5vw, 80px); } } /* app de pesca: un pelín más a la derecha */
+  .content {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    gap: clamp(16px, 3vh, 36px);
+  }
 
-  /* La maqueta llena el hueco que queda bajo el título (cqw/cqh = medidas de ese hueco) */
-  .mock { min-height: 0; container-type: size; display: grid; align-items: center; }
+  .mascot-left .content {
+    margin-left: 30vw;
+  }
 
-  /* Ventanas */
-  .bar { display: flex; align-items: center; gap: 6px; padding: 10px 14px; background: #efede8; border-bottom: 1px solid rgba(11,22,32,.1); border-radius: 14px 14px 0 0; }
-  .bar i { width: 10px; height: 10px; border-radius: 50%; background: rgba(11,22,32,.18); }
-  .bar .url { flex: 0 1 40%; height: 18px; margin-inline: auto; border-radius: 999px; background: rgba(11,22,32,.07); }
+  .mascot-right .content {
+    margin-right: 30vw;
+  }
 
-  /* Navegador + móvil */
+  .head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 20px;
+  }
+
+  h2 {
+    font-size: clamp(2.2rem, 5.2vw, 7.5rem);
+    overflow-wrap: anywhere;
+  }
+
+  @media (min-width: 721px) {
+    /* un pelín más a la derecha */
+    #fishing .titles {
+      padding-left: clamp(20px, 3.5vw, 80px);
+    }
+  }
+
+  /* cqw/cqh = este hueco */
+  .mock {
+    min-height: 0;
+    container-type: size;
+    display: grid;
+    align-items: center;
+  }
+
+  /* ── Maqueta: navegador + móvil ── */
+
   .devices {
     /* lo que el móvil puede salirse del hueco hacia la mascota sin meterse debajo de ella */
     --a: calc(30vw - clamp(180px, 20vw, 470px) * 1.15 - 12px);
-    /* ancho del navegador (16:10 + barra). En pantallas estrechas (p. ej. una tablet en vertical) se encoge
-       para que al móvil le quepa su tamaño de siempre; en escritorio normal no cambia nada */
+    /* ancho del navegador (16:10 + barra); en pantallas estrechas se encoge para que quepa el móvil */
     --bw: min(88cqw, (100cqh - 40px) * 1.6, (106cqw + var(--a) - 18px) / 1.27);
-    --bh: calc(var(--bw) / 1.6 + 40px); /* su alto */
+    --bh: calc(var(--bw) / 1.6 + 40px); /* alto del navegador */
     --ph: min(78cqh, (106cqw - var(--bw) + var(--a)) * 19.5 / 9); /* alto del móvil */
-    --pt: min(100cqh - var(--ph), var(--bh) * .45); /* y siempre pegado al navegador */
-    position: relative; height: max(var(--bh), var(--pt) + var(--ph));
+    --pt: min(100cqh - var(--ph), var(--bh) * 0.45); /* el móvil, siempre pegado al navegador */
+    position: relative;
+    height: max(var(--bh), var(--pt) + var(--ph));
   }
+
   .browser {
-    position: absolute; top: 0; right: 0;
+    position: absolute;
+    top: 0;
+    right: 0;
     width: var(--bw);
-    border-radius: 14px; background: var(--paper);
+    border-radius: 14px;
+    background: var(--paper);
   }
-  .mascot-right .browser { right: auto; left: 0; } /* consola: navegador a la izquierda y el móvil a la derecha (la pesca, al revés) */
+
+  /* el navegador, del lado contrario al de la pesca */
+  .mascot-right .browser {
+    right: auto;
+    left: 0;
+  }
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 14px;
+    background: #efede8;
+    border-bottom: 1px solid rgba(11, 22, 32, 0.1);
+    border-radius: 14px 14px 0 0;
+  }
+
+  .bar i {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: rgba(11, 22, 32, 0.18);
+  }
+
+  .bar .url {
+    flex: 0 1 40%;
+    height: 18px;
+    margin-inline: auto;
+    border-radius: 999px;
+    background: rgba(11, 22, 32, 0.07);
+  }
+
+  .phone {
+    position: absolute;
+    top: var(--pt);
+    height: var(--ph);
+    aspect-ratio: 9 / 19.5;
+    padding: 8px;
+    border-radius: 28px;
+    background: #111;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .mascot-left .phone {
+    right: calc(var(--bw) - 6cqw);
+  }
+
+  .mascot-right .phone {
+    left: calc(var(--bw) - 6cqw);
+  }
+
+  .phone .notch {
+    width: 36%;
+    height: 10px;
+    margin: 2px auto 6px;
+    border-radius: 999px;
+    background: #000;
+    flex: none;
+  }
+
+  .phone .shot {
+    flex: 1;
+    aspect-ratio: auto;
+    border-radius: 20px;
+  }
+
+  /* ── Hueco de la captura ── */
+
   .shot {
-    position: relative; overflow: hidden;
-    display: grid; place-items: center;
-    aspect-ratio: 16 / 10; border-radius: 0 0 14px 14px;
+    position: relative;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 16 / 10;
+    border-radius: 0 0 14px 14px;
     background: color-mix(in srgb, var(--bg) 30%, #fff);
   }
-  /* "luz" de fondo pasada por dithering real (se sustituirá por las capturas) */
+
+  /* "luz" de fondo con dithering, hasta que haya capturas */
   .shot::before {
-    content: ''; position: absolute; inset: 0;
-    background: radial-gradient(120% 90% at 30% 20%, transparent 35%, color-mix(in srgb, var(--bg) 45%, transparent) 100%);
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      120% 90% at 30% 20%,
+      transparent 35%,
+      color-mix(in srgb, var(--bg) 45%, transparent) 100%
+    );
     filter: url(#dither);
   }
-  .shot span { position: relative; font: .8rem var(--mono); padding: 6px 12px; border-radius: 999px; background: var(--paper); color: rgba(11,22,32,.6); }
-  .phone {
-    position: absolute; top: var(--pt);
-    height: var(--ph); aspect-ratio: 9 / 19.5;
-    padding: 8px; border-radius: 28px; background: #111;
-    display: flex; flex-direction: column;
-  }
-  .mascot-left .phone { right: calc(var(--bw) - 6cqw); }
-  .mascot-right .phone { left: calc(var(--bw) - 6cqw); }
-  .phone .notch { width: 36%; height: 10px; margin: 2px auto 6px; border-radius: 999px; background: #000; flex: none; }
-  .phone .shot { flex: 1; aspect-ratio: auto; border-radius: 20px; }
 
-  /* ── Móvil (como sebg.ch): título arriba, UNA maqueta a todo el ancho que alterna navegador / móvil según la
-     frase de la mascota, y la mascota abajo. La pantalla mide justo lo que se ve: la maqueta se encoge para
-     caber entre el título y la franja de la mascota (--guide-zone), nada se corta ── */
-  @media (max-width: 720px) {
-    .mascot-left .content, .mascot-right .content { margin: 0; }
-    .content { padding-bottom: var(--guide-zone); gap: 14px; }
-    .head { align-items: center; }
-    .head .pill { padding: 9px 14px; font-size: .85rem; white-space: nowrap; }
-    h2 { font-size: clamp(1.9rem, 8vw, 3rem); }
-    .devices { display: grid; place-items: start center; height: 100cqh; }
-    .browser, .phone { position: static; grid-area: 1 / 1; transition: opacity .35s ease, transform .35s ease; }
-    .browser { width: min(100cqw, (100cqh - 40px) * 1.6); }
-    .mascot-right .browser { left: auto; }
-    .phone { height: min(100cqh, 100cqw * 19.5 / 9); opacity: 0; transform: translateY(12px); }
-    /* frases impares → se ve el móvil */
-    :global([data-line='1']) .phone, :global([data-line='3']) .phone, :global([data-line='5']) .phone { opacity: 1; transform: none; }
-    :global([data-line='1']) .browser, :global([data-line='3']) .browser, :global([data-line='5']) .browser { opacity: 0; transform: translateY(12px); }
+  .shot span {
+    position: relative;
+    font: 0.8rem var(--mono);
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--paper);
+    color: rgba(11, 22, 32, 0.6);
   }
-  :global(.calm) .browser, :global(.calm) .phone { transition-property: opacity; } /* calma: solo el fundido */
+
+  /* ── Móvil: una sola maqueta, que alterna navegador / móvil con las frases y cabe encima de la mascota ── */
+
+  @media (max-width: 720px) {
+    .mascot-left .content,
+    .mascot-right .content {
+      margin: 0;
+    }
+
+    .content {
+      padding-bottom: var(--guide-zone);
+      gap: 14px;
+    }
+
+    .head {
+      align-items: center;
+    }
+
+    .head .pill {
+      padding: 9px 14px;
+      font-size: 0.85rem;
+      white-space: nowrap;
+    }
+
+    h2 {
+      font-size: clamp(1.9rem, 8vw, 3rem);
+    }
+
+    .devices {
+      display: grid;
+      place-items: start center;
+      height: 100cqh;
+    }
+
+    .browser,
+    .phone {
+      position: static;
+      grid-area: 1 / 1;
+      transition:
+        opacity 0.35s ease,
+        transform 0.35s ease;
+    }
+
+    .browser {
+      width: min(100cqw, (100cqh - 40px) * 1.6);
+    }
+
+    .mascot-right .browser {
+      left: auto;
+    }
+
+    .phone {
+      height: min(100cqh, 100cqw * 19.5 / 9);
+      opacity: 0;
+      transform: translateY(12px);
+    }
+
+    /* con las frases impares se ve el móvil */
+    :global([data-line='1']) .phone,
+    :global([data-line='3']) .phone,
+    :global([data-line='5']) .phone {
+      opacity: 1;
+      transform: none;
+    }
+
+    :global([data-line='1']) .browser,
+    :global([data-line='3']) .browser,
+    :global([data-line='5']) .browser {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+
+  :global(.calm) .browser,
+  :global(.calm) .phone {
+    transition-property: opacity;
+  }
 </style>

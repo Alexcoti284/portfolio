@@ -1,59 +1,59 @@
 ---
+// Esqueleto de las páginas: <head>, filtros de dithering, la sección, la mascota y el botón de sonido.
 import '@fontsource-variable/space-grotesk';
 import '@fontsource-variable/funnel-display';
 import '@fontsource/jetbrains-mono/400.css';
 import '../styles/global.css';
+import fontDisplay from '@fontsource-variable/funnel-display/files/funnel-display-latin-wght-normal.woff2?url';
+import fontText from '@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2?url';
 import DitherDefs from '../components/DitherDefs.astro';
 import Guide from '../components/guide/Guide.tsx';
 import SoundToggle from '../components/SoundToggle.tsx';
 import SocialMeta from '../components/SocialMeta.astro';
 import Favicons from '../components/Favicons.astro';
 import Alternates from '../components/Alternates.astro';
-import fontDisplay from '@fontsource-variable/funnel-display/files/funnel-display-latin-wght-normal.woff2?url';
-import fontText from '@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2?url';
 import { t, sections, profile, type Lang } from '../i18n/content';
 
-// page: la web normal, la 404 ("Vísteme": la mascota pierde la ropa y hay que lanzársela) o el laguito (v3, la zona
-// personal: el minijuego de pesca, con la mano de la mascota y su caña; se llega con el corcho escondido del contacto)
-interface Props { lang: Lang; page?: 'home' | 'notfound' | 'river' }
+interface Props { lang: Lang; page?: 'home' | 'notfound' }
+
 const { lang, page = 'home' } = Astro.props;
 const d = t[lang];
-const home = page === 'home', nf = page === 'notfound', river = page === 'river';
-const title = nf ? `${d.notfound.title} - ${profile.name}` : river ? `${d.river.title} - ${profile.name}` : d.meta.title;
-// la 404: una sola pantalla, sin frases del recorrido (las dice el juego). En el laguito no está la mascota: solo su mano
-// con la caña (river/hand.ts), y lo que dice va en un bocadillo de la página (River.astro)
+const home = page === 'home';
+const nf = page === 'notfound';
+const title = nf ? `${d.notfound.title} - ${profile.name}` : d.meta.title;
+
+// la 404 es una sola pantalla y sin frases del recorrido (habla el juego de la ropa)
 const guideSections = nf ? [{ id: 'notfound', theme: 'blue' as const, side: 'right' as const }] : sections;
 const guideLines = nf ? { notfound: [] } : d.guide;
 ---
 <!doctype html>
-<html lang={lang} data-away={d.meta.away} class:list={[{ 'page-nf': nf, 'page-river': river }]}>
+<html lang={lang} data-away={d.meta.away} class:list={[{ 'page-nf': nf }]}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    {/* .calm = reducir movimiento (lib/motion.ts): lo pide el sistema y el visitante no ha pedido la web completa.
-        .carry = la entrada con la mano (solo en el inicio, sin calma y cargando arriba del todo)
-        .water = entre el contacto y el laguito, el agua tapa la pantalla desde el primer pintado (scripts/dive.ts la quita) */}
+
+    {/* antes de pintar: .calm = reducir movimiento (lib/motion.ts), si lo pide el sistema y no se ha activado
+        la web completa; .carry = la entrada con la mano (solo en el inicio, sin calma y arriba del todo) */}
     <script is:inline define:vars={{ carry: home }}>
       var h = document.documentElement, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
       try { if (localStorage.getItem('alex-motion') === 'on') calm = false; } catch (e) {}
       h.classList.add('js', 'intro');
       if (calm) h.classList.add('calm');
       else if (carry && !location.hash) h.classList.add('carry');
-      try { var w = sessionStorage.getItem('alex-water'); if (w) { sessionStorage.removeItem('alex-water'); h.classList.add('water'); h.dataset.water = w; } } catch (e) {}
     </script>
+
     <title>{title}</title>
     {/* las dos fuentes de lo primero que se ve, cuanto antes: así el título no salta cuando llegan */}
     <link rel="preload" href={fontDisplay} as="font" type="font/woff2" crossorigin />
     <link rel="preload" href={fontText} as="font" type="font/woff2" crossorigin />
     {!home && <meta name="robots" content="noindex" />}
     <meta name="description" content={d.meta.description} />
-    {/* al compartir (también desde la 404): la tarjeta del inicio de este idioma */}
     <SocialMeta lang={lang} />
-    <meta name="theme-color" content={river ? '#fbfaf7' : '#2261e9'} />
+    <meta name="theme-color" content="#2261e9" />
     <Favicons />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
-    {/* para los buscadores: la dirección buena de esta página y la de los otros idiomas (la 404 y el laguito, nada: noindex) */}
+    {/* para los buscadores (la 404 es noindex: nada) */}
     {home && <link rel="canonical" href={new URL(`/${lang}/`, Astro.site).href} />}
     {home && <Alternates />}
     <slot name="head" />
@@ -62,17 +62,14 @@ const guideLines = nf ? { notfound: [] } : d.guide;
     <DitherDefs />
     <main id="content"><slot /></main>
 
-    <!-- Mascota guía (en el laguito no: allí solo está su mano) y botón de sonido, fijos en pantalla -->
-    {!river && (
-      <Guide
-        client:load
-        sections={guideSections}
-        lines={guideLines}
-        back={home ? d.guideBack : ''}
-        tricks={d.tricks}
-        dressUp={nf ? { lost: d.notfound.lost, thanks: d.notfound.thanks, sneeze: d.notfound.sneeze } : undefined}
-      />
-    )}
+    <Guide
+      client:load
+      sections={guideSections}
+      lines={guideLines}
+      back={home ? d.guideBack : ''}
+      tricks={d.tricks}
+      dressUp={nf ? { lost: d.notfound.lost, thanks: d.notfound.thanks, sneeze: d.notfound.sneeze } : undefined}
+    />
     <SoundToggle client:load on={d.sound.on} off={d.sound.off} motion={home ? d.motion : undefined} />
 
     <script>import '../scripts/page.ts';</script>

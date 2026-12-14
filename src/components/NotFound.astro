@@ -1,8 +1,9 @@
 ---
-// Página 404 ("Vísteme"): título, un 404 enorme y el botón de volver. El juego (la ropa de la mascota
-// sale volando y hay que lanzársela) lo hace la mascota: guide/dressUp.ts
+// 404 "Vísteme": título, un 404 enorme y el botón de volver. El juego de la ropa está en guide/dressUp.ts.
 import { t, type Lang } from '../i18n/content';
+
 interface Props { lang: Lang }
+
 const { lang } = Astro.props;
 const n = t[lang].notfound;
 ---
@@ -17,20 +18,57 @@ const n = t[lang].notfound;
 </section>
 
 <style>
-  .nf { display: flex; align-items: center; }
-  .body { padding-bottom: 6vh; }
-  .title { margin: 0; font: 600 clamp(2rem, 4.4vw, 5rem) var(--display); letter-spacing: -.02em; }
-  h1 { margin: 0 0 clamp(18px, 4vh, 44px); font-size: clamp(7rem, 25vw, 30rem); line-height: .88; letter-spacing: -.045em; }
-  .home { padding: 12px 22px; }
+  .nf {
+    display: flex;
+    align-items: center;
+  }
+
+  .body {
+    padding-bottom: 6vh;
+  }
+
+  .title {
+    margin: 0;
+    font: 600 clamp(2rem, 4.4vw, 5rem) var(--display);
+    letter-spacing: -0.02em;
+  }
+
+  h1 {
+    margin: 0 0 clamp(18px, 4vh, 44px);
+    font-size: clamp(7rem, 25vw, 30rem);
+    line-height: 0.88;
+    letter-spacing: -0.045em;
+  }
+
+  .home {
+    padding: 12px 22px;
+  }
+
   @media (max-width: 720px) {
-    .nf { align-items: flex-start; padding-top: 10vh; padding-bottom: calc(var(--guide-zone) * 1.4 + 12px); }
-    h1 { font-size: clamp(6rem, 38vw, 11rem); }
+    .nf {
+      align-items: flex-start;
+      padding-top: 10vh;
+      padding-bottom: calc(var(--guide-zone) * 1.4 + 12px);
+    }
+
+    h1 {
+      font-size: clamp(6rem, 38vw, 11rem);
+    }
   }
 </style>
 
 <style is:global>
-  /* una sola pantalla: sin scroll ni gestos del navegador (se arrastra la ropa con el dedo) */
-  html.page-nf, html.page-nf body { overflow: hidden; overscroll-behavior: none; touch-action: none; }
-  /* encima de una prenda: la mano en pixel art (abierta / agarrando) */
-  html.dress-over, html.dress-over * { cursor: var(--dress-cursor) !important; }
+  /* una sola pantalla: sin scroll ni gestos del navegador (la ropa se arrastra con el dedo) */
+  html.page-nf,
+  html.page-nf body {
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: none;
+  }
+
+  /* encima de una prenda, la mano en pixel art */
+  html.dress-over,
+  html.dress-over * {
+    cursor: var(--dress-cursor) !important;
+  }
 </style>

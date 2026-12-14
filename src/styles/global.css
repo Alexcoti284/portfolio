@@ -1,86 +1,115 @@
-/* ─────────────────────────────────────────────────────────────
-   Cada sección tiene su color (clase .t-<tema>). Los componentes
-   SOLO usan variables: --bg, --text, --muted, --line, --accent,
-   --on-accent, --ink (sombras de puntos) y --grid.
-   ───────────────────────────────────────────────────────────── */
+/* Estilos comunes. Cada sección tiene su color (clase .t-<tema>) y los componentes SOLO usan variables:
+   --bg, --text, --muted, --line, --accent, --on-accent, --grid y --bubble-hl. */
+
+/* ── Variables ── */
+
 :root {
-  --paper: #fbfaf7;        /* blanco de bocadillos y tarjetas */
-  --ink-dark: #0b1620;     /* texto oscuro */
-  --ink-light: #f3f6f8;    /* texto claro */
+  --paper: #fbfaf7; /* blanco de bocadillos y tarjetas */
+  --ink-dark: #0b1620;
+  --ink-light: #f3f6f8;
 
   --display: 'Funnel Display Variable', 'Space Grotesk Variable', system-ui, sans-serif; /* títulos */
-  --font: 'Space Grotesk Variable', system-ui, sans-serif;                                /* texto */
-  --mono: 'JetBrains Mono', ui-monospace, monospace;
-  --max: 100%;           /* a todo el ancho, como sebg.ch */
+  --font: 'Space Grotesk Variable', system-ui, sans-serif; /* texto */
+  --mono: 'JetBrains Mono', ui-monospace, monospace; /* detalles */
+
   --radius: 18px;
   --pad: clamp(16px, 2.6vw, 56px);
-}
-/* Móvil (como sebg.ch): la mascota vive ABAJO, se ve la cabeza y los hombros, y explica lo que hay encima.
-   El contenido de cada sección se queda por encima de su franja, sin taparse:
-   --guide-w = ancho de la figura (Guide.css) · --guide-zone = alto de la franja (de la coronilla al borde de
-   abajo). En el inicio, el contacto y la 404 la mascota es 1,4 veces más grande (SIZE_NARROW en guide/useTour.ts). */
-@media (max-width: 720px) {
-  :root { --guide-w: min(36vw, 26svh); --guide-zone: calc(var(--guide-w) * 1.38 * .74 + 12px); }
+  --per-line: 55vh; /* tramo de scroll por cada frase de la mascota */
 }
 
-/* Temas claros (texto oscuro) */
-.t-white, .t-lilac, .t-coral, .t-sage {
+/* Móvil: la mascota vive abajo y el contenido se queda por encima de su franja, sin taparse.
+   --guide-w = ancho de la figura (Guide.css) y --guide-zone = alto de la franja. */
+@media (max-width: 720px) {
+  :root {
+    --guide-w: min(36vw, 26svh);
+    --guide-zone: calc(var(--guide-w) * 1.38 * 0.74 + 12px);
+    --per-line: 45vh;
+  }
+}
+
+/* ── Temas claros (texto oscuro) ── */
+
+.t-white,
+.t-lilac,
+.t-coral,
+.t-sage {
   --text: var(--ink-dark);
-  --muted: rgba(11, 22, 32, .62);
-  --line: rgba(11, 22, 32, .16);
-  --ink: var(--ink-dark);
-  --grid: rgba(11, 22, 32, .06);
+  --muted: rgba(11, 22, 32, 0.62);
+  --line: rgba(11, 22, 32, 0.16);
+  --grid: rgba(11, 22, 32, 0.06);
   --on-accent: var(--paper);
 }
-.t-white  { --bg: #f6f4ef; --accent: #1d5fd1; --bubble-hl: #1d5fd1; }
-.t-lilac  { --grid: rgba(11, 22, 32, 0.068); --bg: #b9a2f0; --accent: #4b23b5; --bubble-hl: #6a3fd6; }
-.t-coral  { --grid: rgba(11, 22, 32, 0.096); --bg: #ff7a59; --accent: #6b1600; --bubble-hl: #d2421a; }
-.t-sage   { --bg: #a3c9a8; --accent: #1c5a2c; --bubble-hl: #2f7a43; }
-/* Temas oscuros (texto claro) */
-.t-blue, .t-navy, .t-black {
-  --text: var(--ink-light);
-  --muted: rgba(243, 246, 248, .62);
-  --line: rgba(243, 246, 248, .16);
-  --ink: #000;
-  --grid: rgba(243, 246, 248, .05);
-  --on-accent: var(--ink-dark);
-}
-.t-blue  { --bg: #2261e9; --accent: #f5cf4b; --bubble-hl: #2261e9; --ink: var(--ink-dark); --muted: rgba(243, 246, 248, .78); --grid: rgba(243, 246, 248, .12); }
-.t-navy  { --bg: #0e2a47; --accent: #f5cf4b; --bubble-hl: #1f6fb2; }
-.t-black { --ink: #4a4f57; --bg: #0b0b0c; --accent: #8fb8ff; --bubble-hl: #1d5fd1; }
-/* El laguito (v3, zona personal; se llega con el corcho escondido del contacto; por dentro aún se llama "river"): como
-   la pesca de Wii Play, todo blanco y en perspectiva, con lo de encima en puntos de colores (como tinta sobre papel) y
-   un contorno de tinta. Sus colores van en :root porque también los usa el salto al agua del contacto
-   (scripts/dive.ts): --river-ink = la tinta (contornos, sedal) · --river-water = el agua (en puntos) · --river-light y
-   --river-deep = el agua del salto (dive.ts) · --river-dark = las sombras de lo que nada y lo de detrás de la pecera
-   · --river-leaf = las copas de los árboles y la hierba · --river-pink y --river-sun = las flores (y la corona de oro
-   de los récords; la de plata, --river-silver) · --river-wood = los troncos · --river-float = el corcho · --river-zone = lo fácil
-   (en la pecera) · --river-parch y --river-parch2 = la arena de la pecera · --river-sky y --river-sky2 = el
-   cielo de arriba (el degradado, como en Wii Play; el más oscuro, arriba del todo) · --river-shallow y --river-abyss =
-   el agua de la orilla (poco hondo) y la de en medio (lo más hondo) · --river-stone = las piedras · --river-pad = los
-   nenúfares (y la rana) · --river-rod = la caña de la mano. El lienzo del laguito (river/world.ts) los lee de aquí */
-:root {
-  --river-ink: #0b0b0c; --river-water: #2f78c4; --river-light: #5fc6d4; --river-deep: #2d74b3; --river-dark: #16324a;
-  --river-leaf: #2f8a46; --river-pink: #e2508f; --river-sun: #f2b417; --river-wood: #7a4a2e; --river-float: #ef5a3c;
-  --river-zone: #5fd35a; --river-parch: #f1e4c3; --river-parch2: #d6bf8e; --river-silver: #b9c3cc;
-  --river-sky: #8ccaf2; --river-sky2: #4f9fe3; --river-shallow: #6cc3cf; --river-abyss: #1c4a8e;
-  --river-stone: #a3a8ad; --river-pad: #4f9a3c; --river-rod: #2f6fd0;
-}
-.t-river {
-  --bg: var(--paper); --accent: #ffc46b; --bubble-hl: #c0472e;
-  --text: var(--ink-dark); --muted: rgba(11, 22, 32, .72); --line: rgba(11, 22, 32, .18);
-  --ink: var(--river-dark); --grid: transparent; --on-accent: var(--ink-dark);
-}
-/* Entre el contacto y el laguito (Layout.astro pone .water): el agua tapa la pantalla desde el primer pintado, hasta que
-   scripts/dive.ts pone su lienzo encima. Si el script no llegara, se va sola */
-html.water::after {
-  content: ''; position: fixed; inset: 0; z-index: 200;
-  background: linear-gradient(var(--river-light), var(--river-deep));
-  animation: ui-fade .4s ease 3s reverse forwards;
+
+.t-white {
+  --bg: #f6f4ef;
+  --accent: #1d5fd1;
+  --bubble-hl: #1d5fd1;
 }
 
-*, *::before, *::after { box-sizing: border-box; }
-html { overflow-x: clip; } /* sin scroll suave: el botón "Hablemos" salta directo al contacto (como sebg.ch) */
+.t-lilac {
+  --bg: #b9a2f0;
+  --accent: #4b23b5;
+  --bubble-hl: #6a3fd6;
+  --grid: rgba(11, 22, 32, 0.068);
+}
+
+.t-coral {
+  --bg: #ff7a59;
+  --accent: #6b1600;
+  --bubble-hl: #d2421a;
+  --grid: rgba(11, 22, 32, 0.096);
+}
+
+.t-sage {
+  --bg: #a3c9a8;
+  --accent: #1c5a2c;
+  --bubble-hl: #2f7a43;
+}
+
+/* ── Temas oscuros (texto claro) ── */
+
+.t-blue,
+.t-navy,
+.t-black {
+  --text: var(--ink-light);
+  --muted: rgba(243, 246, 248, 0.62);
+  --line: rgba(243, 246, 248, 0.16);
+  --grid: rgba(243, 246, 248, 0.05);
+  --on-accent: var(--ink-dark);
+}
+
+.t-blue {
+  --bg: #2261e9;
+  --accent: #f5cf4b;
+  --bubble-hl: #2261e9;
+  --muted: rgba(243, 246, 248, 0.78);
+  --grid: rgba(243, 246, 248, 0.12);
+}
+
+.t-navy {
+  --bg: #0e2a47;
+  --accent: #f5cf4b;
+  --bubble-hl: #1f6fb2;
+}
+
+.t-black {
+  --bg: #0b0b0c;
+  --accent: #8fb8ff;
+  --bubble-hl: #1d5fd1;
+}
+
+/* ── Base ── */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  overflow-x: clip; /* sin scroll suave: el botón "Hablemos" salta directo al contacto */
+}
+
 body {
   margin: 0;
   font-family: var(--font);
@@ -90,145 +119,313 @@ body {
   -webkit-font-smoothing: antialiased;
   overflow-x: clip;
 }
-a { color: inherit; text-decoration: none; }
-h1, h2, h3 { font-family: var(--display); font-weight: 600; letter-spacing: -.025em; line-height: 1.02; margin: 0; }
-::selection { background: var(--accent); color: var(--on-accent); }
 
-/* ── Secciones ──
-   Cada sección = un "cuadrado" (.stage) que se queda quieto (sticky) mientras
-   recorres su "pista" (.runway). La pista mide más cuantas más frases tenga
-   la mascota en esa sección (--lines). Ver `Guide.tsx`. */
-:root { --per-line: 55vh; }
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--display);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.02;
+  margin: 0;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ── Secciones ── */
+
+/* Cada sección es un "cuadrado" (.stage) que se queda fijo mientras recorres su pista (.runway), más larga
+   cuantas más frases diga la mascota en ella (--lines). */
+
 .screen {
   position: relative;
   background-color: var(--bg);
   color: var(--text);
-  /* rejilla de líneas verticales finas */
+
+  /* rejilla de líneas verticales finas: 13 en pantalla, 5 en móvil */
   background-image: linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-  /* 13 líneas en pantalla (12 tramos); en móvil, 5 */
   --cols: 12;
   background-size: calc((100% - 2 * var(--pad)) / var(--cols)) 100%;
   background-position: var(--pad) 0;
 }
-@media (max-width: 720px) { .screen { --cols: 4; } } /* 5 líneas en móvil */
+
+@media (max-width: 720px) {
+  .screen {
+    --cols: 4;
+  }
+}
+
 .stage {
   position: sticky;
-  top: var(--stick, 0px); /* si el cuadrado es más alto que la pantalla, el script lo ajusta */
-  min-height: 100vh; min-height: 100svh;
+  top: var(--stick, 0px); /* si el cuadrado es más alto que la pantalla, page.ts lo ajusta */
+  min-height: 100vh;
+  min-height: 100svh;
   padding: var(--pad);
 }
-.runway { height: calc(var(--lines, 1) * var(--per-line)); }
 
-/* Corte entre secciones: tablero de ajedrez (cuadros de 2 px) con el color de la sección (como sebg.ch) */
+.runway {
+  height: calc(var(--lines, 1) * var(--per-line));
+}
+
+.inner {
+  width: 100%;
+  margin-inline: auto;
+}
+
+/* corte entre secciones: una franja en tablero de ajedrez (cuadros de 2 px) */
 .screen + .screen::before {
   content: '';
-  position: absolute; left: 0; right: 0; top: -6px; height: 6px; /* franja fina en tablero de ajedrez */
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -6px;
+  height: 6px;
   pointer-events: none;
   background: conic-gradient(var(--bg) 25%, transparent 0 50%, var(--bg) 0 75%, transparent 0) 0 0 / 4px 4px;
 }
-/* Cortes lisos, sin franja de puntos (hero → sobre mí, pesca → tecnologías, → contacto) */
-.screen.no-cut::before { content: none; }
-.inner { width: min(var(--max), 100%); margin-inline: auto; }
 
-/* ── Sombra con dithering (bocadillos, botones, tarjetas, maquetas) ──
-   Filtro SVG de DitherDefs.astro: el elemento + su sombra difuminada convertida en píxeles. */
-.dots-shadow { filter: url(#ds-ink); }
-.pill.dots-shadow { filter: url(#ds-ink-sm); }
-.t-black .dots-shadow, .t-black.dots-shadow { filter: url(#ds-soft); }
+.screen.no-cut::before {
+  content: none;
+}
+
+/* ── Sombra con dithering (bocadillos, botones, tarjetas y maquetas) ── */
+
+/* filtros SVG de DitherDefs.astro: el elemento y su sombra hecha píxeles */
+.dots-shadow {
+  filter: url(#ds-ink);
+}
+
+.pill.dots-shadow {
+  filter: url(#ds-ink-sm);
+}
+
+.t-black .dots-shadow,
+.t-black.dots-shadow {
+  filter: url(#ds-soft);
+}
 
 /* ── Botón píldora ── */
+
 .pill {
-  display: inline-flex; align-items: center; gap: 10px;
-  padding: 12px 20px; border-radius: 999px;
-  background: var(--paper); color: var(--ink-dark);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink-dark);
   font: 500 1rem var(--font);
-  border: 0; cursor: pointer;
-  transition: transform .2s ease;
+  border: 0;
+  cursor: pointer;
+  transition: transform 0.2s ease;
 }
-.pill:hover { transform: translate(-1px, -2px); }
-.pill:active { transform: translate(2px, 2px); }
-.pill[aria-disabled='true'] { opacity: .7; cursor: default; transform: none; }
+
+.pill:hover {
+  transform: translate(-1px, -2px);
+}
+
+.pill:active {
+  transform: translate(2px, 2px);
+}
+
+.pill[aria-disabled='true'] {
+  opacity: 0.7;
+  cursor: default;
+  transform: none;
+}
 
 /* ── Botón de sonido (fijo) ── */
-/* LA BARRA DE PROGRESO (pedido por Alex: la gente veía la web poco intuitiva): abajo de todo, a todo el ancho, se
-   va rellenando con lo que llevas bajado (page.ts → progress()). Sin números. Toma el tema de la sección que tiene
-   debajo (--text, --line): se ve igual sobre el azul, el blanco o el negro. La barra de scroll del navegador se
-   esconde (se sigue pudiendo bajar con la rueda, el dedo o el teclado) */
-:root { --bar-h: 6px; }
-@media (max-width: 720px) { :root { --bar-h: 4px; } }
-html { scrollbar-width: none; }
-html::-webkit-scrollbar { display: none; }
-.progress {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; height: var(--bar-h);
-  background: var(--line); pointer-events: none; transition: background-color .3s ease;
-}
-.progress span {
-  display: block; height: 100%; background: var(--text);
-  transform-origin: 0 50%; transform: scaleX(var(--p, 0)); transition: background-color .3s ease;
-}
-.js:not(.risen) .progress { opacity: 0; }
-.risen .progress { animation: ui-fade .6s ease .6s backwards; }
 
 .sound-toggle {
-  position: fixed; right: 20px; bottom: 20px; z-index: 50;
-  width: 48px; height: 48px; padding: 0; justify-content: center;
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 50;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  justify-content: center;
 }
-.sound-toggle[aria-pressed='true'] { background: #f5cf4b; }
-@media (max-width: 720px) { .sound-toggle { right: 12px; bottom: 12px; width: 42px; height: 42px; } }
-/* Entra con la interfaz (cuando page.ts pone .risen): justo después de los botones de arriba, subiendo un poco;
-   en calma, solo con un fundido. Fill "backwards": al acabar no pisa el transform del hover */
-.js:not(.risen) .sound-toggle { opacity: 0; }
-.risen .sound-toggle { animation: ui-in .6s cubic-bezier(.2, .9, .3, 1.15) .6s backwards; }
-.calm.risen .sound-toggle { animation: ui-fade .6s ease .6s backwards; }
-@keyframes ui-in { from { opacity: 0; transform: translateY(16px); } }
-@keyframes ui-fade { from { opacity: 0; } }
 
-/* Modo calma (lib/motion.ts): a la izquierda del botón de sonido y centrada con él, la píldora para activar las
-   animaciones. Pequeña y apagada; sale a la vez que el botón de sonido y se va al bajar del inicio */
+.sound-toggle[aria-pressed='true'] {
+  background: #f5cf4b;
+}
+
+@media (max-width: 720px) {
+  .sound-toggle {
+    right: 12px;
+    bottom: 12px;
+    width: 42px;
+    height: 42px;
+  }
+}
+
+/* entra con la interfaz (.risen, lo pone page.ts), justo después de los botones de arriba.
+   Con "backwards", al acabar no pisa el transform del hover */
+.js:not(.risen) .sound-toggle {
+  opacity: 0;
+}
+
+.risen .sound-toggle {
+  animation: ui-in 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.15) 0.6s backwards;
+}
+
+.calm.risen .sound-toggle {
+  animation: ui-fade 0.6s ease 0.6s backwards;
+}
+
+@keyframes ui-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+@keyframes ui-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ── Píldora "Activar animaciones" (solo en modo calma) ── */
+
+/* a la izquierda del botón de sonido y centrada con él; se va al bajar del inicio */
 .motion-offer {
-  position: fixed; right: 80px; bottom: 26px; z-index: 50; height: 36px;
-  gap: 8px; padding: 0 5px 0 14px; font-size: .8rem; white-space: nowrap;
-  transition: transform .2s ease, opacity .35s ease, visibility .35s;
-}
-.js:not(.risen) .motion-offer { opacity: 0; }
-.risen .motion-offer { animation: ui-fade .6s ease .6s backwards; } /* a la vez que el sonido; luego manda .away */
-.motion-offer.away { opacity: 0; visibility: hidden; pointer-events: none; }
-.motion-offer .m-note { color: color-mix(in srgb, var(--ink-dark) 62%, transparent); }
-.motion-offer .m-go { padding: 5px 11px; border-radius: 999px; background: var(--ink-dark); color: var(--paper); font-weight: 600; }
-@media (max-width: 720px) { .motion-offer { right: 62px; bottom: 16px; height: 34px; font-size: .75rem; } }
-
-/* ── Etiquetas ── */
-.tags { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0; }
-.tag {
-  font-family: var(--mono); font-size: .78rem;
-  padding: 5px 11px; border-radius: 999px;
-  border: 1px solid var(--line); color: var(--text);
+  position: fixed;
+  right: 80px;
+  bottom: 26px;
+  z-index: 50;
+  height: 36px;
+  gap: 8px;
+  padding: 0 5px 0 14px;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  transition:
+    transform 0.2s ease,
+    opacity 0.35s ease,
+    visibility 0.35s;
 }
 
-/* ── Resaltado de palabras (*así*) ── */
-.hl { color: var(--accent); }
+.js:not(.risen) .motion-offer {
+  opacity: 0;
+}
+
+.risen .motion-offer {
+  animation: ui-fade 0.6s ease 0.6s backwards;
+}
+
+.motion-offer.away {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.motion-offer .m-note {
+  color: color-mix(in srgb, var(--ink-dark) 62%, transparent);
+}
+
+.motion-offer .m-go {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--ink-dark);
+  color: var(--paper);
+  font-weight: 600;
+}
+
+@media (max-width: 720px) {
+  .motion-offer {
+    right: 62px;
+    bottom: 16px;
+    height: 34px;
+    font-size: 0.75rem;
+  }
+}
 
 /* ── Aparición al hacer scroll ── */
-.reveal { opacity: 0; transform: translateY(28px); transition: opacity .8s ease, transform .8s ease; }
-.reveal.visible { opacity: 1; transform: none; }
 
-/* calma (reducir movimiento, lib/motion.ts): aparece con un fundido, sin subir */
-.calm .reveal { transform: none; transition: opacity .8s ease; }
-@media (max-width: 720px) { :root { --per-line: 45vh; } }
-
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-
-/* ── Entrada al cargar: las líneas suben desde su ranura (ver Layout.astro) ── */
-.js [data-rise]:not(.split) { visibility: hidden; }
-.rl { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: .14em; margin-bottom: -.14em; }
-.ri {
-  display: inline-block; transform: translateY(115%);
-  transition: transform 1s cubic-bezier(.16, 1, .3, 1) calc(150ms + var(--i, 0) * 110ms);
+.reveal {
+  opacity: 0;
+  transform: translateY(28px);
+  transition:
+    opacity 0.8s ease,
+    transform 0.8s ease;
 }
-.risen .ri { transform: none; }
-.js .rise-fade { opacity: 0; transform: translateY(10px); transition: opacity .6s ease .45s, transform .6s ease .45s; }
-.risen .rise-fade { opacity: 1; transform: none; }
-/* calma: las líneas aparecen con un fundido, una tras otra, sin subir */
-.calm .ri { transform: none; opacity: 0; transition: opacity .9s ease calc(150ms + var(--i, 0) * 110ms); }
-.calm.risen .ri { opacity: 1; }
-.calm .rise-fade { transform: none; }
+
+.reveal.visible {
+  opacity: 1;
+  transform: none;
+}
+
+.calm .reveal {
+  transform: none;
+  transition: opacity 0.8s ease;
+}
+
+/* ── Entrada al cargar: las líneas suben desde su ranura (riseIn en page.ts) ── */
+
+.js [data-rise]:not(.split) {
+  visibility: hidden;
+}
+
+.rl {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  padding-bottom: 0.14em;
+  margin-bottom: -0.14em;
+}
+
+.ri {
+  display: inline-block;
+  transform: translateY(115%);
+  transition: transform 1s cubic-bezier(0.16, 1, 0.3, 1) calc(150ms + var(--i, 0) * 110ms);
+}
+
+.risen .ri {
+  transform: none;
+}
+
+.js .rise-fade {
+  opacity: 0;
+  transform: translateY(10px);
+  transition:
+    opacity 0.6s ease 0.45s,
+    transform 0.6s ease 0.45s;
+}
+
+.risen .rise-fade {
+  opacity: 1;
+  transform: none;
+}
+
+/* calma: aparecen con un fundido, sin subir */
+.calm .ri {
+  transform: none;
+  opacity: 0;
+  transition: opacity 0.9s ease calc(150ms + var(--i, 0) * 110ms);
+}
+
+.calm.risen .ri {
+  opacity: 1;
+}
+
+.calm .rise-fade {
+  transform: none;
+}

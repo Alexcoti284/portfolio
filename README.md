@@ -133,7 +133,7 @@ Ordenador, tablet o móvil: la web se adapta a todos los formatos. Y en el móvi
 | Las pantallas | `src/components/*.astro` |
 | La mascota: modelo, ropa, poses, trucos y dithering | `src/components/mascot/` |
 | El guía: scroll, bocadillos y eventos | `src/components/guide/` |
-| Efectos de la página: cartas, relleno de texto… | `src/scripts/page.ts` |
+| Efectos de la página: cartas, relleno de texto… | `src/scripts/` |
 | Filtros de dithering de la página | `src/components/DitherDefs.astro` |
 | Sonidos | `src/lib/sound.ts` |
 | Colores y tipografías | `src/styles/global.css` |
@@ -145,8 +145,6 @@ Ordenador, tablet o móvil: la web se adapta a todos los formatos. Y en el móvi
 ## Próximamente
 
 - Las capturas reales de los proyectos, que aparecerán con un fundido de puntos.
-
-- **El laguito.** Al final de la página, una zona personal escondida: la mascota se tira al agua y te presta su mano con la caña para pescar en un laguito, con una pecera en la que nada todo lo que sacas, y cada cosa cuenta algo de mí.
 
 <!-- La dirección de la web: cámbiala solo aquí -->
 [web]: https://alexcorrea.is-a.dev

@@ -1,15 +1,10 @@
-// ─────────────────────────────────────────────────────────────
-//  Mano de cursor en pixel art (17×21), como la de sebg.ch: blanca, con
-//  contorno de tinta y los dedos separados por rayas.
-//   · abierta: dedos hacia arriba (el del medio, el más alto) y el pulgar fuera
-//   · cerrada: agarrando (se ven los nudillos) y el pulgar doblado
-//  Se usa en la entrada al cargar (trae a la mascota) y como cursor encima de
-//  ella (handCursor → CSS "cursor").
-//  Aquí también el "¡pum!" del saco de boxeo, que sale donde le das (PixelBurst).
-// ─────────────────────────────────────────────────────────────
+// Dibujos en pixel art: la mano de cursor (abierta o agarrando), que trae a la mascota al cargar y es el cursor
+// encima de ella, y el "¡pum!" del saco de boxeo.
+
 import { COLORES } from '../mascot/look';
 
-// # = tinta · o = papel · . = transparente
+// ── La mano ──  (# = tinta · o = papel · . = transparente)
+
 const OPEN = [
   '.................',
   '.......##........',
@@ -33,6 +28,7 @@ const OPEN = [
   '....#ooooooooo#..',
   '....###########..',
 ];
+
 const CLOSED = [
   '.................',
   '.................',
@@ -56,15 +52,22 @@ const CLOSED = [
   '....#ooooooooo#..',
   '....###########..',
 ];
+
 const W = 17, H = 21;
 
-/** Contorno de los píxeles de un color, como trazado SVG */
+/** Alto / ancho */
+export const HAND_RATIO = H / W;
+
+/** Los píxeles de un color, como trazado SVG */
 const path = (rows: string[], ch: string) =>
   rows.flatMap((row, y) => [...row].map((c, x) => (c === ch ? `M${x} ${y}h1v1h-1z` : ''))).join('');
 
-const PATHS = { open: { ink: path(OPEN, '#'), paper: path(OPEN, 'o') }, closed: { ink: path(CLOSED, '#'), paper: path(CLOSED, 'o') } };
+const PATHS = {
+  open: { ink: path(OPEN, '#'), paper: path(OPEN, 'o') },
+  closed: { ink: path(CLOSED, '#'), paper: path(CLOSED, 'o') },
+};
 
-/** Valor de CSS "cursor" con la mano (a doble tamaño); si el navegador no puede, la mano normal */
+/** Valor de CSS "cursor" con la mano a doble tamaño (si el navegador no puede, la mano normal) */
 export function handCursor(closed: boolean) {
   const p = closed ? PATHS.closed : PATHS.open;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W * 2}" height="${H * 2}" viewBox="0 0 ${W} ${H}" shape-rendering="crispEdges">`
@@ -82,15 +85,13 @@ export default function PixelHand({ closed }: { closed: boolean }) {
   );
 }
 
-/** Proporción de la mano (alto / ancho) */
-export const HAND_RATIO = H / W;
+// ── El "¡pum!": 8 rayos de puntos alrededor del golpe ──
 
-// "¡Pum!" del saco de boxeo: 8 rayos de puntos alrededor del golpe (el puño en 3D es guide/boxGlove.ts)
 const BURST = 21, C = 10;
 const RAYS = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]]
-  .flatMap(([dx, dy]) => [6, 7, 8].map((d) => `M${C + dx * d} ${C + dy * d}h1v1h-1z`)).join('');
+  .flatMap(([dx, dy]) => [6, 7, 8].map((d) => `M${C + dx * d} ${C + dy * d}h1v1h-1z`))
+  .join('');
 
-/** Golpe del saco de boxeo en (x, y) */
 export function PixelBurst({ x, y }: { x: number; y: number }) {
   return (
     <span className="g-pow" style={{ left: x, top: y }} aria-hidden="true">

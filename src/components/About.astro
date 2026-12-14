@@ -1,13 +1,14 @@
 ---
-// Párrafo que se va "rellenando" palabra a palabra al hacer scroll (scripts/page.ts: [data-fill]).
-// Aquí la mascota no tiene bocadillos: lo "dice" ella (mueve la boca y marca el ritmo con el dedo).
-// En escritorio el relleno espera a que la mascota haya llegado a su sitio (data-guide-arrived, lo pone
-// guide/useTour.ts); en móvil es una franja corta que no se queda fija y se rellena mientras pasa (como sebg.ch).
+// Sobre mí: un párrafo que se rellena palabra a palabra con el scroll (scripts/fillWords.ts).
+// No hay bocadillos: lo "dice" la mascota, moviendo la boca.
 import { t, highlight, type Lang } from '../i18n/content';
+
 interface Props { lang: Lang }
+
 const { lang } = Astro.props;
 const a = t[lang].about;
-const lines = 3; // largo del scroll de la sección (en "frases"), aunque no tenga bocadillos
+const lines = 3; // largo del scroll de la sección (en "frases")
+
 const words = highlight(a.paragraph).flatMap((p) =>
   p.text.split(/(\s+)/).filter(Boolean).map((w) => ({ w, hl: p.hl })),
 );
@@ -15,7 +16,7 @@ const words = highlight(a.paragraph).flatMap((p) =>
 <section class="screen t-white no-cut" id="about" style={`--lines:${lines}`}>
 <div class="stage about">
   <div class="inner layout">
-    <h2 class="sr-only">{a.title}</h2> <!-- solo para lectores de pantalla -->
+    <h2 class="sr-only">{a.title}</h2>
     <p class="fill" data-fill>
       {words.map(({ w, hl }) => (/^\s+$/.test(w) ? w : <span class:list={['w', { hl }]}>{w}</span>))}
     </p>
@@ -25,23 +26,58 @@ const words = highlight(a.paragraph).flatMap((p) =>
 </section>
 
 <style>
-  .about { display: flex; align-items: center; }
-  .layout { display: grid; grid-template-columns: 30vw 1fr; gap: 0; }
-  .fill {
-    grid-column: 2; margin: 0;
-    font: 600 clamp(1.4rem, 3.1vw, 4.5rem) / 1.16 var(--display); letter-spacing: -.02em;
+  .about {
+    display: flex;
+    align-items: center;
   }
-  .w { color: color-mix(in srgb, var(--text) 22%, transparent); transition: color .35s ease; }
-  .w.on { color: var(--text); }
-  .w.hl.on { color: var(--accent); }
-  /* Móvil (como sebg.ch): una franja corta, solo el párrafo con un poco de aire, que no se queda fija; se rellena
-     mientras pasa por encima de la mascota (scripts/page.ts → fillWords), justo cuando ésta baja del inicio
-     encogiéndose: lo "dice" de camino. Al ser más baja que media pantalla, el guía pasa de largo por ella sin
-     pararse (guide/useTour.ts suma los cruces de cada sección) */
+
+  .layout {
+    display: grid;
+    grid-template-columns: 30vw 1fr;
+    gap: 0;
+  }
+
+  .fill {
+    grid-column: 2;
+    margin: 0;
+    font: 600 clamp(1.4rem, 3.1vw, 4.5rem) / 1.16 var(--display);
+    letter-spacing: -0.02em;
+  }
+
+  .w {
+    color: color-mix(in srgb, var(--text) 22%, transparent);
+    transition: color 0.35s ease;
+  }
+
+  .w.on {
+    color: var(--text);
+  }
+
+  .w.hl.on {
+    color: var(--accent);
+  }
+
+  /* móvil: una franja corta que no se queda fija y se rellena mientras pasa por encima de la mascota */
   @media (max-width: 720px) {
-    .layout { grid-template-columns: 1fr; }
-    .fill { grid-column: 1; font-size: clamp(1.05rem, 4.8vw, 1.45rem); line-height: 1.2; }
-    .about { position: relative; align-items: center; min-height: 0; padding: max(68px, 9.5svh) max(28px, 7vw); } /* el párrafo en medio, con aire */
-    .runway { display: none; }
+    .layout {
+      grid-template-columns: 1fr;
+    }
+
+    .fill {
+      grid-column: 1;
+      font-size: clamp(1.05rem, 4.8vw, 1.45rem);
+      line-height: 1.2;
+    }
+
+    .about {
+      position: relative;
+      align-items: center;
+      min-height: 0;
+      padding: max(68px, 9.5svh) max(28px, 7vw);
+    }
+
+    .runway {
+      display: none;
+    }
   }
 </style>

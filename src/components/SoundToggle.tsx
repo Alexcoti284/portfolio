@@ -1,22 +1,29 @@
-// Botón de sonido fijo abajo a la derecha. Empieza en silencio.
-// Al lado, en modo calma (lib/motion.ts) y solo en el inicio: una píldora pequeña para activar las animaciones.
-// Ahí no tapa nada (es la esquina del botón de sonido) y en cuanto bajas se va. Una vez activadas, no vuelve a salir.
+// Botón de sonido (abajo a la derecha; empieza en silencio). A su lado, en modo calma y solo en el inicio, una
+// píldora para activar las animaciones: al bajar se va y, una vez activadas, no vuelve a salir.
 import { useEffect, useState } from 'react';
 import { setSound } from '../lib/sound';
 import { calm, enableMotion } from '../lib/motion';
 
 interface Props {
-  on: string; off: string;
-  /** textos de la píldora de las animaciones (sin ellos, no sale: p. ej. en la 404) */
+  on: string;
+  off: string;
+  /** textos de la píldora de las animaciones; sin ellos no sale (p. ej. en la 404) */
   motion?: { note: string; btn: string; title: string };
 }
 
 export default function SoundToggle({ on: labelOn, off: labelOff, motion }: Props) {
   const [on, setOn] = useState(false);
-  const toggle = () => { const next = !on; setOn(next); setSound(next); };
+  const toggle = () => {
+    const next = !on;
+    setOn(next);
+    setSound(next);
+  };
 
-  const [offer, setOffer] = useState(false); // la píldora existe (modo calma)
-  const [away, setAway] = useState(false);   // ya has bajado del inicio
+  // ── Píldora de animaciones ──
+
+  const [offer, setOffer] = useState(false); // existe (modo calma)
+  const [away, setAway] = useState(false); // ya has bajado del inicio
+
   useEffect(() => {
     if (!motion || !calm()) return;
     setOffer(true);
@@ -40,6 +47,7 @@ export default function SoundToggle({ on: labelOn, off: labelOff, motion }: Prop
           <span className="m-go">{motion.btn}</span>
         </button>
       )}
+
       <button
         type="button"
         className="sound-toggle pill dots-shadow"

@@ -1,33 +1,15 @@
 ---
+// Contacto, el final de la página: el email (se copia al hacer clic), LinkedIn, GitHub y, abajo, los enlaces a
+// "Vísteme" (la 404) y "Haz un truco".
 import CopyEmail from './CopyEmail.tsx';
 import { t, profile, type Lang } from '../i18n/content';
+
 interface Props { lang: Lang }
+
 const { lang } = Astro.props;
 const c = t[lang].contact;
 const year = new Date().getFullYear();
 const lines = t[lang].guide.contact.length;
-// El corcho escondido (lleva al laguito, la zona personal): un corcho de pesca que asoma por abajo, entre "© … Alex
-// Correa" y "Vísteme". Con DITHERING, como la mascota: una bola (arriba roja, abajo clara) con su palito, con la luz
-// desde arriba a la izquierda; cada punto se enciende o no según lo iluminado que está y la matriz de Bayer 4×4 (la
-// de toda la web). Lo que no se enciende no se pinta: se ve el negro del fondo, como la tinta de la mascota.
-// r = rojo · w = claro · h = brillo. Lo de debajo de la línea del agua (WL) no se ve
-const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
-const R = 5, STICK = 4;                      // radio de la bola y alto del palito (en puntos)
-const FW = 2 * R + 1, FH = STICK + 2 * R + 1; // ancho y alto del dibujo
-const WL = STICK + R + 2;                    // la línea del agua: asoman el palito, lo rojo y dos filas de lo claro
-const LIGHT = (() => { const v = [-0.55, -0.62, 0.56], n = Math.hypot(...v); return v.map((c) => c / n); })(); // y hacia abajo
-const dots: { x: number; y: number; c: string }[] = [];
-for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) {
-  const th = (BAYER[y % 4][x % 4] + 0.5) / 16;
-  if (y < STICK) { if (x === R) dots.push({ x, y, c: y === 0 ? 'r' : 'w' }); continue; } // el palito, con la punta roja
-  const dx = (x - R) / (R + 0.5), dy = (y - STICK - R) / (R + 0.5), q = dx * dx + dy * dy;
-  if (q > 1.02) continue;
-  const n = [dx, dy, Math.sqrt(Math.max(0, 1 - q))];
-  const lit = Math.max(0, n[0] * LIGHT[0] + n[1] * LIGHT[1] + n[2] * LIGHT[2]);
-  const red = y < STICK + R;
-  if (red && lit > 0.93) dots.push({ x, y, c: 'h' }); // el brillo
-  else if (0.16 + 0.9 * lit > th) dots.push({ x, y, c: red ? 'r' : 'w' });
-}
 ---
 <section class="screen t-black no-cut" id="contact" style={`--lines:${lines}`}>
 <div class="stage contact">
@@ -38,7 +20,6 @@ for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) {
       <div class="reveal"><CopyEmail client:visible email={profile.email} done={c.copied} /></div>
     </div>
 
-    <!-- LinkedIn | GitHub y, debajo, © | "Vísteme" (la 404: easter egg) | "Haz un truco" (uno al azar) -->
     <div class="bottom">
       <a class="link" href={profile.linkedin} target="_blank" rel="noopener">LinkedIn <span aria-hidden="true">↗</span></a>
       <a class="link" href={profile.github} target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
@@ -48,115 +29,132 @@ for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) {
       <button type="button" class="small trick" data-trick>{c.trick}</button>
     </div>
   </div>
-
-  <!-- El corcho escondido: asoma por abajo, con sus ondas, cuando ya llevas un rato en el contacto. Lleva al laguito
-       (la zona personal: scripts/dive.ts) -->
-  <a class="float" href={`/${lang}/lago/`} aria-label={c.hook} data-hook style={`--fw:${FW};--fh:${FH};--wl:${WL}`}>
-    <span class="bob">
-      <svg class="sprite" viewBox={`0 0 ${FW} ${FH}`} aria-hidden="true" shape-rendering="crispEdges">
-        {dots.map((d) => <rect class={d.c} x={d.x} y={d.y} width="1" height="1" />)}
-      </svg>
-    </span>
-    <span class="rip l" aria-hidden="true"></span>
-    <span class="rip r" aria-hidden="true"></span>
-    <span class="drop" style="--dx:-3" aria-hidden="true"></span>
-    <span class="drop" style="--dx:1" aria-hidden="true"></span>
-    <span class="drop" style="--dx:4" aria-hidden="true"></span>
-  </a>
 </div>
 <div class="runway"></div>
 </section>
 
 <style>
-  .contact { display: flex; }
-  .wrap { display: flex; flex-direction: column; justify-content: space-between; gap: 48px; padding-block: clamp(40px, 12vh, 140px) 8px; }
-  .main { max-width: 62%; }
-  h2 { font-size: clamp(3rem, 8.6vw, 14rem); margin-bottom: 14px; }
-  .text { margin: 0 0 40px; font-size: clamp(1.1rem, 1.6vw, 1.5rem); color: var(--muted); }
+  .contact {
+    display: flex;
+  }
+
+  .wrap {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 48px;
+    padding-block: clamp(40px, 12vh, 140px) 8px;
+  }
+
+  /* ── Título y email ── */
+
+  .main {
+    max-width: 62%;
+  }
+
+  h2 {
+    font-size: clamp(3rem, 8.6vw, 14rem);
+    margin-bottom: 14px;
+  }
+
+  .text {
+    margin: 0 0 40px;
+    font-size: clamp(1.1rem, 1.6vw, 1.5rem);
+    color: var(--muted);
+  }
 
   .main :global(.copy-email) {
-    display: inline-flex; align-items: baseline; gap: 16px; flex-wrap: wrap;
-    padding: 0; border: 0; background: none; cursor: pointer; color: var(--text); text-align: left;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    color: var(--text);
+    text-align: left;
   }
+
   .main :global(.addr) {
-    font: 500 clamp(1.3rem, 3.4vw, 4.6rem) var(--display); letter-spacing: -.02em;
-    border-bottom: 2px solid var(--line); transition: border-color .2s, color .2s;
+    font: 500 clamp(1.3rem, 3.4vw, 4.6rem) var(--display);
+    letter-spacing: -0.02em;
+    border-bottom: 2px solid var(--line);
+    transition:
+      border-color 0.2s,
+      color 0.2s;
     word-break: break-all;
   }
-  .main :global(.copy-email:hover .addr) { border-color: var(--accent); color: var(--accent); }
 
-  .bottom { display: grid; grid-template-columns: auto auto auto; justify-content: start; align-items: baseline; gap: 20px clamp(24px, 8vw, 140px); }
-  .link { font: 600 clamp(1.5rem, 3vw, 4rem) var(--display); letter-spacing: -.02em; transition: color .2s; }
-  .link:hover { color: var(--accent); }
-  .small { justify-self: start; font-size: .85rem; color: var(--muted); }
-  .trick { padding: 0; border: 0; background: none; font-family: inherit; cursor: pointer; text-decoration: none; transition: color .2s; }
-  .trick:hover { color: var(--accent); }
+  .main :global(.copy-email:hover .addr) {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
 
-  /* El corcho escondido: pequeñito, con dithering (puntos de 2 px, en píxeles enteros: nítido), en la línea del agua,
-     que es el borde de abajo de la pantalla, a ras (lo de debajo no se ve). En escritorio va en el hueco entre "©" y "Vísteme"
-     (page.ts lo mide: --float-x); en móvil, también a ras del borde de abajo, en el hueco entre la mascota (que va en
-     el centro) y el botón de sonido. Para que no llame la atención al bajar de Stack, solo sube cuando la mascota ya ha llegado al
-     contacto y ha pasado un rato, salpicando unas gotas. Se mece, hace ondas y, al pasar por encima, "pica" (y vuelve
-     a salpicar); al tocarlo (scripts/dive.ts), se hunde */
-  .float {
-    --u: 2px; --pad: 8;
-    position: absolute; z-index: 1; bottom: var(--bar-h, 0px); /* flota encima de la barra de progreso (global.css) */
-    left: calc(var(--float-x, 50%) - (var(--pad) + var(--fw) / 2) * var(--u));
-    width: calc((var(--fw) + 2 * var(--pad)) * var(--u)); height: calc((var(--wl) + 2) * var(--u));
-    overflow: hidden; display: block; visibility: hidden;
+  /* ── Enlaces ── */
+
+  .bottom {
+    display: grid;
+    grid-template-columns: auto auto auto;
+    justify-content: start;
+    align-items: baseline;
+    gap: 20px clamp(24px, 8vw, 140px);
   }
-  #contact[data-guide-arrived] .float { visibility: visible; }
-  .bob {
-    position: absolute; left: calc(var(--pad) * var(--u)); top: calc(2 * var(--u));
-    width: calc(var(--fw) * var(--u)); height: calc(var(--fh) * var(--u));
-    translate: 0 calc((var(--wl) + 2) * var(--u));
-    transition: translate .45s steps(6, end);
+
+  .link {
+    font: 600 clamp(1.5rem, 3vw, 4rem) var(--display);
+    letter-spacing: -0.02em;
+    transition: color 0.2s;
   }
-  #contact[data-guide-arrived] .bob { translate: 0 0; transition-delay: 1.8s; }
-  .sprite { display: block; width: 100%; height: 100%; animation: float-bob 2.8s step-end infinite; }
-  .r { fill: var(--river-float); }
-  .h, .w { fill: var(--text); }
-  @keyframes float-bob { 0% { translate: 0 0; } 50% { translate: 0 var(--u); } }
-  /* las ondas: a los lados, en la línea del agua, se abren y se apagan */
-  .rip { position: absolute; bottom: 0; width: calc(3 * var(--u)); height: var(--u); background: var(--text); opacity: 0; }
-  .rip.l { left: calc((var(--pad) - 4) * var(--u)); --d: calc(-1 * var(--u)); }
-  .rip.r { left: calc((var(--pad) + var(--fw) + 1) * var(--u)); --d: var(--u); }
-  #contact[data-guide-arrived] .rip { animation: float-rip 2.8s step-end 2.3s infinite; }
-  @keyframes float-rip {
-    0% { opacity: .6; translate: 0; }
-    12% { opacity: .4; translate: var(--d); }
-    24% { opacity: .2; translate: calc(2 * var(--d)); }
-    36%, 100% { opacity: 0; translate: calc(3 * var(--d)); }
+
+  .link:hover {
+    color: var(--accent);
   }
-  /* las gotas: saltan al salir y al picar */
-  .drop { position: absolute; bottom: 0; left: calc((var(--pad) + var(--fw) / 2 - .5) * var(--u)); width: var(--u); height: var(--u); background: var(--text); opacity: 0; }
-  #contact[data-guide-arrived] .drop { animation: float-drop .6s steps(6, end) 1.9s both; }
-  .float:hover .drop { animation: float-drop .5s steps(5, end) both; }
-  @keyframes float-drop {
-    0% { opacity: 1; translate: 0 0; }
-    50% { opacity: 1; translate: calc(var(--dx) * var(--u) / 2) calc(-6 * var(--u)); }
-    100% { opacity: 0; translate: calc(var(--dx) * var(--u)) calc(-2 * var(--u)); }
+
+  .small {
+    justify-self: start;
+    font-size: 0.85rem;
+    color: var(--muted);
   }
-  /* al pasar por encima, pica: se hunde un poco dos veces */
-  .float:hover .sprite, .float:focus-visible .sprite { animation: float-nibble .7s step-end; }
-  @keyframes float-nibble { 0% { translate: 0 calc(2 * var(--u)); } 25% { translate: 0 0; } 50% { translate: 0 var(--u); } 75% { translate: 0 0; } }
-  .float:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  /* al tocarlo, ¡se hunde! (y la mascota se tira al agua) */
-  #contact .float.pulled .bob { translate: 0 calc((var(--wl) + 2) * var(--u)); transition: translate .3s steps(4, end); }
-  /* calma: quieto y sin ondas; aparece y se va con un fundido */
-  :global(.calm) .sprite, :global(.calm) .float:hover .sprite { animation: none; }
-  :global(.calm) #contact[data-guide-arrived] .rip, :global(.calm) .drop { animation: none !important; }
-  :global(.calm) .bob { translate: 0 0; opacity: 0; transition: opacity .5s ease; }
-  :global(.calm) #contact[data-guide-arrived] .bob { opacity: 1; transition-delay: 1.2s; }
-  :global(.calm) #contact .float.pulled .bob { translate: 0 0; opacity: 0; transition: opacity .3s ease; }
+
+  .trick {
+    padding: 0;
+    border: 0;
+    background: none;
+    font-family: inherit;
+    cursor: pointer;
+    text-decoration: none;
+    transition: color 0.2s;
+  }
+
+  .trick:hover {
+    color: var(--accent);
+  }
+
+  /* ── Móvil: todo arriba y, abajo, libre la franja de la mascota (aquí más grande) y su bocadillo ── */
 
   @media (max-width: 720px) {
-    .main { max-width: 100%; }
-    .bottom { column-gap: 22px; }
-    .text { margin-bottom: 24px; }
-    /* todo arriba y, abajo, libre la franja de la mascota (aquí 1,4 veces más grande y en el centro) y su
-       bocadillo, que va encima de la cabeza: no tapan los enlaces. Si no cabe, se encoge ([data-fit]) */
-    .contact { padding-top: 5vh; padding-bottom: calc(var(--guide-zone) * 1.4 + 96px); }
-    .wrap { justify-content: flex-start; gap: 30px; padding-block: 0; }
+    .main {
+      max-width: 100%;
+    }
+
+    .bottom {
+      column-gap: 22px;
+    }
+
+    .text {
+      margin-bottom: 24px;
+    }
+
+    .contact {
+      padding-top: 5vh;
+      padding-bottom: calc(var(--guide-zone) * 1.4 + 96px);
+    }
+
+    .wrap {
+      justify-content: flex-start;
+      gap: 30px;
+      padding-block: 0;
+    }
   }
 </style>

@@ -1,55 +1,52 @@
 ---
-// ─────────────────────────────────────────────────────────────
-//  Filtros SVG de DITHERING ORDENADO (matriz de Bayer 4×4).
-//  Toman un tono continuo (sombra difuminada, degradado…) y lo
-//  convierten en píxeles encendidos/apagados según un umbral que
-//  cambia en cada píxel de la matriz: así se ven los grises como
-//  en las pantallas antiguas de 1 bit.
-//
-//  Uso en CSS:
-//    filter: url(#dither)           → dithering del canal alfa de cualquier elemento (mantiene su color)
-//    filter: url(#ds-ink)           → el elemento + su sombra en tablero de puntos (tinta oscura)
-//    filter: url(#ds-soft)          → igual, con tinta gris (para fondos negros)
-//    filter: url(#dith-card)        → las cartas de la trayectoria: CADA píxel pasa a tinta o papel según lo claro
-//                                     que sea (y el alfa, a puntos), con la tinta y el papel de la mascota: la misma
-//                                     carta que la de su mano. Puntos de 2 px (#dith-card-sm: de 1 px, en móvil)
-// ─────────────────────────────────────────────────────────────
+// Filtros SVG de dithering ordenado (matriz de Bayer 4×4): convierten un tono continuo en píxeles. En CSS:
+//   url(#dither)     dithering del alfa del elemento (mantiene su color)
+//   url(#ds-ink)     el elemento + su sombra en tablero de puntos (#ds-ink-sm más corta, #ds-soft para fondo negro)
+//   url(#dith-card)  cada píxel pasa a tinta o papel según lo claro que sea, como la mascota (#dith-card-sm: 1 px)
 import { COLORES } from './mascot/look';
+
+// ── Matriz de umbrales ──
+
 const BAYER = [
   [0, 8, 2, 10],
   [12, 4, 14, 6],
   [3, 11, 1, 9],
   [15, 7, 13, 5],
 ];
-const PX = 2; // cada "píxel" del dithering mide 2×2 px de pantalla
-/** La matriz de umbrales en una imagen (el alfa de cada cuadro es su umbral), con cuadros de px × px */
+const PX = 2; // cada punto mide 2×2 px de pantalla
+
+const svgUrl = (svg: string) => `data:image/svg+xml,${encodeURIComponent(svg)}`;
+
+/** La matriz en una imagen (el alfa de cada cuadro es su umbral), con cuadros de px × px */
 const bayerTile = (px: number) => {
+  const size = BAYER.length * px;
   const rects = BAYER.flatMap((row, y) =>
     row.map((v, x) => `<rect x='${x * px}' y='${y * px}' width='${px}' height='${px}' fill-opacity='${((v + 0.5) / 16).toFixed(4)}'/>`),
   ).join('');
-  return `data:image/svg+xml,${encodeURIComponent(
-    `<svg xmlns='http://www.w3.org/2000/svg' width='${BAYER.length * px}' height='${BAYER.length * px}' shape-rendering='crispEdges'>${rects}</svg>`,
-  )}`;
+  return svgUrl(`<svg xmlns='http://www.w3.org/2000/svg' width='${size}' height='${size}' shape-rendering='crispEdges'>${rects}</svg>`);
 };
+
 const tile = BAYER.length * PX;
 const bayer = bayerTile(PX);
-// las cartas: como la mascota, puntos de 2 px en escritorio y de 1 px en móvil (Mascot.ts → PIX_WIDE / PIX_NARROW)
+
+// ── Filtros ──
+
+// las cartas: puntos de 2 px en escritorio y de 1 px en móvil, como la mascota
 const cardDither = [{ id: 'dith-card', px: 2 }, { id: 'dith-card-sm', px: 1 }];
 
-// Sombra (como sebg.ch): la silueta desplazada abajo-derecha, rellena con un tablero
-// de ajedrez de cuadros de 2 px (mitad puntos, mitad hueco). Bordes nítidos, sin degradado.
+// sombras: la silueta desplazada abajo a la derecha, rellena con un tablero de cuadros de 2 px
 const shadows = [
   { id: 'ds-ink', color: '#0b1620', dx: 6 },
   { id: 'ds-ink-sm', color: '#0b1620', dx: 4 },
-  { id: 'ds-soft', color: '#000000', dx: 6 }, // fondo negro: sombra negra, casi no se ve (como sebg.ch)
+  { id: 'ds-soft', color: '#000000', dx: 6 }, // fondo negro: sombra negra, casi no se ve
 ];
-const checker = `data:image/svg+xml,${encodeURIComponent(
+const checker = svgUrl(
   "<svg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'><rect width='2' height='2'/><rect x='2' y='2' width='2' height='2'/></svg>",
-)}`;
+);
 ---
 <svg class="dither-defs" width="0" height="0" aria-hidden="true" focusable="false">
   <defs>
-    <!-- Dithering del alfa del propio elemento -->
+    {/* dithering del alfa del propio elemento */}
     <filter id="dither" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
       <feImage href={bayer} x="0" y="0" width={tile} height={tile} result="b" />
       <feTile in="b" result="bt" />
@@ -59,8 +56,8 @@ const checker = `data:image/svg+xml,${encodeURIComponent(
       <feComponentTransfer in="c"><feFuncA type="linear" slope="64" intercept="0" /></feComponentTransfer>
     </filter>
 
-    <!-- Dithering de la luz (las cartas de la trayectoria): luminancia → tinta o papel; alfa → puntos.
-         Margen grande: la carta gira y su sombra va por dentro (lo de fuera del filtro no se pinta) -->
+    {/* dithering de la luz (cartas): luminancia → tinta o papel; alfa → puntos.
+        Margen grande: la carta gira y lo que quede fuera del filtro no se pinta */}
     {cardDither.map((d) => (
       <filter id={d.id} x="-45%" y="-25%" width="190%" height="150%" color-interpolation-filters="sRGB">
         <feImage href={bayerTile(d.px)} x="0" y="0" width={BAYER.length * d.px} height={BAYER.length * d.px} result="b" />
@@ -94,5 +91,11 @@ const checker = `data:image/svg+xml,${encodeURIComponent(
 </svg>
 
 <style>
-  .dither-defs { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
+  .dither-defs {
+    position: absolute;
+    width: 0;
+    height: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
 </style>

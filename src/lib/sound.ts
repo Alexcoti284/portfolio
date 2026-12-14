@@ -1,27 +1,25 @@
-// ─────────────────────────────────────────────────────────────
-//  Sonidos generados con Web Audio (sin archivos).
-//  Empieza SIEMPRE en silencio: solo suena si el visitante lo activa
-//  con el botón de sonido. Los componentes escuchan el evento
-//  'sound-change' para enterarse.
-// ─────────────────────────────────────────────────────────────
+// Sonidos generados con Web Audio, sin archivos. Empieza en silencio: solo suena si el visitante activa el botón.
 
 let ctx: AudioContext | null = null;
 let enabled = false;
+
+// cuándo sonó por última vez lo que se repite mucho
 let lastTick = 0;
 let lastWord = 0;
+
+/** Apagado, o la pestaña escondida (en otra pestaña nunca suena nada) */
+const silent = () => !enabled || (typeof document !== 'undefined' && document.hidden);
+
+// este módulo puede acabar repetido en varios trozos del build: el evento los mantiene de acuerdo
+if (typeof window !== 'undefined') {
+  addEventListener('sound-change', (e) => { enabled = (e as CustomEvent<boolean>).detail; });
+}
 
 function audio() {
   if (!ctx) ctx = new AudioContext();
   if (ctx.state === 'suspended') ctx.resume();
   return ctx;
 }
-
-export const isSoundOn = () => enabled;
-/** Callado: sonido apagado o la pestaña escondida (en otra pestaña nunca suena nada, p. ej. el bostezo) */
-const silent = () => !enabled || (typeof document !== 'undefined' && document.hidden);
-
-// por si este módulo acaba en más de un trozo del build (scripts de la página e islas): todos se enteran
-if (typeof window !== 'undefined') addEventListener('sound-change', (e) => { enabled = (e as CustomEvent<boolean>).detail; });
 
 export function setSound(on: boolean) {
   enabled = on;
@@ -33,157 +31,178 @@ export function setSound(on: boolean) {
   window.dispatchEvent(new CustomEvent('sound-change', { detail: on }));
 }
 
-/** Nota corta con caída rápida (at = dentro de cuántos segundos: para tocar a compás, sin temporizadores) */
+// ── Las dos piezas de todos los sonidos ──
+
+/** Nota corta con caída rápida. at = dentro de cuántos segundos (para tocar a compás) */
 function blip(freq: number, dur: number, type: OscillatorType, vol: number, slideTo?: number, at = 0) {
   if (silent()) return;
   const a = audio();
   const t = a.currentTime + at;
+
   const osc = a.createOscillator();
-  const gain = a.createGain();
   osc.type = type;
   osc.frequency.setValueAtTime(freq, t);
   if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+
+  const gain = a.createGain();
   gain.gain.setValueAtTime(vol, t);
   gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
   osc.connect(gain).connect(a.destination);
   osc.start(t);
   osc.stop(t + dur + 0.02);
 }
 
-/** Ruido filtrado (para estornudos, soplidos…) */
+/** Ruido filtrado: estornudos, soplidos… */
 function noise(dur: number, vol: number, from: number, to: number, at = 0) {
   if (silent()) return;
   const a = audio();
   const t = a.currentTime + at;
+
   const buf = a.createBuffer(1, Math.ceil(a.sampleRate * dur), a.sampleRate);
   const data = buf.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   const src = a.createBufferSource();
   src.buffer = buf;
+
   const filter = a.createBiquadFilter();
   filter.type = 'bandpass';
   filter.frequency.setValueAtTime(from, t);
   filter.frequency.exponentialRampToValueAtTime(to, t + dur);
+
   const gain = a.createGain();
   gain.gain.setValueAtTime(vol, t);
   gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+
   src.connect(filter).connect(gain).connect(a.destination);
   src.start(t);
 }
 
 export const sfx = {
-  /** Tecleo suave al escribirse una letra del bocadillo */
+  // ── Página y bocadillos ──
+
+  /** Tecleo al escribirse una letra del bocadillo */
   tick() {
     if (silent()) return;
     const now = performance.now();
-    if (now - lastTick < 35) return; // como mucho ~28 tics por segundo
+    if (now - lastTick < 35) return;
     lastTick = now;
     blip(1400 + Math.random() * 700, 0.025, 'square', 0.018);
   },
-  /** "Bum" suave por cada palabra que se rellena (o se vacía, al subir) en "Sobre mí": nota grave y redonda, como mucho ~7 por segundo */
+
+  /** "Bum" grave por cada palabra que se rellena en "Sobre mí" (como mucho ~7 por segundo) */
   word() {
     if (silent()) return;
     const now = performance.now();
     if (now - lastWord < 135) return;
     lastWord = now;
+
     const a = audio();
     const t = a.currentTime;
     const f = 500 + Math.random() * 120;
+
     const osc = a.createOscillator();
-    const gain = a.createGain();
     osc.type = 'sine';
     osc.frequency.setValueAtTime(f, t);
     osc.frequency.exponentialRampToValueAtTime(f - 30, t + 0.05);
+
+    const gain = a.createGain();
     gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.linearRampToValueAtTime(0.13, t + 0.005); // entra sin clic
+    gain.gain.linearRampToValueAtTime(0.13, t + 0.005); // entra sin chasquido
     gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.075);
+
     osc.connect(gain).connect(a.destination);
     osc.start(t);
     osc.stop(t + 0.09);
   },
-  /** La mascota lanza una carta (trayectoria): un "fsh" corto de papel por el aire */
-  flick() { noise(0.14, 0.12, 2200, 5200); },
-  /** La carta cae en el tapete: un "tac" seco */
-  card() { noise(0.05, 0.22, 1600, 600); blip(190, 0.05, 'triangle', 0.05, 140); },
+
   /** Aparece un bocadillo */
   pop() { blip(520, 0.09, 'sine', 0.07, 880); },
-  /** Muelle al soltar a la mascota */
-  boing() { blip(180, 0.35, 'triangle', 0.12, 520); },
-  /** Estornudo: "a-a-achís" */
-  sneeze() {
-    blip(440, 0.12, 'sine', 0.05, 520);
-    setTimeout(() => blip(500, 0.12, 'sine', 0.05, 620), 160);
-    setTimeout(() => noise(0.28, 0.35, 4000, 900), 380);
+
+  // ── Cartas de la trayectoria ──
+
+  /** La mascota lanza una: "fsh" */
+  flick() { noise(0.14, 0.12, 2200, 5200); },
+
+  /** Cae en el tapete: "tac" */
+  card() {
+    noise(0.05, 0.22, 1600, 600);
+    blip(190, 0.05, 'triangle', 0.05, 140);
   },
-  /** Se queda dormida: bostezo largo ("aaa-uuum") y un soplido */
+
+  // ── Reacciones de la mascota ──
+
+  /** Muelle al soltarla */
+  boing() { blip(180, 0.35, 'triangle', 0.12, 520); },
+
+  /** Sorpresa al pasar el ratón por encima */
+  surprise() { blip(600, 0.14, 'sine', 0.06, 1100); },
+
+  /** Bostezo antes de dormirse y un soplido */
   yawn() {
     blip(300, 0.4, 'sine', 0.06, 430);
     setTimeout(() => blip(430, 1, 'sine', 0.06, 190), 380);
     setTimeout(() => noise(0.9, 0.05, 900, 300), 420);
   },
-  /** Se despierta de golpe: "¡pim!" */
-  pim() { blip(1568, 0.1, 'triangle', 0.08); setTimeout(() => blip(2349, 0.16, 'sine', 0.05), 55); },
-  /** Sorpresa al pasar el ratón por encima */
-  surprise() { blip(600, 0.14, 'sine', 0.06, 1100); },
 
-  // ── Trucos de la mascota ──
-  /** "Aa… aa…" antes de estornudar */
+  /** Se despierta de golpe: "¡pim!" */
+  pim() {
+    blip(1568, 0.1, 'triangle', 0.08);
+    setTimeout(() => blip(2349, 0.16, 'sine', 0.05), 55);
+  },
+
+  // ── Trucos ──
+
+  /** "Aa… aa…" y el estornudo */
   ah() { blip(440, 0.16, 'sine', 0.05, 560); },
-  /** El estornudo en sí */
   achoo() { noise(0.3, 0.35, 4000, 900); },
-  /** Despegar / caer / desaparecer */
+
+  /** Despegar, caer, salir volando */
   whoosh() { noise(0.5, 0.22, 500, 3200); },
-  /** Campana de inicio de asalto */
-  ding() { blip(1320, 0.7, 'sine', 0.07); blip(1980, 0.4, 'sine', 0.03); },
-  /** Puñetazo */
-  punch() { blip(150, 0.12, 'square', 0.06, 60); noise(0.08, 0.18, 900, 300); },
-  /** Hipo */
+
+  /** Saco de boxeo: campana y puñetazo */
+  ding() {
+    blip(1320, 0.7, 'sine', 0.07);
+    blip(1980, 0.4, 'sine', 0.03);
+  },
+  punch() {
+    blip(150, 0.12, 'square', 0.06, 60);
+    noise(0.08, 0.18, 900, 300);
+  },
+
   hic() { blip(620, 0.09, 'triangle', 0.08, 1250); },
-  /** Foto (truco de posar) */
-  shutter() { noise(0.05, 0.25, 3200, 2200); setTimeout(() => noise(0.06, 0.2, 2600, 1600), 80); },
-  /** Alarma del pánico */
-  panic() { [0, 130, 260, 390].forEach((d, i) => setTimeout(() => blip(i % 2 ? 660 : 880, 0.1, 'square', 0.035), d)); },
-  /** Música para bailar, a compás del baile (un tiempo = DANCE_BEAT de motion.ts, 0,55 s): 7 tiempos con un bajo en
-   *  cada uno, un "chas" entre medias y una melodía corta encima (hasta la vuelta) */
+
+  /** La foto (posar) */
+  shutter() {
+    noise(0.05, 0.25, 3200, 2200);
+    setTimeout(() => noise(0.06, 0.2, 2600, 1600), 80);
+  },
+
+  panic() {
+    [0, 130, 260, 390].forEach((d, i) => setTimeout(() => blip(i % 2 ? 660 : 880, 0.1, 'square', 0.035), d));
+  },
+
+  /** La música del baile, a su compás (B = DANCE_BEAT de mascot/choreograph.ts): bajo, "chas" y melodía */
   dance() {
     const B = 0.55;
-    [131, 131, 98, 110, 131, 131, 98].forEach((f, i) => blip(f, 0.2, 'triangle', 0.09, f * 0.9, i * B));
+    const bass = [131, 131, 98, 110, 131, 131, 98];
+    const melody = [523, 659, 784, 659, 587, 698, 880, 784, 659, 523, 587, 659];
+
+    bass.forEach((f, i) => blip(f, 0.2, 'triangle', 0.09, f * 0.9, i * B));
     for (let i = 0; i < 7; i++) noise(0.04, 0.05, 7000, 9000, i * B + B / 2);
-    [523, 659, 784, 659, 587, 698, 880, 784, 659, 523, 587, 659].forEach((f, i) => blip(f, 0.12, 'triangle', 0.04, undefined, B / 2 + i * (B / 2)));
+    melody.forEach((f, i) => blip(f, 0.12, 'triangle', 0.04, undefined, B / 2 + i * (B / 2)));
   },
-  /** "¡Tachán!" (final del baile) */
-  tada() { blip(784, 0.12, 'triangle', 0.06); blip(1047, 0.3, 'triangle', 0.06, undefined, 0.12); },
-  /** Mareo (va bajando) */
+
+  /** "¡Tachán!" del final del baile */
+  tada() {
+    blip(784, 0.12, 'triangle', 0.06);
+    blip(1047, 0.3, 'triangle', 0.06, undefined, 0.12);
+  },
+
   dizzy() { blip(900, 0.9, 'sine', 0.04, 220); },
-  /** Enfurruñarse */
   hmpf() { blip(220, 0.18, 'sawtooth', 0.03, 150); },
-  /** Desaparece / vuelve */
+
+  /** Desaparece y vuelve */
   vanish() { blip(900, 0.3, 'sine', 0.06, 180); },
   appear() { blip(180, 0.3, 'sine', 0.06, 900); },
-  // ── El laguito (v3, la zona personal) ──
-  /** Un carrete que gira rápido: el corcho vuelve a la caña */
-  reel() { for (let i = 0; i < 7; i++) blip(1400 + i * 90, 0.025, 'square', 0.02, undefined, i * 0.035); },
-  /** ¡Chof! Se tira al agua · algo sale del agua */
-  splash() { noise(0.55, 0.3, 1800, 300); blip(140, 0.25, 'sine', 0.08, 60); },
-  /** Un tirón de la caña: ¡enganchado! (o se escapa) */
-  swish() { noise(0.18, 0.12, 900, 2600); },
-  /** El corcho cae al agua: "plop" (también al pasar por el corcho del contacto) */
-  plop() { blip(320, 0.12, 'sine', 0.07, 900); },
-  /** Mordisquean el cebo: "pim" (el corcho cabecea) */
-  nibble() { blip(520, 0.05, 'sine', 0.035, 760); },
-  /** Un tesoro "mordisquea": tintinea (algo brilla en el fondo) */
-  tink() { blip(1760, 0.06, 'sine', 0.035, 2350); },
-  /** ¡Ha picado! El corcho se hunde */
-  bite() { blip(300, 0.14, 'sine', 0.09, 110); blip(1175, 0.09, 'square', 0.025, undefined, 0.06); },
-  /** Sale corriendo con el corcho: el carrete suelta sedal, "rrrr" (un clic cada poco, mientras corre) */
-  drag() { blip(2100 + Math.random() * 300, 0.018, 'square', 0.012); },
-  /** Algo nuevo para la pecera: un arpegio que sube */
-  fanfare() { [523, 659, 784, 1047].forEach((f, i) => blip(f, 0.16, 'triangle', 0.06, undefined, i * 0.09)); },
-  /** ¡Pecera completa! Un arpegio más largo y su "¡tachán!" */
-  reward() {
-    [523, 659, 784, 1047, 1319].forEach((f, i) => blip(f, 0.2, 'triangle', 0.06, undefined, i * 0.1));
-    blip(1568, 0.5, 'triangle', 0.06, undefined, 0.55); blip(2093, 0.6, 'sine', 0.03, undefined, 0.62);
-  },
-  /** Se pasa de una ficha a otra en la pecera */
-  page() { noise(0.12, 0.1, 2600, 900); },
 };

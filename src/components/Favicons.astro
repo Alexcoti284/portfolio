@@ -1,8 +1,7 @@
 ---
-// Los favicons de la pestaña: .ico sin tamaño, 16 y 32 (el de 16 manda en la pestaña; en pantallas con escala, el
-// navegador coge el de 32). Al irte a otra pestaña, page.ts (awayTitle) los cambia por los "-zz" (ojos cerrados).
-// Llevan ?v=<huella de todos los public/favicon*>: Chrome guarda los favicons mucho tiempo (y recuerda los que no pudo
-// descargar), así que si cambia algún icono, cambia la dirección y lo vuelve a pedir. Se calcula sola al compilar.
+// Favicons de la pestaña (al irte a otra, page.ts los cambia por los "-zz", con los ojos cerrados).
+// Llevan ?v=<huella de todos los public/favicon*>: Chrome los guarda mucho tiempo, y así los vuelve a pedir
+// cuando cambia alguno.
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

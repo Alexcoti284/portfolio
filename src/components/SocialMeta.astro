@@ -1,10 +1,10 @@
 ---
-// Vista previa al compartir el enlace (LinkedIn, WhatsApp, Discord, X, Telegram…): Open Graph + tarjeta grande de X.
-// La imagen es una por idioma (public/og/og-<idioma>.png, 1200 × 630): el azul del inicio con la rejilla, el nombre,
-// la frase del inicio y la mascota saludando con sus puntos a 4 px (para que no se emborronen al encogerla).
-// Las direcciones tienen que ser absolutas: salen de `site` (astro.config.mjs).
+// Vista previa al compartir el enlace: Open Graph y la tarjeta grande de X, con una imagen por idioma
+// (public/og/og-<idioma>.png). Las direcciones absolutas salen de `site` (astro.config.mjs).
 import { t, profile, type Lang } from '../i18n/content';
+
 interface Props { lang: Lang; path?: string }
+
 const { lang, path = `/${lang}/` } = Astro.props;
 const d = t[lang];
 const abs = (p: string) => new URL(p, Astro.site).href;
