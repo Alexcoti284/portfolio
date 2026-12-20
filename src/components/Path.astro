@@ -426,7 +426,7 @@ const initials = profile.name.split(' ').map((w) => w[0]).join('');
 
   /* ── Móvil: el abanico centrado y abierto a los dos lados, entre el título y la mascota ── */
 
-  @media (max-width: 720px) {
+  @media (max-width: 720px), (max-width: 1100px) and (max-aspect-ratio: 1/1) {
     #experience {
       --title: clamp(1.9rem, 8vw, 3rem);
       --band-top: calc(var(--pad) + var(--title) * 1.15 + 14px);

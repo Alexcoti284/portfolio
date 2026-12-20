@@ -1,7 +1,7 @@
 // La ropa puesta: aparece con un "pop" y se va encogiendo. El gorro le aplasta un poco el pelo.
 
 import { sfx } from '../../lib/sound';
-import { easeOutBack } from '../../lib/math';
+import { easeOutBack, ramp } from '../../lib/math';
 import type { Rig } from './model';
 import { OUTFIT_NAMES, type OutfitName } from './outfit';
 
@@ -30,7 +30,7 @@ export function createWardrobe(rig: Rig, reduced: boolean) {
     update(dt: number) {
       for (const n of OUTFIT_NAMES) {
         const w = worn[n], g = rig.outfit.items[n];
-        w.v = reduced ? +w.on : Math.max(0, Math.min(1, w.v + (w.on ? dt / 0.42 : -dt / 0.22)));
+        w.v = reduced ? +w.on : ramp(w.v, w.on, dt, 0.42, 0.22);
         g.visible = w.v > 0.001;
         g.scale.setScalar(Math.max(0.001, w.on ? easeOutBack(w.v) : w.v));
       }

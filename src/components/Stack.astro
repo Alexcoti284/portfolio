@@ -80,7 +80,7 @@ const CUSTOM: Record<string, string> = { csharp: '7c4dcc', sql: '2f6fb0' };
   /* abajo, sitio para el círculo de la mascota y su bocadillo */
   .stack {
     padding-top: clamp(28px, 5vh, 80px);
-    padding-bottom: calc(clamp(120px, 11vw, 190px) + 44px);
+    padding-bottom: calc(var(--circle) + 64px);
   }
 
   .stack > .inner {
@@ -292,10 +292,10 @@ const CUSTOM: Record<string, string> = { csharp: '7c4dcc', sql: '2f6fb0' };
   }
 
   /* móvil, en versión compacta; si aun así no cabe, scripts/fit.ts lo encoge entero ([data-fit]) */
-  @media (max-width: 720px) {
+  @media (max-width: 720px), (max-width: 1100px) and (max-aspect-ratio: 1/1) {
     .stack {
       padding-top: 14px;
-      padding-bottom: 132px;
+      padding-bottom: calc(min(96px, 24svh) + 36px);
     }
 
     .stack > .inner {
@@ -307,16 +307,17 @@ const CUSTOM: Record<string, string> = { csharp: '7c4dcc', sql: '2f6fb0' };
     }
 
     h2 {
-      font-size: clamp(1.9rem, 8vw, 3rem);
+      font-size: clamp(1.9rem, 8vw, 4.6rem);
     }
 
     .cards {
       grid-template-columns: 1fr 1fr;
-      gap: 10px;
+      gap: clamp(10px, 1.8vw, 22px);
     }
 
     .card {
-      padding: 10px 12px 12px;
+      grid-column: span 1;
+      padding: clamp(10px, 1.8vw, 22px) clamp(12px, 2vw, 26px) clamp(12px, 2vw, 26px);
     }
 
     .card.edu,
@@ -325,7 +326,7 @@ const CUSTOM: Record<string, string> = { csharp: '7c4dcc', sql: '2f6fb0' };
     }
 
     h3 {
-      font-size: 1rem;
+      font-size: clamp(1rem, 2.7vw, 1.7rem);
       margin-bottom: 6px;
     }
 
@@ -344,22 +345,22 @@ const CUSTOM: Record<string, string> = { csharp: '7c4dcc', sql: '2f6fb0' };
     }
 
     .tech svg {
-      width: 16px;
+      width: clamp(16px, 2.6vw, 28px);
       flex: none;
     }
 
     .tech span {
-      font-size: 0.8rem;
+      font-size: clamp(0.8rem, 2.1vw, 1.3rem);
       text-align: left;
     }
 
     .list {
       gap: 6px;
-      font-size: 0.85rem;
+      font-size: clamp(0.85rem, 2.2vw, 1.3rem);
     }
 
     .list p {
-      font-size: 0.78rem;
+      font-size: clamp(0.78rem, 1.9vw, 1.1rem);
     }
 
     .card.edu .list {
@@ -370,6 +371,92 @@ const CUSTOM: Record<string, string> = { csharp: '7c4dcc', sql: '2f6fb0' };
       display: flex;
       flex-wrap: wrap;
       gap: 4px 18px;
+    }
+  }
+
+  /* poca altura (móvil en horizontal, ventana baja): rejilla de 8, tecnologías en lista y letra pequeña */
+  @media (max-height: 560px) {
+    .stack {
+      padding-top: 12px;
+    }
+
+    .stack > .inner {
+      padding-left: 0;
+    }
+
+    .head {
+      margin-bottom: 8px;
+    }
+
+    h2 {
+      font-size: clamp(1.5rem, 7svh, 2.6rem);
+    }
+
+    .cards {
+      grid-template-columns: repeat(8, 1fr);
+      gap: 8px;
+    }
+
+    .card {
+      grid-column: span 2;
+      padding: 8px 10px 10px;
+    }
+
+    .card.edu {
+      grid-column: span 5;
+    }
+
+    .card.lang {
+      grid-column: span 3;
+    }
+
+    h3 {
+      font-size: 0.9rem;
+      margin-bottom: 4px;
+    }
+
+    .techs {
+      grid-template-columns: 1fr;
+      gap: 1px;
+    }
+
+    .tech {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 4px;
+      border-radius: 8px;
+      background: none;
+    }
+
+    .tech svg {
+      width: 14px;
+      flex: none;
+    }
+
+    .tech span {
+      font-size: 0.72rem;
+      text-align: left;
+    }
+
+    .list {
+      gap: 4px;
+      font-size: 0.74rem;
+    }
+
+    .list p {
+      font-size: 0.66rem;
+    }
+
+    .card.edu .list {
+      grid-template-columns: 1fr 1fr;
+      gap: 4px 14px;
+    }
+
+    .card.lang .list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2px 14px;
     }
   }
 </style>

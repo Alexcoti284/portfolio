@@ -15,11 +15,12 @@
   --radius: 18px;
   --pad: clamp(16px, 2.6vw, 56px);
   --per-line: 55vh; /* tramo de scroll por cada frase de la mascota */
+  --circle: clamp(64px, min(11vw, 22svh), 190px); /* el avatar de Stack */
 }
 
 /* Móvil: la mascota vive abajo y el contenido se queda por encima de su franja, sin taparse.
    --guide-w = ancho de la figura (Guide.css) y --guide-zone = alto de la franja. */
-@media (max-width: 720px) {
+@media (max-width: 720px), (max-width: 1100px) and (max-aspect-ratio: 1/1) {
   :root {
     --guide-w: min(36vw, 26svh);
     --guide-zone: calc(var(--guide-w) * 1.38 * 0.74 + 12px);
@@ -166,7 +167,7 @@ h3 {
   background-position: var(--pad) 0;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 720px), (max-width: 1100px) and (max-aspect-ratio: 1/1) {
   .screen {
     --cols: 4;
   }
@@ -268,7 +269,7 @@ h3 {
   background: #f5cf4b;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 720px), (max-width: 1100px) and (max-aspect-ratio: 1/1) {
   .sound-toggle {
     right: 12px;
     bottom: 12px;
@@ -349,7 +350,7 @@ h3 {
   font-weight: 600;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 720px), (max-width: 1100px) and (max-aspect-ratio: 1/1) {
   .motion-offer {
     right: 62px;
     bottom: 16px;

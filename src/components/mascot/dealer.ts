@@ -2,9 +2,10 @@
 // La página manda q, la carta de arriba del tapete (scripts/cards.ts), y de ahí sale todo (deal.ts).
 
 import * as THREE from 'three';
-import { easeOutBack, seg } from '../../lib/math';
+import { easeOutBack, ramp, seg } from '../../lib/math';
 import { buildCards, CARD } from './cards';
 import { dealAt, THROW } from './deal';
+import { toScreen } from './frame';
 import { placeArm } from './hands';
 import { HAND_SCALE, type Rig } from './model';
 import { RELEASE, type Arm, type Pose } from './motion';
@@ -47,7 +48,7 @@ export function createDealer(rig: Rig, reduced: boolean) {
     /** Enseña u oculta las cartas. Al lanzar, la de la mano desaparece justo al soltarla (desde ahí vuela la de la
      *  página, igual y en el mismo sitio); luego encoge la del abanico y en la mano le crece la siguiente */
     update(dt: number, show: boolean, contentRight: boolean, { D, more, fan }: DealPlan) {
-      shown = reduced ? +show : Math.max(0, Math.min(1, shown + (show ? dt / 0.35 : -dt / 0.2)));
+      shown = reduced ? +show : ramp(shown, show, dt, 0.35, 0.2);
       const throwing = contentRight ? hands.R : hands.L;
       const holding = contentRight ? hands.L : hands.R;
       hands.R.fan.visible = hands.L.card.visible = false; // por si cambia de lado
@@ -78,12 +79,8 @@ export function createDealer(rig: Rig, reduced: boolean) {
       rig.root.updateMatrixWorld();
 
       const r = canvas.getBoundingClientRect();
-      const toScreen = (v: THREE.Vector3) => {
-        v.project(camera);
-        return { x: r.left + ((v.x + 1) / 2) * r.width, y: r.top + ((1 - v.y) / 2) * r.height };
-      };
-      const c = toScreen(card.localToWorld(new THREE.Vector3(0, 0, 0)));
-      const top = toScreen(card.localToWorld(new THREE.Vector3(0, CARD.h / 2, 0)));
+      const c = toScreen(card.localToWorld(new THREE.Vector3(0, 0, 0)), camera, r);
+      const top = toScreen(card.localToWorld(new THREE.Vector3(0, CARD.h / 2, 0)), camera, r);
       const h = Math.hypot(top.x - c.x, top.y - c.y) * 2; // por el alto (el ancho puede verse de canto)
 
       if (!inHand) {

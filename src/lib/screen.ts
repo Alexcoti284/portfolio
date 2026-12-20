@@ -1,6 +1,8 @@
-// El corte entre móvil y escritorio. En CSS es el mismo número, escrito en cada @media.
+// El corte entre móvil y escritorio: pantallas estrechas (≤ 720 px) y también las altas y no muy anchas (una
+// tableta en vertical: la mascota abajo y el contenido encima, como en un móvil). En CSS es la misma condición,
+// escrita en cada @media.
 
-export const NARROW = '(max-width: 720px)';
+export const NARROW = '(max-width: 720px), (max-width: 1100px) and (max-aspect-ratio: 1/1)';
 
 export const isNarrow = () => matchMedia(NARROW).matches;
 

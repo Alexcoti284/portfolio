@@ -1,5 +1,6 @@
 // Encuadre: qué parte del muñeco cabe en la figura, y el recorte en círculo de la sección de tecnologías.
 
+import type * as THREE from 'three';
 import { clamp01, easeIO, lerp } from '../../lib/math';
 import { HEAD_Y } from './model';
 
@@ -12,6 +13,12 @@ const HEAD = [HEAD_Y - 2.25, HEAD_Y + 1.7];
 export function frameBounds(v: number) {
   const bottom = lerp(BODY[0], HEAD[0], v);
   return { bottom, span: lerp(BODY[1], HEAD[1], v) - bottom };
+}
+
+/** De un punto del mundo a la pantalla (px). `r` = el rectángulo del lienzo. Proyecta `p`, que queda modificado */
+export function toScreen(p: THREE.Vector3, camera: THREE.Camera, r: DOMRect) {
+  p.project(camera);
+  return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height };
 }
 
 /** El recorte de la figura. El círculo solo se cierra al final de la transición (el último 20 %). Mientras la

@@ -133,7 +133,7 @@ const lines = t[lang].guide.contact.length;
 
   /* ── Móvil: todo arriba y, abajo, libre la franja de la mascota (aquí más grande) y su bocadillo ── */
 
-  @media (max-width: 720px) {
+  @media (max-width: 720px), (max-width: 1100px) and (max-aspect-ratio: 1/1) {
     .main {
       max-width: 100%;
     }
@@ -155,6 +155,18 @@ const lines = t[lang].guide.contact.length;
       justify-content: flex-start;
       gap: 30px;
       padding-block: 0;
+    }
+  }
+
+  /* móvil en horizontal: la mascota es pequeña, así que el hueco de abajo también */
+  @media (max-width: 720px) and (max-height: 520px) {
+    .contact {
+      padding-top: 2svh;
+      padding-bottom: calc(var(--guide-zone) * 1.4 + 72px);
+    }
+
+    .wrap {
+      gap: 14px;
     }
   }
 </style>

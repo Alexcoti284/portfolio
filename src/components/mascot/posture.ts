@@ -1,12 +1,12 @@
 // La postura de la sección, antes de las reacciones: saludar, explicar con gestos, contarlo ella, repartir las
-// cartas o estar quieta.
+// cartas o estar quieta. Y el suavizado con el que lo que se ve persigue a esa postura.
 
-import { bell, clamp01 } from '../../lib/math';
+import { bell, clamp01, damp, lerp } from '../../lib/math';
 import { THROW } from './deal';
 import type { DealPlan } from './dealer';
 import {
   CARD_HOLD, FAN_HOLD, GESTURES, mixArm, neutral, REST, TELL, throwArm, WAVE,
-  type Gesture, type Pose,
+  type Gesture, type Pose, type Target,
 } from './motion';
 
 /** El gesto de la frase en curso. Su reloj no corre hasta que ha llegado, y los de un momento pasan a otro */
@@ -30,6 +30,33 @@ export function createGesture() {
       return { def, time };
     },
   };
+}
+
+/** Lo que se ve (cur) persigue a la postura objetivo (P): el cuerpo, la cabeza y la cara, cada uno a su ritmo.
+ *  Los efectos de los trucos (silueta, puntos…) pasan tal cual. Los brazos van aparte, en Mascot.ts */
+export function easeToward(cur: Target, P: Target, dt: number, acting: boolean) {
+  const f = damp(dt, 14), fBody = damp(dt, acting ? 22 : 10);
+  cur.px = lerp(cur.px, P.px, fBody);
+  cur.py = lerp(cur.py, P.py, fBody);
+  // tras dar una vuelta entera (el baile) ya está en su sitio: no la deshace
+  if (Math.abs(cur.spin - P.spin) > Math.PI) cur.spin -= Math.sign(cur.spin - P.spin) * Math.PI * 2;
+  cur.spin = lerp(cur.spin, P.spin, damp(dt, 9));
+  cur.rz = lerp(cur.rz, P.rz, f);
+  cur.sy = lerp(cur.sy, P.sy, f);
+  cur.hx = lerp(cur.hx, P.hx, f);
+  cur.hy = lerp(cur.hy, P.hy, f);
+  cur.hz = lerp(cur.hz, P.hz, f);
+  cur.eye = lerp(cur.eye, P.eye, damp(dt, 18));
+  cur.open = lerp(cur.open, P.open, damp(dt, 12));
+  cur.browY = lerp(cur.browY, P.browY, f);
+  cur.browA = lerp(cur.browA, P.browA, f);
+  cur.browD = lerp(cur.browD, P.browD, f);
+  cur.mouthS = lerp(cur.mouthS, P.mouthS, damp(dt, 18));
+  cur.gloves = lerp(cur.gloves, P.gloves, damp(dt, 12));
+  cur.sil = P.sil;
+  cur.dissolve = P.dissolve;
+  cur.noise = P.noise;
+  cur.flash = P.flash;
 }
 
 interface Input {

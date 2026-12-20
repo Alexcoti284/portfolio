@@ -2,7 +2,7 @@
 // péndulo con los brazos tiesos y tiene inercia (al soltarla se pasa de su sitio y rebota). Agitarla avisa (404).
 
 import { sfx } from '../../lib/sound';
-import { damp, lerp } from '../../lib/math';
+import { clamp, damp, lerp } from '../../lib/math';
 import { mixArm, type Arm } from './motion';
 
 // hasta dónde se deja llevar: un óvalo alrededor de su sitio, en unidades del muñeco (así va con su tamaño)
@@ -82,8 +82,8 @@ export function createDrag(hit: HTMLElement, { reduced, unit, onStartle }: Hooks
     sfx.boing();
     // sale con la velocidad que llevaba, con un tope para que no salga volando
     const A = area(), w = Math.sqrt(SPRING.free.k);
-    d.vx = Math.max(-w * A.x, Math.min(w * A.x, d.vx));
-    d.vy = Math.max(-w * A.y, Math.min(w * A.y, d.vy));
+    d.vx = clamp(d.vx, -w * A.x, w * A.x);
+    d.vy = clamp(d.vy, -w * A.y, w * A.y);
   };
 
   // ── Cada fotograma ──
@@ -127,7 +127,7 @@ export function createDrag(hit: HTMLElement, { reduced, unit, onStartle }: Hooks
     if (!(grab > 0.01) || reduced) return null;
     // al moverla se quedan un poco atrás y tiemblan apenas
     const u = unit();
-    const lx = Math.max(-0.5, Math.min(0.5, d.vx / u / 10)), ly = Math.max(-0.4, Math.min(0.4, d.vy / u / 10));
+    const lx = clamp(d.vx / u / 10, -0.5, 0.5), ly = clamp(d.vy / u / 10, -0.4, 0.4);
     const stiff = (ph: number): Arm => ({ x: -0.1, y: 0, z: 2.05 + ly + Math.sin(t * 16 + ph) * 0.05, ex: 0, ez: 0 });
     const aR = stiff(0), aL = stiff(1.3);
     aR.z -= lx;

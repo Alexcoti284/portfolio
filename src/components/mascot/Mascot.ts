@@ -1,12 +1,13 @@
 // La mascota: la escena y, en cada fotograma, lo que hace. Cada comportamiento está en su archivo:
 //
-//   model/         la forma del muñeco           posture.ts     la postura de cada sección
-//   outfit.ts      la ropa                       motion.ts      poses y gestos
-//   look.ts        lo que se ajusta a mano       choreograph.ts los trucos
-//   dither.ts      el filtro de puntos           life.ts        la cara "viva"
-//   frame.ts       encuadre y círculo            sleep.ts       dormirse
+//   model/         la forma del muñeco           posture.ts     la postura de cada sección y el suavizado
+//   outfit.ts      la ropa (wardrobe.ts: puesta) motion.ts      poses y gestos (hands.ts: las manos)
+//   look.ts        lo que se ajusta a mano       choreograph.ts los trucos (tricks.ts: lista y tiempos)
+//   dither.ts      el filtro de puntos           life.ts        la cara "viva" (expression.ts: la pone)
+//   frame.ts       encuadre, círculo, pantalla   sleep.ts       dormirse
 //   walk.ts        cambiar de lado               drag.ts        arrastrarla
 //   dealer.ts      las cartas en la mano         bag.ts         el saco de boxeo
+//   springs.ts     muelles de los brazos y la cabeza
 //
 // En cada fotograma se calcula una postura objetivo (P) y lo que se ve (cur) la persigue con suavidad.
 
@@ -20,13 +21,13 @@ import { createDealer } from './dealer';
 import { createDither } from './dither';
 import { createDrag } from './drag';
 import { createExpression, speak } from './expression';
-import { circleClip, frameBounds } from './frame';
+import { circleClip, frameBounds, toScreen } from './frame';
 import { placeArm, setHand } from './hands';
 import { createLife, noGaze } from './life';
 import { addLights } from './light';
 import { buildModel, HEAD_Y } from './model';
 import { GESTURES, mixArm, neutral, REST, waveBeat } from './motion';
-import { createGesture, sectionPose } from './posture';
+import { createGesture, easeToward, sectionPose } from './posture';
 import { createSleep } from './sleep';
 import { follow, springArm, STILL_ARM, type Spring } from './springs';
 import { TRICK_TIME, type Trick } from './tricks';
@@ -158,9 +159,7 @@ export function createMascot(canvas: HTMLCanvasElement, opts: MascotOpts): Masco
     lastPointer.y = y;
     if (Number.isNaN(px) || px === x || performance.now() < noseCool || act || bag.on || drag.on || sleep.level > 0.5) return;
 
-    rig.nose.getWorldPosition(nosePos).project(camera);
-    const r = canvas.getBoundingClientRect();
-    const nx = r.left + ((nosePos.x + 1) / 2) * r.width, ny = r.top + ((1 - nosePos.y) / 2) * r.height;
+    const { x: nx, y: ny } = toScreen(rig.nose.getWorldPosition(nosePos), camera, canvas.getBoundingClientRect());
     if ((px - nx) * (x - nx) > 0) return; // no la ha cruzado
     const cy = py + (y - py) * ((nx - px) / (x - px)); // a qué altura la cruza
     if (Math.abs(cy - ny) > Math.max(12, 0.17 * unitPx)) return;
@@ -311,28 +310,7 @@ export function createMascot(canvas: HTMLCanvasElement, opts: MascotOpts): Masco
     if (reduced) P.px = P.rz = P.hz = 0;
 
     // 6. Suavizado hacia la postura objetivo
-    const f = damp(dt, 14), fBody = damp(dt, act ? 22 : 10);
-    cur.px = lerp(cur.px, P.px, fBody);
-    cur.py = lerp(cur.py, P.py, fBody);
-    // tras dar una vuelta entera (el baile) ya está en su sitio: no la deshace
-    if (Math.abs(cur.spin - P.spin) > Math.PI) cur.spin -= Math.sign(cur.spin - P.spin) * Math.PI * 2;
-    cur.spin = lerp(cur.spin, P.spin, damp(dt, 9));
-    cur.rz = lerp(cur.rz, P.rz, f);
-    cur.sy = lerp(cur.sy, P.sy, f);
-    cur.hx = lerp(cur.hx, P.hx, f);
-    cur.hy = lerp(cur.hy, P.hy, f);
-    cur.hz = lerp(cur.hz, P.hz, f);
-    cur.eye = lerp(cur.eye, P.eye, damp(dt, 18));
-    cur.open = lerp(cur.open, P.open, damp(dt, 12));
-    cur.browY = lerp(cur.browY, P.browY, f);
-    cur.browA = lerp(cur.browA, P.browA, f);
-    cur.browD = lerp(cur.browD, P.browD, f);
-    cur.mouthS = lerp(cur.mouthS, P.mouthS, damp(dt, 18));
-    cur.gloves = lerp(cur.gloves, P.gloves, damp(dt, 12));
-    cur.sil = P.sil;
-    cur.dissolve = P.dissolve;
-    cur.noise = P.noise;
-    cur.flash = P.flash;
+    easeToward(cur, P, dt, !!act);
 
     if (act) { // en los trucos, un suavizado simple sigue bien los vaivenes rápidos
       const fArm = damp(dt, 16);
@@ -427,14 +405,15 @@ export function createMascot(canvas: HTMLCanvasElement, opts: MascotOpts): Masco
   };
 
   // ── Bucle (en pausa con la pestaña oculta) ──
-  const clock = new THREE.Clock();
   let raf = 0;
   const loop = () => {
     cancelAnimationFrame(raf);
-    clock.getDelta();
+    let last = performance.now();
     const step = () => {
       if (document.hidden) return;
-      update(Math.min(0.05, clock.getDelta()));
+      const now = performance.now();
+      update(Math.min(0.05, (now - last) / 1000));
+      last = now;
       raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
@@ -447,12 +426,7 @@ export function createMascot(canvas: HTMLCanvasElement, opts: MascotOpts): Masco
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
 
-  /** De un punto del mundo a la pantalla */
-  const toScreen = (p: THREE.Vector3) => {
-    p.project(camera);
-    const r = canvas.getBoundingClientRect();
-    return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height };
-  };
+  const project = (p: THREE.Vector3) => toScreen(p, camera, canvas.getBoundingClientRect());
 
   return {
     set(o) {
@@ -530,7 +504,7 @@ export function createMascot(canvas: HTMLCanvasElement, opts: MascotOpts): Masco
     },
     headTop() {
       rig.root.updateMatrixWorld();
-      return toScreen(rig.head.localToWorld(new THREE.Vector3(0, 1.15, 0)));
+      return project(rig.head.localToWorld(new THREE.Vector3(0, 1.15, 0)));
     },
 
     wear(list, instant = false) {
@@ -550,7 +524,7 @@ export function createMascot(canvas: HTMLCanvasElement, opts: MascotOpts): Masco
     anchor(what) {
       rig.root.updateMatrixWorld();
       const obj = what === 'head' ? rig.head : rig.outfit.items[what];
-      const at = toScreen(obj.getWorldPosition(new THREE.Vector3()));
+      const at = project(obj.getWorldPosition(new THREE.Vector3()));
       return { ...at, unit: unitPx, q: obj.getWorldQuaternion(new THREE.Quaternion()) };
     },
 

@@ -24,3 +24,7 @@ export const easeOutBack = (k: number, c = 1.7) => 1 + (c + 1) * (k - 1) ** 3 + 
 
 /** Suavizado independiente de los fps: parte del camino que se recorre en dt segundos */
 export const damp = (dt: number, rate: number) => 1 - Math.exp(-dt * rate);
+
+/** Un nivel de 0 a 1 que sube hacia 1 (en `up` segundos) o baja hacia 0 (en `down`) según `on` */
+export const ramp = (v: number, on: boolean, dt: number, up: number, down: number) =>
+  clamp01(v + (on ? dt / up : -dt / down));

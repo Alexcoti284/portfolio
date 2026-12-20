@@ -10,8 +10,8 @@ const active = codes.indexOf(lang);
 ---
 <nav class="langs pill dots-shadow" aria-label="Language" style={`--active:${active}`}>
   <span class="blob" aria-hidden="true"></span>
-  {codes.map((code, i) => (
-    <a href={`../${code}/`} class:list={[{ active: code === lang }]} style={`--n:${i}`} hreflang={code} lang={code} aria-current={code === lang ? 'page' : undefined}>{languages[code]}</a>
+  {codes.map((code) => (
+    <a href={`../${code}/`} class:list={[{ active: code === lang }]} hreflang={code} lang={code} aria-current={code === lang ? 'page' : undefined}>{languages[code]}</a>
   ))}
 </nav>
 

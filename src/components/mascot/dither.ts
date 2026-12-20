@@ -62,7 +62,8 @@ export function createDither(renderer: THREE.WebGLRenderer) {
   };
   const quad = new THREE.Scene();
   const material = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: u, transparent: true });
-  quad.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material));
+  const plane = new THREE.PlaneGeometry(2, 2);
+  quad.add(new THREE.Mesh(plane, material));
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
   return {
@@ -85,6 +86,10 @@ export function createDither(renderer: THREE.WebGLRenderer) {
       renderer.render(quad, cam);
     },
 
-    dispose() { target.dispose(); },
+    dispose() {
+      target.dispose();
+      plane.dispose();
+      material.dispose();
+    },
   };
 }

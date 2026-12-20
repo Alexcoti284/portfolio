@@ -13,6 +13,7 @@ import SocialMeta from '../components/SocialMeta.astro';
 import Favicons from '../components/Favicons.astro';
 import Alternates from '../components/Alternates.astro';
 import { t, sections, profile, type Lang } from '../i18n/content';
+import { MOTION_KEY } from '../lib/motion';
 
 interface Props { lang: Lang; page?: 'home' | 'notfound' }
 
@@ -34,9 +35,9 @@ const guideLines = nf ? { notfound: [] } : d.guide;
 
     {/* antes de pintar: .calm = reducir movimiento (lib/motion.ts), si lo pide el sistema y no se ha activado
         la web completa; .carry = la entrada con la mano (solo en el inicio, sin calma y arriba del todo) */}
-    <script is:inline define:vars={{ carry: home }}>
+    <script is:inline define:vars={{ carry: home, motionKey: MOTION_KEY }}>
       var h = document.documentElement, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      try { if (localStorage.getItem('alex-motion') === 'on') calm = false; } catch (e) {}
+      try { if (localStorage.getItem(motionKey) === 'on') calm = false; } catch (e) {}
       h.classList.add('js', 'intro');
       if (calm) h.classList.add('calm');
       else if (carry && !location.hash) h.classList.add('carry');

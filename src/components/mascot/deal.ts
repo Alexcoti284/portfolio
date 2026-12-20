@@ -8,6 +8,8 @@
 //   FOLLOW → BACK    vuelve a su postura; mientras, encoge la del abanico (TAKE) y le crece otra en la mano (GROW)
 //   BACK → 1         quieta; la carta lanzada llega al tapete justo en p = 1
 
+import { clamp01 } from '../../lib/math';
+
 export const THROW = {
   COCK: 0.16,
   RELEASE: 0.3,
@@ -20,6 +22,6 @@ export const THROW = {
 /** Estado del reparto en q (de -1 a total - 1): j = la carta de la mano (o la que lanza) · p = su avance */
 export function dealAt(q: number, total: number) {
   const j = Math.floor(q + 1 + 1e-6);
-  const p = Math.min(1, Math.max(0, q + 1 - j));
+  const p = clamp01(q + 1 - j);
   return { j, p, done: j >= total };
 }

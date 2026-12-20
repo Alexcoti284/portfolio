@@ -11,7 +11,7 @@
 import { THROW } from '../components/mascot/deal';
 import type { CardsDetail } from '../components/guide/events';
 import { calm } from '../lib/motion';
-import { clamp01, smooth } from '../lib/math';
+import { clamp, clamp01, smooth } from '../lib/math';
 import { sfx } from '../lib/sound';
 
 // ── Ajustes ──
@@ -146,6 +146,12 @@ export function cards() {
   }));
   const total = els.length;
   const last = total - 1;
+  // la figura de la mascota (la pinta React): se guarda mientras siga en la página
+  let figure: Element | null = null;
+  const figureRect = () => {
+    if (!figure?.isConnected) figure = document.querySelector('.g-figure');
+    return figure?.getBoundingClientRect();
+  };
   const css: FanStyle = { fan: 8, pivot: 0.95, shift: 0, shade: 6 };
 
   /** q según el scroll: la carta k vuela mientras sale su frase; entre una y otra, el reparto espera */
@@ -225,7 +231,7 @@ export function cards() {
 
     // ¿acaba de soltar una? ¿o hay una volando sin saber de dónde salió? En los dos casos hay que preguntarlo
     const st = stage.getBoundingClientRect();
-    const gone = Math.max(0, Math.min(total, Math.floor(q + 1 - RELEASE + 1e-6) + 1));
+    const gone = clamp(Math.floor(q + 1 - RELEASE + 1e-6) + 1, 0, total);
     const thrown = gone === released + 1 && released >= 0 && !jump && dt > 0;
     const lost = els.some((c, k) => !c.from && q - k + 1 >= RELEASE && q - k + 1 < 1);
     const at = tell(thrown || lost);
@@ -244,7 +250,7 @@ export function cards() {
     released = gone;
 
     // si no se sabe dónde la tenía: más o menos donde está su mano
-    const fig = document.querySelector('.g-figure')?.getBoundingClientRect();
+    const fig = figureRect();
     const toRight = !fig || fig.left + fig.width / 2 < innerWidth / 2; // la mascota está a la izquierda
     const guess: From = {
       x: fig ? fig.left + fig.width * (toRight ? 1.05 : -0.05) - st.left : -80,

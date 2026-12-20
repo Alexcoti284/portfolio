@@ -83,11 +83,9 @@ const lines = t[lang].guide[id].length;
     overflow-wrap: anywhere;
   }
 
-  @media (min-width: 721px) {
-    /* un pelín más a la derecha */
-    #fishing .titles {
-      padding-left: clamp(20px, 3.5vw, 80px);
-    }
+  /* un pelín más a la derecha */
+  #fishing .titles {
+    padding-left: clamp(20px, 3.5vw, 80px);
   }
 
   /* cqw/cqh = este hueco */
@@ -222,10 +220,14 @@ const lines = t[lang].guide[id].length;
 
   /* ── Móvil: una sola maqueta, que alterna navegador / móvil con las frases y cabe encima de la mascota ── */
 
-  @media (max-width: 720px) {
+  @media (max-width: 720px), (max-width: 1100px) and (max-aspect-ratio: 1/1) {
     .mascot-left .content,
     .mascot-right .content {
       margin: 0;
+    }
+
+    #fishing .titles {
+      padding-left: 0;
     }
 
     .content {

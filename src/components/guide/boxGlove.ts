@@ -4,7 +4,7 @@
 // creciendo y encogiendo. En pantallas táctiles sale donde tocas.
 
 import * as THREE from 'three';
-import { clamp, damp, easeOutBack } from '../../lib/math';
+import { clamp, damp, easeOutBack, ramp } from '../../lib/math';
 import { ROUGH } from '../mascot/light';
 import { COLORES as C } from '../mascot/look';
 import type { Mascot } from '../mascot/Mascot';
@@ -159,7 +159,7 @@ export function boxGlove({ mascot, reduced, at }: Opts) {
     last = now;
     time += dt;
 
-    vis = reduced ? +shown : Math.max(0, Math.min(1, vis + (shown ? dt / GROW : -dt / SHRINK)));
+    vis = reduced ? +shown : ramp(vis, shown, dt, GROW, SHRINK);
     aim.visible = vis > 0.001;
     if (aim.visible) place(dt);
     overlay.render(time);

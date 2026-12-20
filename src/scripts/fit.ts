@@ -15,10 +15,10 @@ export function fitStages() {
 // límites al agrandar las tarjetas: con menos de GROW_W de ancho, "Raspberry Pi" salta de línea
 const GROW_MAX = 1.6;
 const GROW_W = 1550;
-const SHRINK_MIN = 0.6;
+const SHRINK_MIN = 0.45;
 
-/** En móvil, lo que no cabe en su cuadrado se encoge ([data-fit]); en escritorio, en pantallas muy grandes, las
- *  tarjetas crecen para llenar el hueco bajo el título ([data-grow]) */
+/** Lo que no cabe en su cuadrado se encoge ([data-fit]; en móvil o en una ventana baja); en escritorio, en pantallas
+ *  muy grandes, las tarjetas crecen para llenar el hueco bajo el título ([data-grow]) */
 export function fitContent() {
   const fitted = [...document.querySelectorAll<HTMLElement>('[data-fit]')];
   const narrow = matchMedia(NARROW);
@@ -33,16 +33,14 @@ export function fitContent() {
   const shrink = () =>
     fitted.forEach((el) => {
       el.style.zoom = '';
-      if (!narrow.matches) return;
       const cs = getComputedStyle(stageOf(el));
       const room = probe.offsetHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-      if (el.offsetHeight > room) el.style.zoom = String(Math.max(SHRINK_MIN, room / el.offsetHeight).toFixed(3));
+      if (el.offsetHeight > room) el.style.zoom = Math.max(SHRINK_MIN, room / el.offsetHeight).toFixed(3);
     });
 
   const grow = () =>
     document.querySelectorAll<HTMLElement>('[data-grow]').forEach((el) => {
-      el.style.zoom = '';
-      if (narrow.matches) return;
+      if (narrow.matches || el.closest<HTMLElement>('[data-fit]')?.style.zoom) return;
       const st = stageOf(el);
       const top = el.getBoundingClientRect().top - st.getBoundingClientRect().top;
       const room = probe.offsetHeight - parseFloat(getComputedStyle(st).paddingBottom) - top;
@@ -58,7 +56,9 @@ export function fitContent() {
       el.style.zoom = '';
     });
 
+  // se mide siempre sin zoom (lo de crecer también se quita antes de encoger)
   const all = () => {
+    document.querySelectorAll<HTMLElement>('[data-grow]').forEach((el) => (el.style.zoom = ''));
     shrink();
     grow();
   };

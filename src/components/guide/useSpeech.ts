@@ -21,6 +21,7 @@ export function useSpeech(mascot: RefObject<Mascot | null>) {
 
   /** Enseña una frase de un truco. Con ms, se quita sola */
   const show = (text: string, ms?: number) => {
+    clearTimeout(timer.current);
     setSaid(text);
     if (ms) timer.current = window.setTimeout(() => setSaid(null), ms);
   };

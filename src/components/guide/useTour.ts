@@ -157,15 +157,14 @@ export function useTour({ sections, lines, root, mascot, onNewLine, wardrobe = t
     };
 
     // ── Los bocadillos vivos: los de la sección activa y la anterior (su última frase aún se está yendo) ──
-    const liveBubbles = (act: number, m: number, mid: number) => {
+    const liveBubbles = (rects: (DOMRect | undefined)[], act: number, m: number, mid: number) => {
       const live: TourBubble[] = [];
       let top: TourBubble | null = null; // la frase actual: la más nueva que ya ha salido
 
       for (const i of [act - 1, act]) {
-        const el = els[i];
+        const r = rects[i];
         const list = lines[sections[i]?.id] ?? [];
-        if (!el || !list.length) continue;
-        const r = el.getBoundingClientRect();
+        if (!r || !list.length) continue;
         const step = Math.max(1, r.height - mid) / list.length; // scroll de cada frase
         const d = mid - r.top;                                  // recorrido dentro de la sección
 
@@ -219,18 +218,21 @@ export function useTour({ sections, lines, root, mascot, onNewLine, wardrobe = t
       jumped = false;
       if (jump) shown.current.clear(); // tras un salto, los bocadillos salen ya en su sitio
 
+      // todas las medidas de una vez, antes de tocar nada
+      const rects = els.map((el) => el?.getBoundingClientRect());
+
       // sección activa (la última cuyo borde de arriba ha pasado la mitad) y avance hacia la siguiente
       let act = 0;
-      els.forEach((el, i) => { if (el && el.getBoundingClientRect().top <= mid) act = i; });
-      const next = els[act + 1];
-      const m = next ? smooth((innerHeight - next.getBoundingClientRect().top) / mid) : 0;
+      rects.forEach((r, i) => { if (r && r.top <= mid) act = i; });
+      const next = rects[act + 1];
+      const m = next ? smooth((innerHeight - next.top) / mid) : 0;
 
       // posición: la suma de lo que ha subido cada sección. Con una corta (en móvil, "Sobre mí") dos cruces se
       // solapan y la mascota pasa de largo sin saltos
       let pos = 0;
       for (let i = 1; i < n; i++) {
-        const el = els[i];
-        if (el) pos += smooth((innerHeight - el.getBoundingClientRect().top) / mid);
+        const r = rects[i];
+        if (r) pos += smooth((innerHeight - r.top) / mid);
       }
       pTo = reduced ? Math.round(pos) : pos;
       if (pNow < 0 || jump) { // al cargar o tras un salto, ya en su sitio
@@ -239,7 +241,7 @@ export function useTour({ sections, lines, root, mascot, onNewLine, wardrobe = t
         place(pNow, 0);
       }
 
-      const { live, top } = liveBubbles(act, m, mid);
+      const { live, top } = liveBubbles(rects, act, m, mid);
       kick();
 
       // React solo vuelve a pintar si cambian las frases o las letras escritas

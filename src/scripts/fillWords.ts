@@ -67,16 +67,13 @@ export function fillWords() {
       if (step < 1) continue;
       f.acc -= step;
 
-      const n = f.shown + Math.sign(to - f.shown) * step;
-      show(f, n);
-      if (n !== f.shown) {
-        sfx.word(); // suena al rellenar y también al vaciar
-        if (now - talked > 150) {
-          talked = now;
-          dispatchEvent(new CustomEvent('guide-talk', { detail: 0.35 }));
-        }
+      f.shown += Math.sign(to - f.shown) * step;
+      show(f, f.shown);
+      sfx.word(); // suena al rellenar y también al vaciar
+      if (now - talked > 150) {
+        talked = now;
+        dispatchEvent(new CustomEvent('guide-talk', { detail: 0.35 }));
       }
-      f.shown = n;
     }
 
     if (busy) kick();

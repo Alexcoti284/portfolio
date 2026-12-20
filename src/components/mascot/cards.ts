@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { ROPA } from './look';
 import { BACK, lattice } from './cardBack';
 import { profile } from '../../i18n/content';
-import { easeOutBack } from '../../lib/math';
+import { clamp, easeOutBack } from '../../lib/math';
 
 /** Medidas de una carta, en unidades del muñeco */
 export const CARD = { w: 0.5, h: 0.5 * BACK.ratio, t: 0.012 };
@@ -150,7 +150,7 @@ export function buildCards(): HandCards {
   card.rotation.z = Math.PI;
 
   const setFan = (n: number) => {
-    const v = Math.max(0, Math.min(FAN_MAX, n));
+    const v = clamp(n, 0, FAN_MAX);
     const k = Math.ceil(v - 1e-3);
     const part = v - Math.floor(v); // la de delante puede estar a medias
     cards.forEach((p, i) => {
