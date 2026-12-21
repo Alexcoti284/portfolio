@@ -147,8 +147,9 @@ function buildLocks(skull: Skull) {
   // por detrás: de la coronilla a la nuca, un poco más largo en el centro
   for (let j = -3; j <= 3; j++) lock(dirAE(Math.PI + j * 0.2, 1.2), dirAE(Math.PI + j * 0.28, -0.8 + Math.abs(j) * 0.12), 0.25, 0.1);
 
-  // un mechón rebelde delante, arriba
+  // mechones rebeldes delante, arriba: uno a cada lado de la raya, el de la izquierda más rizado
   lock(part(1.15, 1), dirAE(0.28, 1.12), 0.11, 0.14, [0, 0.08, 0], 0.22);
+  lock(part(1.05, -1), dirAE(-0.2, 1.2), 0.1, 0.2, [-0.1, 0.1, 0.05], 0.34);
 
   return locks;
 }

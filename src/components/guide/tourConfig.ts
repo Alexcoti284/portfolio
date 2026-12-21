@@ -7,14 +7,15 @@ export const ACT: Record<string, Pose> = {
   top: 'wave',
   about: 'tell',
   experience: 'deal',
+  work: 'idle',
   stack: 'idle',
   notfound: 'wave',
 };
 
 /** El tamaño (1 = normal). Guide.css repite el del inicio y el de la 404 (--fs) para el primer pintado */
-export const SIZE: Record<string, number> = { top: 1.22, contact: 1.22, notfound: 1.22 };
+export const SIZE: Record<string, number> = { top: 1.33, contact: 1.33, notfound: 1.33 };
 /** En móvil, donde va en el centro, un poco más grande */
-export const SIZE_NARROW: Record<string, number> = { top: 1.4, contact: 1.4, notfound: 1.4 };
+export const SIZE_NARROW: Record<string, number> = { top: 2, contact: 1.6, notfound: 2 };
 
 /** La ropa */
 export const WEAR: Record<string, OutfitName[]> = {

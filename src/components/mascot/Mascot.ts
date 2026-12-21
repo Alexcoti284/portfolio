@@ -22,11 +22,11 @@ import { createDither } from './dither';
 import { createDrag } from './drag';
 import { createExpression, speak } from './expression';
 import { circleClip, frameBounds, toScreen } from './frame';
-import { placeArm, setHand } from './hands';
+import { createHands, placeArm } from './hands';
 import { createLife, noGaze } from './life';
 import { addLights } from './light';
 import { buildModel, HEAD_Y } from './model';
-import { GESTURES, mixArm, neutral, REST, waveBeat } from './motion';
+import { GESTURES, mixArm, neutral, REST, waveBeat, type Arm } from './motion';
 import { createGesture, easeToward, sectionPose } from './posture';
 import { createSleep } from './sleep';
 import { follow, springArm, STILL_ARM, type Spring } from './springs';
@@ -40,6 +40,9 @@ export type { Gesture, Mascot, MascotOpts, OutfitName, Pose, Side } from './type
 // rapidez de los muelles de los brazos (con 13 el gesto se coloca en ~0,35 s); repartiendo cartas siguen al scroll
 const ARM_W = 13;
 const ARM_DEAL = 60;
+const HANDS_DEAL = 2.6; // al repartir, las manos cambian más deprisa: al soltar la carta se abre de golpe
+const TWIST = 0.14; // cuánto gira el torso hacia el brazo que se levanta (rad), con un muelle suave
+const TWIST_W = 6;
 const HEAD_W = 7.5; // la cabeza detrás de los ojos: ~0,5 s en llegar, sin pasarse
 
 export function createMascot(canvas: HTMLCanvasElement, opts: MascotOpts): Mascot {
@@ -123,6 +126,7 @@ export function createMascot(canvas: HTMLCanvasElement, opts: MascotOpts): Masco
   // hacia dónde mira
   const look = { x: 0, y: 0 }, lookTo = { x: 0, y: 0 };
   const headAim: { yaw: Spring; pitch: Spring } = { yaw: { x: 0, v: 0 }, pitch: { x: 0, v: 0 } };
+  const bodyTwist: Spring = { x: 0, v: 0 };
 
   // lo que se ve
   const cur = neutral(0, true, REST, REST, 'open');
@@ -135,6 +139,7 @@ export function createMascot(canvas: HTMLCanvasElement, opts: MascotOpts): Masco
   const life = createLife();
   const bag = createBag(reduced);
   const dealer = createDealer(rig, reduced);
+  const hands = createHands(rig.arms);
   const wardrobe = createWardrobe(rig, reduced);
   const expression = createExpression(rig);
   const sleep = createSleep({
@@ -300,7 +305,7 @@ export function createMascot(canvas: HTMLCanvasElement, opts: MascotOpts): Masco
         P.handR = P.handL = 'open';
         P.eyes = 'open';
         P.mouth = 'smile';
-        choreograph(act.name, act.t, P, { once, rest, contentRight, peek: act.peek });
+        choreograph(act.name, act.t, P, { once, rest, contentRight, peek: act.peek, narrow: narrow.matches });
         if (P.gaze) {
           const [x, y] = P.gaze;
           gaze = { ...noGaze(), x, y, w: 1, yaw: x * 0.5 * 0.25, pitch: y * 0.22 * 0.25, headW: 0.25 };
@@ -319,9 +324,10 @@ export function createMascot(canvas: HTMLCanvasElement, opts: MascotOpts): Masco
       Object.assign(vel.R, STILL_ARM);
       Object.assign(vel.L, STILL_ARM);
     } else { // muelles: el gesto arranca y frena con suavidad
-      const w = lerp(ARM_W, ARM_DEAL, deal.dealing ? dealer.shown : 0);
-      springArm(cur.R, vel.R, P.R, w, dt);
-      springArm(cur.L, vel.L, P.L, w, dt);
+      const dealing = deal.dealing ? dealer.shown : 0;
+      const w = lerp(ARM_W, ARM_DEAL, dealing);
+      springArm(cur.R, vel.R, P.R, w, dt, 1 - dealing);
+      springArm(cur.L, vel.L, P.L, w, dt, 1 - dealing);
     }
 
     hover = lerp(hover, hoverTo, damp(dt, 8));
@@ -349,7 +355,10 @@ export function createMascot(canvas: HTMLCanvasElement, opts: MascotOpts): Masco
     }
 
     // 8. Aplicar al muñeco
-    rig.body.rotation.y = turn;
+    // el torso acompaña al brazo que levanta: se gira un poco hacia ese lado
+    const raised = (a: Arm) => clamp((a.z - 0.4) / 1.2, 0, 1);
+    follow(bodyTwist, reduced ? 0 : TWIST * (raised(cur.R) - raised(cur.L)), TWIST_W, dt);
+    rig.body.rotation.y = turn + bodyTwist.x;
     rig.body.scale.set(1 / Math.sqrt(cur.sy), cur.sy, 1);
 
     // la cabeza mira al ratón o, con un acento, hacia donde miran los ojos; con un muelle, sin saltos
@@ -366,8 +375,7 @@ export function createMascot(canvas: HTMLCanvasElement, opts: MascotOpts): Masco
     rig.head.position.y = HEAD_Y + Math.sin(t * 1.7) * 0.02;
 
     expression.update(dt, t, P, cur, look, gaze, talkOpen, !!act);
-    setHand(rig.arms.R, P.handR);
-    setHand(rig.arms.L, P.handL);
+    hands.update(dt, t, P.handR, P.handL, lerp(1, HANDS_DEAL, deal.dealing ? dealer.shown : 0));
     placeArm(rig.arms.R, shown.R, cur.gloves);
     placeArm(rig.arms.L, shown.L, cur.gloves);
     wardrobe.update(dt);

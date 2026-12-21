@@ -12,7 +12,7 @@ export interface Life {
 const EMERGE = 0.45;           // 0 → EMERGE: sale de la mascota
 export const TYPE_SHARE = 0.6; // 0 → TYPE_SHARE: se escribe
 export const LEAVE = 0.42;     // 1 → 1 + LEAVE: se va por arriba (solapa con la siguiente)
-const RISE = 28;               // px que sube mientras está en su sitio
+export const RISE = 28;        // px que sube mientras está en su sitio
 
 /** keep = no se va (la última de la página) · away = px que sube al irse */
 export function life(t: number, keep: boolean, away: number): Life {

@@ -1,8 +1,9 @@
 ---
 // Pantalla de un proyecto: título y botón arriba y la maqueta (navegador + móvil) llenando el resto.
 // Lo que explica el proyecto lo dice la mascota (content.ts → guide), que va en el lado `side`.
-// data-line (lo pone el guía) es la frase actual: en móvil sirve para alternar la maqueta.
-import { t, type Lang, type Theme } from '../i18n/content';
+// data-line (lo pone el guía) es la frase actual: scripts/projects.ts cambia con ella la captura de cada aparato
+// (con dithering solo al llegar y al irse) y en la consola pone la capa de rascar (scripts/scratch.ts).
+import { t, shots, type Lang, type Theme } from '../i18n/content';
 
 interface Props {
   lang: Lang;
@@ -15,8 +16,14 @@ const { lang, id, theme, side } = Astro.props;
 const d = t[lang][id];
 const f = t[lang].featured;
 const lines = t[lang].guide[id].length;
+
+// cada aparato: sus capturas (la primera ya puesta, por si no hay JS), la tabla frase → captura y el color de su pantalla apagada
+const devices = [
+  { kind: 'browser', ...shots[id].browser, tint: '--paper', size: [1280, 800] },
+  { kind: 'phone', ...shots[id].phone, tint: '--ink-dark', size: [480, 1040] },
+] as const;
 ---
-<section class:list={['screen', `t-${theme}`, `mascot-${side}`]} id={id} style={`--lines:${lines}`} data-line="0">
+<section class:list={['screen', `t-${theme}`, `mascot-${side}`]} id={id} style={`--lines:${lines}`} data-line="0" data-project>
 <div class="stage featured">
   <div class="content">
     <header class="head reveal">
@@ -30,14 +37,34 @@ const lines = t[lang].guide[id].length;
 
     <div class="mock reveal">
       <div class="devices">
-        <div class="browser dots-shadow">
-          <div class="bar"><i></i><i></i><i></i><span class="url"></span></div>
-          <div class="shot"><span>{f.screenshot}</span></div>
-        </div>
-        <div class="phone dots-shadow">
-          <div class="notch"></div>
-          <div class="shot"></div>
-        </div>
+        {devices.map((dev) => (
+          <div class={dev.kind}>
+            <div class="plate dots-shadow"></div>
+            {dev.kind === 'browser'
+              ? <div class="bar"><i></i><i></i><i></i><span class="url"></span></div>
+              : <div class="notch"></div>}
+            <div
+              class="shot"
+              data-map={dev.map.join(',')}
+              data-tint={dev.tint}
+              data-scratch={dev.scratch ? f.scratch.label : undefined}
+              data-done={dev.scratch ? f.scratch.done : undefined}
+            >
+              {dev.images.map((name, i) => (
+                <img
+                  class:list={[{ on: i === dev.map[0] }]}
+                  src={`/projects/${name}.webp`}
+                  width={dev.size[0]}
+                  height={dev.size[1]}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                />
+              ))}
+              {dev.scratch && <button class="skip-link" type="button" data-scratch-skip>{f.scratch.skip}</button>}
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   </div>
@@ -100,7 +127,7 @@ const lines = t[lang].guide[id].length;
 
   .devices {
     /* lo que el móvil puede salirse del hueco hacia la mascota sin meterse debajo de ella */
-    --a: calc(30vw - clamp(180px, 20vw, 470px) * 1.15 - 12px);
+    --a: calc(30vw - var(--mascot) * 1.15 - 12px);
     /* ancho del navegador (16:10 + barra); en pantallas estrechas se encoge para que quepa el móvil */
     --bw: min(88cqw, (100cqh - 40px) * 1.6, (106cqw + var(--a) - 18px) / 1.27);
     --bh: calc(var(--bw) / 1.6 + 40px); /* alto del navegador */
@@ -110,8 +137,22 @@ const lines = t[lang].guide[id].length;
     height: max(var(--bh), var(--pt) + var(--ph));
   }
 
-  .browser {
+  .browser,
+  .phone {
     position: absolute;
+    isolation: isolate;
+  }
+
+  /* la sombra de puntos va en una placa quieta, detrás: así su filtro no se rehace con cada fotograma de las capturas */
+  .plate {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--paper);
+  }
+
+  .browser {
     top: 0;
     right: 0;
     width: var(--bw);
@@ -124,13 +165,14 @@ const lines = t[lang].guide[id].length;
     right: auto;
     left: 0;
   }
+
   .bar {
     display: flex;
     align-items: center;
     gap: 6px;
     padding: 10px 14px;
-    background: #efede8;
-    border-bottom: 1px solid rgba(11, 22, 32, 0.1);
+    background: color-mix(in srgb, var(--ink-dark) 6%, var(--paper));
+    border-bottom: 1px solid color-mix(in srgb, var(--ink-dark) 10%, transparent);
     border-radius: 14px 14px 0 0;
   }
 
@@ -138,7 +180,7 @@ const lines = t[lang].guide[id].length;
     width: 10px;
     height: 10px;
     border-radius: 50%;
-    background: rgba(11, 22, 32, 0.18);
+    background: color-mix(in srgb, var(--ink-dark) 18%, transparent);
   }
 
   .bar .url {
@@ -146,19 +188,22 @@ const lines = t[lang].guide[id].length;
     height: 18px;
     margin-inline: auto;
     border-radius: 999px;
-    background: rgba(11, 22, 32, 0.07);
+    background: color-mix(in srgb, var(--ink-dark) 7%, transparent);
   }
 
   .phone {
-    position: absolute;
     top: var(--pt);
     height: var(--ph);
     aspect-ratio: 9 / 19.5;
     padding: 8px;
     border-radius: 28px;
-    background: #111;
+    background: var(--ink-dark);
     display: flex;
     flex-direction: column;
+  }
+
+  .phone .plate {
+    background: var(--ink-dark);
   }
 
   .mascot-left .phone {
@@ -184,41 +229,35 @@ const lines = t[lang].guide[id].length;
     border-radius: 20px;
   }
 
-  /* ── Hueco de la captura ── */
+  /* ── La pantalla: las capturas apiladas (solo se ve la .on) y, encima, las cubiertas de dithering ── */
 
   .shot {
     position: relative;
     overflow: hidden;
-    display: grid;
-    place-items: center;
     aspect-ratio: 16 / 10;
     border-radius: 0 0 14px 14px;
-    background: color-mix(in srgb, var(--bg) 30%, #fff);
+    background: var(--paper);
   }
 
-  /* "luz" de fondo con dithering, hasta que haya capturas */
-  .shot::before {
-    content: '';
+  .phone .shot {
+    background: var(--ink-dark);
+  }
+
+  .shot img {
     position: absolute;
     inset: 0;
-    background: radial-gradient(
-      120% 90% at 30% 20%,
-      transparent 35%,
-      color-mix(in srgb, var(--bg) 45%, transparent) 100%
-    );
-    filter: url(#dither);
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: top;
+    opacity: 0;
   }
 
-  .shot span {
-    position: relative;
-    font: 0.8rem var(--mono);
-    padding: 6px 12px;
-    border-radius: 999px;
-    background: var(--paper);
-    color: rgba(11, 22, 32, 0.6);
+  .shot img.on {
+    opacity: 1;
   }
 
-  /* ── Móvil: una sola maqueta, que alterna navegador / móvil con las frases y cabe encima de la mascota ── */
+  /* ── Móvil: la misma maqueta que en escritorio, más pequeña, y encima de la mascota ── */
 
   @media (max-width: 720px), (max-width: 1100px) and (max-aspect-ratio: 1/1) {
     .mascot-left .content,
@@ -250,52 +289,65 @@ const lines = t[lang].guide[id].length;
     }
 
     .devices {
-      display: grid;
-      place-items: start center;
-      height: 100cqh;
-    }
-
-    .browser,
-    .phone {
-      position: static;
-      grid-area: 1 / 1;
-      transition:
-        opacity 0.35s ease,
-        transform 0.35s ease;
-    }
-
-    .browser {
-      width: min(100cqw, (100cqh - 40px) * 1.6);
+      --bar: 26px;
+      --bw: min(76cqw, (100cqh - 14px) / 1.2);
+      --bh: calc(var(--bw) / 1.6 + var(--bar));
+      --pw: calc(var(--bw) * 0.4);
+      --ph: calc(var(--pw) * 19.5 / 9);
+      --pt: calc(var(--bh) * 0.42);
+      --ov: calc(var(--pw) * 0.26); /* lo que el móvil se mete sobre el navegador */
+      width: calc(var(--bw) + var(--pw) - var(--ov));
+      height: calc(var(--pt) + var(--ph));
+      margin-inline: auto;
     }
 
     .mascot-right .browser {
+      left: 0;
+      right: auto;
+    }
+
+    .mascot-left .browser {
+      right: 0;
       left: auto;
     }
 
+    .mascot-right .phone {
+      left: auto;
+      right: 0;
+    }
+
+    .mascot-left .phone {
+      right: auto;
+      left: 0;
+    }
+
+    .bar {
+      height: var(--bar);
+      padding: 0 10px;
+      gap: 4px;
+    }
+
+    .bar i {
+      width: 7px;
+      height: 7px;
+    }
+
+    .bar .url {
+      height: 12px;
+    }
+
     .phone {
-      height: min(100cqh, 100cqw * 19.5 / 9);
-      opacity: 0;
-      transform: translateY(12px);
+      padding: 5px;
+      border-radius: 18px;
     }
 
-    /* con las frases impares se ve el móvil */
-    :global([data-line='1']) .phone,
-    :global([data-line='3']) .phone,
-    :global([data-line='5']) .phone {
-      opacity: 1;
-      transform: none;
+    .phone .notch {
+      height: 6px;
+      margin: 1px auto 4px;
     }
 
-    :global([data-line='1']) .browser,
-    :global([data-line='3']) .browser,
-    :global([data-line='5']) .browser {
-      opacity: 0;
-      transform: translateY(12px);
+    .phone .shot {
+      border-radius: 13px;
     }
-  }
-
-  :global(.calm) .browser,
-  :global(.calm) .phone {
-    transition-property: opacity;
   }
 </style>

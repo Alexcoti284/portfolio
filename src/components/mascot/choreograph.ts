@@ -15,6 +15,8 @@ export interface TrickCtx {
   contentRight: boolean;
   /** altura (py) con la que solo asoman los ojos por el borde de abajo (el cucú) */
   peek: number;
+  /** móvil: la mascota va más grande respecto a la pantalla */
+  narrow: boolean;
 }
 
 /** Un tiempo del baile, en segundos (la música de sound.ts va al mismo ritmo) */
@@ -24,6 +26,8 @@ export const DANCE_BEAT = 0.55;
 const CHEEKS = (wig = 0): Arm => ({ x: -0.55, y: 0, z: 1.15, ex: 0, ez: 1.95, wy: Math.PI, wz: wig });
 /** Brazos en jarras: los codos hacia fuera y las manos en la cintura */
 const AKIMBO: Arm = { x: 0.3, y: 0, z: 1.0, ex: 0, ez: -1.9 };
+/** El "ok" recogido de posar en móvil: con el brazo abierto, la mano se salía de la pantalla */
+const THUMB_NARROW = (k: number): Arm => ({ ...THUMB(k), z: 1.4, ez: 1.5 + k });
 
 /** Los dos brazos y las dos manos igual */
 function both(P: Target, arm: Arm, hand: Hand) {
@@ -216,7 +220,7 @@ const pose: Step = (s, P, ctx) => {
 
   const k = seg(s, 0.15, 0.5);
   if (k > 0) {
-    P[arm] = THUMB(0.18 * bell(s, 0.95, 1.3)); // un golpecito justo con el flash
+    P[arm] = (ctx.narrow ? THUMB_NARROW : THUMB)(0.18 * bell(s, 0.95, 1.3)); // un golpecito justo con el flash
     P[arm === 'R' ? 'handR' : 'handL'] = 'thumb';
   }
   P.hz = -d * 0.12 * easeIO(k) * (1 - seg(s, 1.8, 2.1)); // se ladea un poco hacia la mano

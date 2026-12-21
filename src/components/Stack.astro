@@ -216,54 +216,7 @@ const CUSTOM: Record<string, string> = { csharp: '7c4dcc', sql: '2f6fb0' };
     gap: 6px 28px;
   }
 
-  /* ── Entrada: el título sube desde su ranura y las tarjetas saltan una tras otra (.in) ── */
-
-  .rise-slot {
-    overflow: hidden;
-    padding-bottom: 0.12em;
-    margin-bottom: -0.12em;
-  }
-
-  .rise-slot span {
-    display: inline-block;
-    transform: translateY(110%);
-    transition: transform 1s cubic-bezier(0.16, 1, 0.3, 1);
-  }
-
-  :global(.in) .rise-slot span {
-    transform: none;
-  }
-
-  .pop {
-    opacity: 0;
-    transform: translateY(36px) scale(0.96);
-    transition:
-      opacity 0.5s ease,
-      transform 0.7s cubic-bezier(0.34, 1.5, 0.5, 1);
-    transition-delay: calc(250ms + var(--k) * 80ms);
-  }
-
-  :global(.in) .pop {
-    opacity: 1;
-    transform: none;
-  }
-
-  /* calma: solo fundidos */
-  :global(.calm) .rise-slot span {
-    transform: none;
-    opacity: 0;
-    transition: opacity 0.8s ease;
-  }
-
-  :global(.calm .in) .rise-slot span {
-    opacity: 1;
-  }
-
-  :global(.calm) .pop {
-    transform: none;
-    transition: opacity 0.6s ease calc(250ms + var(--k) * 80ms);
-  }
-
+  /* calma: sin saltitos al pasar el ratón */
   :global(.calm) .tech {
     transition: background-color 0.25s;
   }

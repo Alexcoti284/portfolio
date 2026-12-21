@@ -9,10 +9,11 @@ export interface ArmRig {
   elbow: THREE.Group;
   wrist: THREE.Group;
   hand: THREE.Group;
+  /** índice, corazón, anular y meñique: dónde nace cada uno (se estira o se separa) y sus tres articulaciones (se doblan) */
   fingers: THREE.Group[];
-  index: THREE.Group;
-  middle: THREE.Group;
+  joints: THREE.Group[][];
   thumb: THREE.Group;
+  thumbTip: THREE.Group;
   glove: THREE.Group; // guante de boxeo (truco)
 }
 

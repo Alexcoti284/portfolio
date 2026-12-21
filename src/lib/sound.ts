@@ -130,6 +130,17 @@ export const sfx = {
     blip(190, 0.05, 'triangle', 0.05, 140);
   },
 
+  // ── Rascar la captura de la consola ──
+
+  /** Un rasguño del pincel (scratch.ts lo espacia) */
+  scratch() { noise(0.07, 0.07, 3800, 1800); },
+
+  /** La capa se deshace: dos notas que suben */
+  reveal() {
+    blip(660, 0.09, 'triangle', 0.06);
+    blip(990, 0.16, 'triangle', 0.06, undefined, 0.07);
+  },
+
   // ── Reacciones de la mascota ──
 
   /** Muelle al soltarla */

@@ -26,7 +26,7 @@
 
 ## El recorrido
 
-Siete pantallas a todo el ancho, cada una de un color. La mascota cambia de lado, de gesto y hasta de ropa según la sección, y lo que explica sale en bocadillos que se escriben letra a letra con el scroll (y se borran si vuelves a subir).
+Ocho pantallas a todo el ancho, cada una de un color. La mascota cambia de lado, de gesto y hasta de ropa según la sección, y lo que explica sale en bocadillos que se escriben letra a letra con el scroll (y se borran si vuelves a subir).
 
 <br>
 
@@ -35,9 +35,10 @@ Siete pantallas a todo el ancho, cada una de un color. La mascota cambia de lado
 | ![](https://img.shields.io/badge/%20-2261e9?style=flat-square) | **Inicio** | Una mano pixelada trae a la mascota agarrada del pelo, la suelta y ella saluda. |
 | ![](https://img.shields.io/badge/%20-f6f4ef?style=flat-square) | **Sobre mí** | El párrafo se rellena palabra a palabra, de gris a tinta, mientras ella lo cuenta. |
 | ![](https://img.shields.io/badge/%20-0e2a47?style=flat-square) | **Trayectoria** | Se pone corbata y reparte mis *cartas de presentación*: una por cada etapa. |
-| ![](https://img.shields.io/badge/%20-b9a2f0?style=flat-square) | **Consola propia** | Mi proyecto final de DAM: un juego en Godot, un sistema operativo a medida sobre Raspberry Pi y una web de compraventa. |
+| ![](https://img.shields.io/badge/%20-b9a2f0?style=flat-square) | **Consola propia** | Mi proyecto final de DAM: un juego en Godot, un sistema operativo a medida sobre Raspberry Pi y una web de compraventa. La captura llega tapada por una lámina plateada que se rasca con el ratón (o el dedo). |
 | ![](https://img.shields.io/badge/%20-ff7a59?style=flat-square) | **App de pesca** | Web y móvil para apuntar capturas, spots y sesiones, con parte social. Con gorro de pescador, claro. |
 | ![](https://img.shields.io/badge/%20-a3c9a8?style=flat-square) | **Stack y formación** | Las tecnologías con las que trabajo, mis estudios y mis idiomas. La mascota se encoge a un avatar redondo. |
+| ![](https://img.shields.io/badge/%20-f6f4ef?style=flat-square) | **Todo mi trabajo** | Una rejilla de filas de dos y de tres: mis dos proyectos y las cajetillas de los próximos. Las portadas pasan de puntos en blanco y negro a color según subes o bajas, y cada una lleva a su pantalla. |
 | ![](https://img.shields.io/badge/%20-0b0b0c?style=flat-square) | **Contacto** | El email (se copia con un clic), LinkedIn, GitHub… y un par de sorpresas. |
 
 <br>
@@ -133,7 +134,7 @@ Ordenador, tablet o móvil: la web se adapta a todos los formatos. Y en el móvi
 | Las pantallas | `src/components/*.astro` |
 | La mascota: modelo, ropa, poses, trucos y dithering | `src/components/mascot/` |
 | El guía: scroll, bocadillos y eventos | `src/components/guide/` |
-| Efectos de la página: cartas, relleno de texto… | `src/scripts/` |
+| Efectos de la página: cartas, relleno de texto, capa de rascar… | `src/scripts/` |
 | Filtros de dithering de la página | `src/components/DitherDefs.astro` |
 | Sonidos | `src/lib/sound.ts` |
 | Colores y tipografías | `src/styles/global.css` |
@@ -144,7 +145,7 @@ Ordenador, tablet o móvil: la web se adapta a todos los formatos. Y en el móvi
 
 ## Próximamente
 
-- Las capturas reales de los proyectos, que aparecerán con un fundido de puntos.
+- Las capturas reales de los proyectos: ahora hay unas provisionales que ya aparecen con un fundido de puntos.
 
 <!-- La dirección de la web: cámbiala solo aquí -->
 [web]: https://alexcorrea.is-a.dev

@@ -65,15 +65,15 @@ const words = highlight(a.paragraph).flatMap((p) =>
 
     .fill {
       grid-column: 1;
-      font-size: clamp(1.05rem, 4.8vw, 1.45rem);
+      font-size: clamp(1.25rem, min(6vw, 6.4svh), 2.6rem); /* con poca altura (móvil en horizontal) el párrafo tiene que caber */
       line-height: 1.2;
     }
 
     .about {
       position: relative;
       align-items: center;
-      min-height: 0;
-      padding: max(68px, 9.5svh) max(28px, 7vw);
+      min-height: 66svh;
+      padding: max(72px, 10svh) max(28px, 7vw);
     }
 
     .runway {

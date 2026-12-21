@@ -1,0 +1,255 @@
+---
+// "Todo mi trabajo" (la rejilla "All work" de sebg.ch): 2 portadas grandes y 3 pequeñas (en móvil, 1 y 2), con un
+// hueco "Próximamente" ya preparado para cada proyecto que falte (content.ts → workGrid). Cerca de los bordes de la
+// pantalla, las portadas se pixelan (scripts/work.ts), y cada una lleva a su proyecto.
+import { t, covers, sections, workGrid, type Lang, type WorkId } from '../i18n/content';
+
+interface Props { lang: Lang }
+
+const { lang } = Astro.props;
+const d = t[lang];
+const w = d.work;
+
+// Escritorio: filas que alternan 2 grandes y 3 pequeñas (la última se completa con huecos)
+const COLUMNS = [2, 3];
+const cells: { id: WorkId | null; big: boolean; extra?: boolean }[] = [];
+for (let at = 0, r = 0; at < workGrid.length; r++) {
+  const items = workGrid.slice(at, at + COLUMNS[r % 2]);
+  while (items.length < COLUMNS[r % 2]) items.push(null);
+  cells.push(...items.map((id) => ({ id, big: r % 2 === 0 })));
+  at += COLUMNS[r % 2];
+}
+// Móvil: 1 grande y 2 pequeñas, en el mismo orden; el último trío se completa con huecos que solo salen ahí
+while (cells.length % 3) cells.push({ id: null, big: false, extra: true });
+const count = workGrid.filter(Boolean).length;
+const theme = (id: WorkId) => sections.find((s) => s.id === id)!.theme; // el color de su sección
+---
+<section class="screen t-white" id="work" data-work>
+<div class="work">
+  <header class="head">
+    <h2 class="rise-slot"><span>{w.title}</span></h2>
+    <p class="count pop" style="--k:0">{w.count.replace('{n}', String(count))}</p>
+  </header>
+
+  <ul class="grid">
+    {cells.map(({ id, big, extra }, i) => (
+      <li class:list={[big ? 'big' : 'small', { wide: i % 3 === 0, extra }]}>
+        {id ? (
+          <a class="card" href={`#${id}`} data-card>
+            <div class:list={['thumb', `t-${theme(id)}`]}>
+              <img src={`/projects/${covers[id]}.webp`} width="1200" height="800" alt="" loading="lazy" decoding="async" />
+            </div>
+            <div class="meta">
+              <h3>{d[id].title}</h3>
+              <p>{w.tags[id]}</p>
+            </div>
+          </a>
+        ) : (
+          <div class="card next" data-card>
+            <div class="thumb"><span>{w.next}</span></div>
+            <div class="meta"><h3>{w.nextTitle}</h3></div>
+          </div>
+        )}
+      </li>
+    ))}
+  </ul>
+</div>
+</section>
+
+<style>
+  /* ── Disposición: una sección larga, sin pista (abajo, sitio para el círculo de la mascota) ── */
+
+  .work {
+    --gap: clamp(14px, 1.7vw, 32px);
+    padding: clamp(64px, 14svh, 150px) var(--pad) calc(var(--circle) + clamp(48px, 10svh, 120px));
+  }
+
+  .head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px;
+    margin-bottom: clamp(28px, 6svh, 72px);
+  }
+
+  h2 {
+    font-size: clamp(2.6rem, 6.2vw, 8.5rem);
+  }
+
+  .count {
+    margin: 0 0 0.6em;
+    font: 400 clamp(0.85rem, 1vw, 1.15rem) var(--mono);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  /* 6 columnas: una grande ocupa 3 y una pequeña, 2 */
+  .grid {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: clamp(32px, 4.6vw, 80px) var(--gap);
+  }
+
+  .big {
+    grid-column: span 3;
+  }
+
+  .small {
+    grid-column: span 2;
+  }
+
+  .extra {
+    display: none;
+  }
+
+  /* ── Portadas: planas, con el nombre y la etiqueta debajo. --v (scripts/work.ts) las hace aparecer con el scroll ── */
+
+  .card {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .thumb {
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 3 / 2;
+    border-radius: calc(var(--radius) * 0.7);
+    background: var(--bg);
+    transition: transform 0.3s cubic-bezier(0.34, 1.6, 0.5, 1);
+  }
+
+  .thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 2px 14px;
+    margin-top: 14px;
+    opacity: clamp(0, calc((var(--v, 1) - 0.35) * 2.4), 1);
+    transform: translateY(calc((1 - var(--v, 1)) * 14px));
+  }
+
+  h3 {
+    font: 600 clamp(1.05rem, 1.35vw, 1.7rem) var(--display);
+  }
+
+  .meta p {
+    margin: 0;
+    font: 400 clamp(0.72rem, 0.85vw, 1rem) var(--mono);
+    color: var(--muted);
+  }
+
+  a.card:hover .thumb,
+  a.card:focus-visible .thumb {
+    transform: translateY(-5px);
+  }
+
+  a.card:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 6px;
+    border-radius: var(--radius);
+  }
+
+  /* ── El hueco de un proyecto que aún no está ── */
+
+  .next .thumb {
+    display: grid;
+    place-items: center;
+    border: 2px dashed color-mix(in srgb, var(--text) 26%, transparent);
+    background: repeating-linear-gradient(135deg, transparent 0 11px, color-mix(in srgb, var(--text) 5%, transparent) 11px 12px);
+    opacity: clamp(0, calc((var(--v, 1) - 0.25) * 2.4), 1);
+    transform: translateY(calc((1 - var(--v, 1)) * 20px));
+    transition: none;
+  }
+
+  .next span {
+    font: 400 clamp(0.8rem, 0.95vw, 1.1rem) var(--mono);
+    color: var(--muted);
+  }
+
+  .next h3 {
+    color: var(--muted);
+  }
+
+  /* calma: solo fundidos, sin saltitos al pasar el ratón */
+  :global(.calm) .meta,
+  :global(.calm) .next .thumb {
+    transform: none;
+  }
+
+  :global(.calm) .thumb {
+    transition: none;
+  }
+
+  :global(.calm) a.card:hover .thumb {
+    transform: none;
+  }
+
+  /* ── Móvil en vertical y tableta: 1 grande y 2 pequeñas ── */
+
+  @media (max-width: 720px), (max-width: 1100px) and (max-aspect-ratio: 1/1) {
+    .work {
+      padding-top: 56px;
+      padding-bottom: calc(var(--circle) + 56px);
+    }
+
+    .head {
+      margin-bottom: 22px;
+    }
+
+    h2 {
+      font-size: clamp(2.2rem, 10vw, 5rem);
+    }
+
+    .grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 24px 12px;
+    }
+
+    .big,
+    .small {
+      grid-column: span 1;
+    }
+
+    .wide {
+      grid-column: 1 / -1;
+    }
+
+    .extra {
+      display: list-item;
+    }
+
+    .meta {
+      margin-top: 10px;
+    }
+  }
+
+  @media (max-width: 420px) {
+    .count {
+      display: none;
+    }
+  }
+
+  /* poca altura (móvil en horizontal, ventana baja): menos aire arriba y abajo */
+  @media (max-height: 480px) {
+    .work {
+      padding-top: 28px;
+      padding-bottom: calc(var(--circle) + 28px);
+    }
+
+    .head {
+      margin-bottom: 16px;
+    }
+  }
+</style>

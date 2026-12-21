@@ -71,8 +71,38 @@ export const sections: { id: string; theme: Theme; side: GuideSide }[] = [
   { id: 'console', theme: 'lilac', side: 'right' },
   { id: 'fishing', theme: 'coral', side: 'left' },
   { id: 'stack', theme: 'sage', side: 'corner' },
+  { id: 'work', theme: 'white', side: 'corner' },
   { id: 'contact', theme: 'black', side: 'right' },
 ];
+
+// ── Capturas de los proyectos ──
+
+/** Las capturas de una maqueta (public/projects/<nombre>.webp) y cuál sale con cada frase de la mascota (guide[id]).
+ *  Con `scratch`, la primera lleva encima la capa de rascar durante las `COAT_LINES` primeras frases (projects.ts), y
+ *  por eso esas frases llevan la misma captura. Son provisionales, hasta tener las de verdad */
+type Shots = { images: string[]; map: number[]; scratch?: boolean };
+
+export const shots: Record<'console' | 'fishing', { browser: Shots; phone: Shots }> = {
+  console: {
+    browser: { images: ['console-web-home', 'console-os', 'console-game', 'console-web-game'], map: [0, 0, 1, 2, 3, 0], scratch: true },
+    phone: { images: ['console-m-store', 'console-m-library', 'console-m-checkout'], map: [0, 0, 1, 1, 2, 0] },
+  },
+  fishing: {
+    browser: { images: ['fishing-web-dash', 'fishing-web-log', 'fishing-web-feed'], map: [0, 1, 2, 0] },
+    phone: { images: ['fishing-m-catch', 'fishing-m-map', 'fishing-m-feed'], map: [0, 1, 2, 0] },
+  },
+};
+
+/** Los proyectos de "Todo mi trabajo" */
+export type WorkId = 'console' | 'fishing';
+
+/** La rejilla de "Todo mi trabajo", en orden: filas de 2 portadas grandes y de 3 pequeñas, alternando (Work.astro).
+ *  `null` es un hueco "Próximamente" ya preparado: para rellenarlo, pon en su lugar el id de un proyecto (con su
+ *  portada en `covers` y su título y etiqueta en `work.tags`) */
+export const workGrid: (WorkId | null)[] = ['console', 'fishing', null, null, null];
+
+/** Las portadas de "Todo mi trabajo" */
+export const covers: Record<WorkId, string> = { console: 'cover-console', fishing: 'cover-fishing' };
 
 // ── Tipos de los textos ──
 
@@ -99,7 +129,18 @@ type Dict = {
   };
   console: Project;
   fishing: Project;
-  featured: { view: string; soon: string; screenshot: string };
+  featured: {
+    view: string;
+    soon: string;
+    scratch: { label: string; skip: string; done: string }; // la capa de rascar de la consola y la frase al descubrirla
+  };
+  work: {
+    title: string;
+    count: string; // "{n} proyectos"
+    tags: Record<WorkId, string>;
+    next: string; // lo que pone el hueco de un proyecto que aún no está
+    nextTitle: string; // y su nombre, debajo
+  };
   stack: {
     title: string;
     groups: Record<string, string>;
@@ -150,7 +191,7 @@ export const t: Record<Lang, Dict> = {
 
     hero: {
       role: 'Desarrollador Full Stack',
-      title: 'Desarrollo aplicaciones de principio a fin.',
+      title: 'Desarrollo aplicaciones de *principio a fin.*',
       cta: 'Hablemos',
     },
 
@@ -178,7 +219,19 @@ export const t: Record<Lang, Dict> = {
 
     fishing: { title: 'App de pesca' },
 
-    featured: { view: 'Ver proyecto', soon: 'Pronto en GitHub', screenshot: 'Captura en camino' },
+    featured: {
+      view: 'Ver proyecto',
+      soon: 'Pronto en GitHub',
+      scratch: { label: 'Rasca aquí', skip: 'Descubrir la captura', done: '¡Bien rascado! Aquí tienes *el proyecto*.' },
+    },
+
+    work: {
+      title: 'Todo mi trabajo',
+      count: '{n} proyectos',
+      tags: { console: 'Proyecto final de DAM', fishing: 'En desarrollo' },
+      next: 'Próximamente',
+      nextTitle: 'Próximo proyecto',
+    },
 
     stack: {
       title: 'Stack y formación',
@@ -242,6 +295,7 @@ export const t: Record<Lang, Dict> = {
         "Debajo, mi formación y los idiomas que domino.",
         "Siempre estoy *abierto a aprender* nuevas tecnologías.",
       ],
+      work: [], // sin bocadillos: la mascota queda de avatar mientras se recorre la rejilla
       contact: ["Aquí concluye el recorrido.", "Si buscas un perfil como el mío, *escríbeme* y lo hablamos."],
     },
 
@@ -289,7 +343,7 @@ export const t: Record<Lang, Dict> = {
 
     hero: {
       role: 'Desenvolupador Full Stack',
-      title: 'Desenvolupo aplicacions de principi a fi.',
+      title: 'Desenvolupo aplicacions de *principi a fi.*',
       cta: 'Parlem',
     },
 
@@ -317,7 +371,19 @@ export const t: Record<Lang, Dict> = {
 
     fishing: { title: 'App de pesca' },
 
-    featured: { view: 'Veure projecte', soon: 'Aviat a GitHub', screenshot: 'Captura en camí' },
+    featured: {
+      view: 'Veure projecte',
+      soon: 'Aviat a GitHub',
+      scratch: { label: 'Rasca aquí', skip: 'Descobrir la captura', done: 'Ben rascat! Aquí tens *el projecte*.' },
+    },
+
+    work: {
+      title: 'Tot el meu treball',
+      count: '{n} projectes',
+      tags: { console: 'Projecte final de DAM', fishing: 'En desenvolupament' },
+      next: 'Properament',
+      nextTitle: 'Proper projecte',
+    },
 
     stack: {
       title: 'Stack i formació',
@@ -381,6 +447,7 @@ export const t: Record<Lang, Dict> = {
         "A sota, la meva formació i els idiomes que domino.",
         "Sempre estic *obert a aprendre* noves tecnologies.",
       ],
+      work: [], // sin bocadillos: la mascota queda de avatar mientras se recorre la rejilla
       contact: ["Aquí conclou el recorregut.", "Si busques un perfil com el meu, *escriu-me* i en parlem."],
     },
 
@@ -428,7 +495,7 @@ export const t: Record<Lang, Dict> = {
 
     hero: {
       role: 'Full Stack Developer',
-      title: 'I develop applications from start to finish.',
+      title: 'I develop applications *from start to finish.*',
       cta: "Let's talk",
     },
 
@@ -456,7 +523,19 @@ export const t: Record<Lang, Dict> = {
 
     fishing: { title: 'Fishing app' },
 
-    featured: { view: 'View project', soon: 'Coming to GitHub', screenshot: 'Screenshot on its way' },
+    featured: {
+      view: 'View project',
+      soon: 'Coming to GitHub',
+      scratch: { label: 'Scratch here', skip: 'Reveal the screenshot', done: 'Nicely scratched! Here is *the project*.' },
+    },
+
+    work: {
+      title: 'All my work',
+      count: '{n} projects',
+      tags: { console: 'Final DAM project', fishing: 'In development' },
+      next: 'Coming soon',
+      nextTitle: 'Next project',
+    },
 
     stack: {
       title: 'Stack & education',
@@ -520,6 +599,7 @@ export const t: Record<Lang, Dict> = {
         "Below, my education and the languages I speak.",
         "I'm always *open to learning* new technologies.",
       ],
+      work: [], // sin bocadillos: la mascota queda de avatar mientras se recorre la rejilla
       contact: [
         "This concludes the tour.",
         "If you're looking for a profile like mine, *write to me* and let's talk.",

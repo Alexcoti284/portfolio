@@ -35,7 +35,16 @@ export function fitContent() {
       el.style.zoom = '';
       const cs = getComputedStyle(stageOf(el));
       const room = probe.offsetHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-      if (el.offsetHeight > room) el.style.zoom = Math.max(SHRINK_MIN, room / el.offsetHeight).toFixed(3);
+      if (el.offsetHeight <= room) return;
+
+      // lo que depende de su ancho (las portadas) cambia de alto al encoger: se mide y se corrige
+      let z = Math.max(SHRINK_MIN, room / el.offsetHeight);
+      for (let i = 0; i < 4; i++) {
+        el.style.zoom = z.toFixed(3);
+        const h = el.getBoundingClientRect().height;
+        if (h <= room + 1 || z <= SHRINK_MIN) break;
+        z = Math.max(SHRINK_MIN, (z * room) / h);
+      }
     });
 
   const grow = () =>

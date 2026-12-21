@@ -7,8 +7,8 @@ import { capsule, group, mesh, sphere } from './kit';
 import type { ArmRig } from './types';
 import { clamp01 } from '../../../lib/math';
 
-/** Tamaño de las manos respecto al brazo (las cartas que sujeta lo compensan) */
-export const HAND_SCALE = A.cuerpo.mano;
+/** Tamaño de la mano (las cartas que sujeta lo compensan) */
+export const HAND_SCALE = A.cuerpo.brazo * A.cuerpo.mano;
 
 const cloth = ROUGH.tela;
 const glovey = ROUGH.guante;
@@ -44,7 +44,8 @@ export function buildTorso(body: THREE.Group) {
 
 // ── Brazos: hombro → codo → muñeca ──
 
-/** De más cerca a más lejos del pulgar: índice, corazón, anular y meñique (x desde el centro, dónde nace, largo y grosor) */
+/** Los dedos, de más cerca a más lejos del pulgar: índice, corazón, anular y meñique (x desde el centro, dónde nace,
+ *  largo y grosor) */
 const FINGERS = [
   { x: 0.13, y: -0.31, l: 0.13, r: 0.058 },
   { x: 0.045, y: -0.325, l: 0.16, r: 0.06 },
@@ -52,25 +53,39 @@ const FINGERS = [
   { x: -0.12, y: -0.29, l: 0.095, r: 0.05 },
 ];
 
-/** Guante blanco: palma, muñeca, dedos de largos distintos y el pulgar corto y gordo (en el lado -d) */
+/** Cómo se reparte el largo de un dedo entre sus tres falanges, y cuánto adelgazan */
+const PHALANX = [0.45, 0.31, 0.24];
+const TAPER = [1, 0.94, 0.88];
+
+/** Guante blanco: palma, muñeca, dedos con tres falanges y el pulgar con dos (en el lado -d). Cada articulación
+ *  es un grupo que se dobla sobre x: así los dedos se cierran en curva y no como palos */
 function buildHand(wrist: THREE.Group, d: 1 | -1) {
   const hand = group(wrist);
-  hand.scale.setScalar(A.cuerpo.brazo * HAND_SCALE);
+  hand.scale.setScalar(HAND_SCALE);
   mesh(hand, sphere(0.21), C.guante, { at: [0, -0.16, 0], scale: [1.05, 1.02, 0.62], rough: glovey });
   mesh(hand, sphere(0.16), C.guante, { at: [0, -0.02, 0], scale: [1.05, 0.8, 0.85], rough: glovey }); // une la palma con el puño
 
-  // en el array, de izquierda a derecha de la pantalla
-  const fingers = (d > 0 ? [0, 1, 2, 3] : [3, 2, 1, 0]).map((k) => {
-    const F = FINGERS[k];
-    const f = group(hand, [-d * F.x, F.y, 0]);
-    mesh(f, capsule(F.r, F.l), C.guante, { at: [0, -(F.l / 2 + F.r * 0.6), 0], rough: glovey });
-    return f;
+  const fingers = FINGERS.map((F) => {
+    const root = group(hand, [-d * F.x, F.y, 0]);
+    const chain = F.l + 0.7 * F.r;
+    const joints: THREE.Group[] = [];
+    let at: THREE.Group = root;
+    PHALANX.forEach((share, i) => {
+      const len = chain * share;
+      const joint = i === 0 ? root : group(at, [0, -chain * PHALANX[i - 1], 0]);
+      mesh(joint, capsule(F.r * TAPER[i], len), C.guante, { at: [0, -len / 2, 0], rough: glovey });
+      joints.push(joint);
+      at = joint;
+    });
+    return { root, joints };
   });
 
   const thumb = group(hand, [-d * 0.18, -0.12, 0.05]);
-  mesh(thumb, capsule(0.07, 0.1), C.guante, { at: [0, -0.085, 0], rough: glovey });
+  mesh(thumb, capsule(0.07, 0.07), C.guante, { at: [0, -0.06, 0], rough: glovey });
+  const thumbTip = group(thumb, [0, -0.12, 0]);
+  mesh(thumbTip, capsule(0.064, 0.05), C.guante, { at: [0, -0.04, 0], rough: glovey });
 
-  return { hand, fingers, index: fingers[d > 0 ? 0 : 3], middle: fingers[d > 0 ? 1 : 2], thumb };
+  return { hand, fingers: fingers.map((f) => f.root), joints: fingers.map((f) => f.joints), thumb, thumbTip };
 }
 
 /** Guante de boxeo con puño a rayas, para el truco (escondido) */
@@ -92,7 +107,7 @@ export function buildArm(body: THREE.Group, d: 1 | -1): ArmRig {
   const sleeve = A.cuerpo.sudadera;
 
   // brazo y antebrazo del mismo grosor, con los extremos redondos centrados en el codo: al doblarlo no hay corte
-  const shoulder = group(body, [d * 0.8, -0.42, 0]);
+  const shoulder = group(body, [d * A.cuerpo.ancho * 0.56, -0.42, 0]);
   mesh(shoulder, capsule(R, 0.625), sleeve, { at: [0, -0.4875, 0], rough: cloth });
   const elbow = group(shoulder, [0, -0.8, 0]);
   mesh(elbow, capsule(R * 0.97, 0.52), sleeve, { at: [0, -0.26, 0], rough: cloth });

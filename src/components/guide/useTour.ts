@@ -16,6 +16,7 @@ import { NARROW } from '../../lib/screen';
 import { sfx } from '../../lib/sound';
 import type { Mascot, Pose } from '../mascot/Mascot';
 import { LEAVE, life, lifeCalm, TYPE_SHARE, type Life } from './bubbleLife';
+import { roomFor } from './roomFor';
 import { ACT, SCRIPT, SIZE, SIZE_NARROW, WEAR } from './tourConfig';
 import { length } from './Typed';
 
@@ -76,6 +77,16 @@ export function useTour({ sections, lines, root, mascot, onNewLine, wardrobe = t
     let prev = { list: '', top: '0-0', active: 0 };
     let ticking = false, jumped = false;
 
+    // ── Tamaño: en móvil, el del inicio y la 404 se limita a lo que deja libre su contenido ──
+    let room = new Map<string, number>();
+    const measure = () => {
+      room = narrow.matches ? roomFor(sections.map((s) => s.id)) : new Map();
+    };
+    const sizeOf = (id: string) => {
+      const base = (narrow.matches ? SIZE_NARROW : SIZE)[id] ?? 1;
+      return Math.min(base, room.get(id) ?? base);
+    };
+
     // ── Colocar la mascota ──
     const place = (p: number, dir: number) => {
       const g = root.current;
@@ -89,8 +100,7 @@ export function useTour({ sections, lines, root, mascot, onNewLine, wardrobe = t
         Object.assign(g.dataset, { from: a.side, to: b.side, fromId: a.id, toId: b.id });
       }
       const circle = (a.side === 'corner' ? 1 - m : 0) + (b.side === 'corner' ? m : 0);
-      const sizes = narrow.matches ? SIZE_NARROW : SIZE;
-      const size = (sizes[a.id] ?? 1) + ((sizes[b.id] ?? 1) - (sizes[a.id] ?? 1)) * m;
+      const size = sizeOf(a.id) + (sizeOf(b.id) - sizeOf(a.id)) * m;
       g.style.setProperty('--m', m.toFixed(4));
       g.style.setProperty('--cm', circle.toFixed(4));
       g.style.setProperty('--fs', size.toFixed(4));
@@ -287,8 +297,14 @@ export function useTour({ sections, lines, root, mascot, onNewLine, wardrobe = t
     const abort = new AbortController();
     const { signal } = abort;
     addEventListener('scroll', onScroll, { passive: true, signal });
-    addEventListener('resize', onScroll, { signal });
-    addEventListener('guide-ready', onScroll, { signal }); // la mascota ha cargado: que se coloque
+    addEventListener('resize', () => { measure(); onScroll(); }, { signal });
+    addEventListener('guide-ready', () => { measure(); onScroll(); }, { signal }); // la mascota ha cargado: que se coloque
+    document.fonts?.ready.then(() => { // con la letra definitiva, el titular mide lo que va a medir
+      if (signal.aborted) return;
+      measure();
+      onScroll();
+    });
+    measure();
     update();
 
     return () => {

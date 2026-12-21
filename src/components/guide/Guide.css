@@ -17,7 +17,7 @@
   /* tamaño de la figura: de cuerpo entero al círculo según --cm (más alta = la mascota más arriba).
      Con poca altura manda el alto: --chrome es lo que queda libre encima (barra de arriba y bocadillo) */
   --chrome: 210px;
-  --fw-full: max(110px, min(calc(clamp(180px, 20vw, 470px) * var(--fs)), calc((100svh - var(--chrome)) / 1.38)));
+  --fw-full: max(110px, min(calc(var(--mascot) * var(--fs)), calc((100svh - var(--chrome)) / 1.38)));
   --fw: calc(var(--fw-full) + (var(--circle) - var(--fw-full)) * var(--cm));
   --fh: calc(var(--fw-full) * 1.38 + (var(--circle) - var(--fw-full) * 1.38) * var(--cm));
 
@@ -85,7 +85,7 @@
 
 /* primer pintado, antes del script: ya con el tamaño del inicio y de la 404 (SIZE en tourConfig.ts) */
 .guide:is([data-to-id='top'], [data-to-id='notfound']) {
-  --fs: 1.22;
+  --fs: 1.33;
 }
 
 /* ── La figura ── */
@@ -483,7 +483,7 @@ html.boxing * {
 
   /* primer pintado (SIZE_NARROW) */
   .guide:is([data-to-id='top'], [data-to-id='notfound']) {
-    --fs: 1.4;
+    --fs: 2;
   }
 
   /* los del recorrido: al lado de la cabeza, a la altura de la barbilla */

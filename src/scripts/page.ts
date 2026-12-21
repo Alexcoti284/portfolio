@@ -2,6 +2,8 @@
 import { cards } from './cards';
 import { fillWords } from './fillWords';
 import { fitContent, fitStages } from './fit';
+import { projects } from './projects';
+import { work } from './work';
 
 const root = document.documentElement;
 
@@ -55,23 +57,32 @@ function toEnd() {
 
 // ── Entradas ──
 
-/** Envuelve cada palabra de [data-rise] para que cada línea suba desde su ranura, una tras otra */
+/** Envuelve cada palabra de [data-rise] para que cada línea suba desde su ranura, una tras otra (las etiquetas que
+ *  haya dentro se quedan como están) */
 function splitLines() {
   let line = 0;
 
   document.querySelectorAll<HTMLElement>('[data-rise]').forEach((el) => {
-    const words = (el.textContent ?? '').trim().split(/\s+/);
-    el.textContent = '';
-    const spans = words.map((w, i) => {
-      const slot = document.createElement('span'); // la ranura que recorta
+    const spans: HTMLElement[] = [];
+
+    /** La palabra, dentro de la ranura que la recorta */
+    const slotted = (word: string) => {
+      const slot = document.createElement('span');
       slot.className = 'rl';
       const inner = document.createElement('span');
       inner.className = 'ri';
-      inner.textContent = w;
+      inner.textContent = word;
       slot.append(inner);
-      el.append(slot, i < words.length - 1 ? ' ' : '');
-      return inner;
-    });
+      spans.push(inner);
+      return slot;
+    };
+
+    const wrap = (node: ChildNode) => {
+      if (node instanceof Element) return [...node.childNodes].forEach(wrap);
+      const pieces = (node.textContent ?? '').split(/(\s+)/).filter(Boolean);
+      node.replaceWith(...pieces.map((p) => (p.trim() ? slotted(p) : ' ')));
+    };
+    [...el.childNodes].forEach(wrap);
 
     // número de línea de cada palabra (para el retardo)
     let top = NaN;
@@ -133,4 +144,6 @@ reveals();
 fitStages();
 fillWords();
 cards();
+projects();
+work();
 fitContent();

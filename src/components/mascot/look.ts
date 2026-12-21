@@ -8,7 +8,7 @@ export const AJUSTES = {
     ancho: 0.95,       // 1 = esfera
     alto: 1.04,        // 1 = redonda · 1.1 = más larga
     fondo: 0.96,       // de delante a atrás
-    cuadrada: 2,       // 2 = redonda · 2.5 = mandíbula más ancha · 3 = cuadrada
+    cuadrada: 2.14,    // 2 = redonda · 2.5 = mandíbula más ancha · 3 = cuadrada
     barbilla: 1,       // 1 = redonda · 0.86 = barbilla más corta
     piel: '#e4dfd7',   // un pelín gris: la cara se sombrea en puntos poco a poco
   },
@@ -22,8 +22,8 @@ export const AJUSTES = {
 
   cejas: {
     altura: 0.32,
-    largo: 0.3,
-    grosor: 0.05,
+    largo: 0.32,
+    grosor: 0.058,
   },
 
   nariz: { altura: -0.24, tamaño: 0.095 },
@@ -33,18 +33,18 @@ export const AJUSTES = {
   orejas: { altura: -0.08, tamaño: 0.8 },     // tamaño: 1 = grandes · 0.8 = pequeñas
 
   barba: {
-    color: '#77706b',  // más oscuro = más marcada (#ffffff = sin barba)
+    color: '#827b76',  // más oscuro = más marcada (#ffffff = sin barba)
     inicio: -0.34,     // por dónde empieza en el centro de la cara (más alto = más bigote)
     patillas: -0.12,   // hasta dónde sube por las mejillas, junto a las orejas
     final: 0.05,       // dónde acaba hacia atrás: 0 = en las orejas · más alto = antes
-    volumen: 0.018,    // cuánto sobresale de la cara · 0 = pintada plana
+    volumen: 0.01,     // cuánto sobresale de la cara · 0 = pintada plana
     suave: 0.08,       // lo gradual del borde con la mejilla · 0 = borde duro
     conectar: true,    // las patillas suben por delante de la oreja hasta el pelo
     degradado: 0.15,   // lo que se aclara la patilla al subir (0 = nada · 1 = hasta la piel)
     // la piel alrededor de la boca (ancho 0 = barba completa); su borde de arriba es donde acaba el bigote
     hueco: { ancho: 0.36, alto: 0.15, y: -0.62 },
     // pelillos que sobresalen, como césped muy corto
-    cesped: 0.06,      // largo de cada uno · 0 = barba lisa
+    cesped: 0.028,     // largo de cada uno · 0 = barba lisa
     densidad: 520,     // cuántos por unidad de superficie
   },
 
@@ -53,7 +53,7 @@ export const AJUSTES = {
     raya: 0,           // 0 = en medio · 0.1 = un poco a la derecha · -0.1 = a la izquierda
     frente: 0.82,      // altura de la frente en la raya
     flequillo: 0.52,   // hasta dónde bajan los mechones de la frente (más bajo = más flequillo)
-    lados: 0.22,       // hasta dónde baja por los lados
+    lados: 0.15,       // hasta dónde baja por los lados
     volumen: 1,        // 1.3 = más abultado · 0.7 = más pegado
     despeinado: 1,     // 0 = peinado · 1 = despeinado
   },

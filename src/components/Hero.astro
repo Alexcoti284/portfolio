@@ -1,7 +1,7 @@
 ---
 // Inicio: nombre y rol, idiomas, el botón "Hablemos" y la frase grande.
 import LangSwitch from './LangSwitch.astro';
-import { t, profile, type Lang } from '../i18n/content';
+import { t, profile, highlight, type Lang } from '../i18n/content';
 
 interface Props { lang: Lang }
 
@@ -23,7 +23,9 @@ const lines = t[lang].guide.top.length;
   </div>
 
   <div class="inner body">
-    <h1 data-rise>{h.title}</h1>
+    <h1 data-rise data-clear>
+      {highlight(h.title).map((p) => (p.hl ? <span class="thin">{p.text}</span> : p.text))}
+    </h1>
   </div>
 </div>
 <div class="runway"></div>
@@ -45,7 +47,7 @@ const lines = t[lang].guide.top.length;
   .who {
     margin: 0;
     font-family: var(--display);
-    font-size: clamp(1.25rem, 2vw, 1.9rem);
+    font-size: clamp(1.25rem, 2vw, 2.25rem);
     line-height: 1.1;
     letter-spacing: -0.01em;
   }
@@ -76,10 +78,17 @@ const lines = t[lang].guide.top.length;
     padding-bottom: clamp(24px, 6vh, 72px);
   }
 
-  /* a la derecha, la mascota */
+  /* a la derecha, la mascota: la frase se estrecha (y baja de línea) antes que pisarla */
   h1 {
-    font-size: clamp(2.4rem, min(8.6vw, 17svh), 15rem);
-    max-width: 66vw;
+    font-size: clamp(2.4rem, min(8vw, 18svh), 10.5rem);
+    max-width: min(66vw, calc(100vw - var(--mascot) * 1.33 - 3 * var(--pad)));
+    text-wrap: balance;
+  }
+
+  /* lo marcado en la frase va en fina y en su línea, sin cambiar de color (pedido por Alex, como en sebg.ch) */
+  h1 .thin {
+    display: block;
+    font-weight: 300;
   }
 
   /* poca altura (móvil en horizontal, ventana baja): barra de arriba más fina para que el bocadillo no la tape */

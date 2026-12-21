@@ -16,6 +16,7 @@
   --pad: clamp(16px, 2.6vw, 56px);
   --per-line: 55vh; /* tramo de scroll por cada frase de la mascota */
   --circle: clamp(64px, min(11vw, 22svh), 190px); /* el avatar de Stack */
+  --mascot: clamp(150px, min(39.5svh, 26vw), 720px); /* ancho de la mascota (sin su --fs): sigue al alto de la ventana */
 }
 
 /* Móvil: la mascota vive abajo y el contenido se queda por encima de su franja, sin taparse.
@@ -222,6 +223,89 @@ h3 {
   filter: url(#ds-soft);
 }
 
+/* ── Cubiertas de dithering (scripts/dither.ts) y capa de rascar con su moneda (scripts/scratch.ts) ── */
+
+.dither-cover {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  display: block;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+/* la capa de rascar va debajo de la cubierta de la captura y solo recoge el puntero mientras está puesta */
+.dither-cover.coat {
+  z-index: 1;
+}
+
+.dither-cover.live {
+  pointer-events: auto;
+  touch-action: pan-y; /* arrastrar en horizontal rasca; en vertical, la página sigue con su scroll */
+  cursor: none;
+}
+
+.scratch-coin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.scratch-coin canvas {
+  display: block;
+  image-rendering: pixelated;
+  transition: rotate 0.12s ease-out;
+}
+
+/* las virutas de la lámina (scripts/flakes.ts) */
+.flake {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--ink-dark) 32%, var(--paper));
+}
+
+.flake.dark {
+  background: color-mix(in srgb, var(--ink-dark) 62%, var(--paper));
+}
+
+.flake.light {
+  background: var(--paper);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink-dark) 45%, transparent);
+}
+
+/* ocultos para quien no los ve (el botón de descubrir la captura, para el teclado y los lectores) */
+.skip-link {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  z-index: 4;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink-dark);
+  font: 500 0.85rem var(--font);
+  cursor: pointer;
+}
+
+/* sin la capa puesta, el botón no tiene nada que quitar */
+.shot:not([data-coat='on']) .skip-link {
+  display: none;
+}
+
+.skip-link:not(:focus-visible) {
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+}
+
 /* ── Botón píldora ── */
 
 .pill {
@@ -263,10 +347,6 @@ h3 {
   height: 48px;
   padding: 0;
   justify-content: center;
-}
-
-.sound-toggle[aria-pressed='true'] {
-  background: #f5cf4b;
 }
 
 @media (max-width: 720px), (max-width: 1100px) and (max-aspect-ratio: 1/1) {
@@ -377,6 +457,53 @@ h3 {
 .calm .reveal {
   transform: none;
   transition: opacity 0.8s ease;
+}
+
+/* ── Entrada de una sección (.in): el título sube desde su ranura y las tarjetas saltan una tras otra (--k) ── */
+
+.rise-slot {
+  overflow: hidden;
+  padding-bottom: 0.12em;
+  margin-bottom: -0.12em;
+}
+
+.rise-slot span {
+  display: inline-block;
+  transform: translateY(110%);
+  transition: transform 1s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.in .rise-slot span {
+  transform: none;
+}
+
+.pop {
+  opacity: 0;
+  transform: translateY(36px) scale(0.96);
+  transition:
+    opacity 0.5s ease,
+    transform 0.7s cubic-bezier(0.34, 1.5, 0.5, 1);
+  transition-delay: calc(250ms + var(--k, 0) * 80ms);
+}
+
+.in .pop {
+  opacity: 1;
+  transform: none;
+}
+
+.calm .rise-slot span {
+  transform: none;
+  opacity: 0;
+  transition: opacity 0.8s ease;
+}
+
+.calm .in .rise-slot span {
+  opacity: 1;
+}
+
+.calm .pop {
+  transform: none;
+  transition: opacity 0.6s ease calc(250ms + var(--k, 0) * 80ms);
 }
 
 /* ── Entrada al cargar: las líneas suben desde su ranura (riseIn en page.ts) ── */
