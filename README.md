@@ -55,7 +55,7 @@ Ocho pantallas a todo el ancho, cada una de un color. La mascota cambia de lado,
 
 - **Pintada a puntos.** La escena se renderiza a una textura y un shader la pasa a 1 bit con una matriz de Bayer 4×4: solo tinta y papel. La página usa filtros SVG con la misma matriz, así que las cartas y las sombras tienen exactamente los mismos puntos.
 
-- **Viva e interactiva.** No está ahí solo de adorno: reacciona a lo que haces, al ratón, al teclado, a los clics y a lo que no haces. Tiene más gestos, reacciones y trucos de los que parece. Juega con ella y descúbrelos.
+- **Viva e interactiva.** No está ahí solo de adorno: reacciona al ratón, al teclado, a los clics y hasta a lo que no haces. Tiene más gestos, reacciones y trucos de los que parece. Juega con ella y descúbrelos.
 
 - **Todo va con el scroll, nada con temporizadores.** Una única posición del recorrido, que sigue a la rueda con un muelle amortiguado, decide el lado, el tamaño, la ropa, el gesto y cada bocadillo. Si saltas de golpe (por ejemplo, con "Hablemos ↓"), se coloca al momento.
 
