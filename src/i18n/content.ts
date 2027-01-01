@@ -93,15 +93,16 @@ export const shots: Record<'console' | 'fishing', { browser: Shots; phone: Shots
   },
 };
 
-/** Los proyectos de "Todo mi trabajo" */
+// ── "Todo mi trabajo" ──
+
+/** Los proyectos con sección propia en esta página */
 export type WorkId = 'console' | 'fishing';
 
-/** La rejilla de "Todo mi trabajo", en orden: filas de 2 portadas grandes y de 3 pequeñas, alternando (Work.astro).
- *  `null` es un hueco "Próximamente" ya preparado: para rellenarlo, pon en su lugar el id de un proyecto (con su
- *  portada en `covers` y su título y etiqueta en `work.tags`) */
-export const workGrid: (WorkId | null)[] = ['console', 'fishing', null, null, null];
+/** La rejilla sale sola de los repositorios fijados en GitHub (npm run projects → src/data/pinned.json). Detrás van
+ *  estos, que llevan a su sección; con `repo`, solo mientras ese repositorio no esté fijado (si no, saldría dos veces) */
+export const workOwn: { id: WorkId; repo?: string }[] = [{ id: 'console' }, { id: 'fishing', repo: 'Gobul' }];
 
-/** Las portadas de "Todo mi trabajo" */
+/** Las portadas de los de arriba */
 export const covers: Record<WorkId, string> = { console: 'cover-console', fishing: 'cover-fishing' };
 
 // ── Tipos de los textos ──
@@ -137,7 +138,7 @@ type Dict = {
   work: {
     title: string;
     count: string; // "{n} proyectos"
-    tags: Record<WorkId, string>;
+    tags: Record<WorkId, string>; // en los de GitHub, la etiqueta es su lenguaje y a dónde llevan
     next: string; // lo que pone el hueco de un proyecto que aún no está
     nextTitle: string; // y su nombre, debajo
   };

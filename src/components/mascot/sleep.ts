@@ -1,5 +1,5 @@
-// Dormirse: a los 15 s sin hacerle caso (con la página a la vista) da un bostezo pequeño, cierra los ojos y baja
-// la cabeza. Los brazos no se mueven. En cuanto el ratón vuelve, se despierta de golpe con un "pim".
+// Dormirse: a los 15 s sin hacerle caso (con la página a la vista) da un bostezo pequeño, cierra los ojos y
+// agacha un poquito la cabeza, de cara al frente. Los brazos no se mueven. En cuanto el ratón vuelve, se despierta de golpe con un "pim".
 
 import { sfx } from '../../lib/sound';
 import { damp, easeIO, lerp, seg } from '../../lib/math';
@@ -7,7 +7,7 @@ import type { Target } from './motion';
 
 const SLEEP_AFTER = 15000; // ms
 const YAWN = 2.4;          // segundos que tarda en dormirse
-const NOD = 0.25;          // cuánto cae la cabeza (radianes)
+const NOD = 0.07;          // cuánto se agacha la cabeza (radianes): muy poco
 
 interface Hooks {
   /** se queda dormida (true) o se despierta (false) */
@@ -65,7 +65,7 @@ export function createSleep({ onSleep, onStartle }: Hooks) {
       P.look = 0;
       P.mouth = 'closed';
       P.browY = -0.02;
-      P.hx = NOD + breath * 0.03;
+      P.hx = NOD + breath * 0.02;
       P.hz = Math.sin(t * 0.55) * 0.09;
       P.sy = 1 + breath * 0.02;
     }

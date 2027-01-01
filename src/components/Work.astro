@@ -1,47 +1,81 @@
 ---
-// "Todo mi trabajo" (la rejilla "All work" de sebg.ch): 2 portadas grandes y 3 pequeñas (en móvil, 1 y 2), con un
-// hueco "Próximamente" ya preparado para cada proyecto que falte (content.ts → workGrid). Cerca de los bordes de la
-// pantalla, las portadas se pixelan (scripts/work.ts), y cada una lleva a su proyecto.
-import { t, covers, sections, workGrid, type Lang, type WorkId } from '../i18n/content';
+// "Todo mi trabajo" (la rejilla "All work" de sebg.ch): los repositorios fijados en GitHub (data/pinned.json) y los
+// proyectos con sección propia. 2 portadas grandes y 3 pequeñas (en móvil, 1 y 2), con huecos "Próximamente" hasta
+// completar las filas. Cerca de los bordes de la pantalla, las portadas se pixelan (scripts/work.ts).
+import { t, covers, sections, workOwn, type Lang } from '../i18n/content';
+import pinned from '../data/pinned.json';
 
 interface Props { lang: Lang }
+
+interface Project {
+  title: string;
+  tag: string;
+  href: string;
+  external: boolean; // lleva a su web o a GitHub, en otra pestaña
+  cover: string | null;
+  theme: string; // de él salen los tonos al pixelarse
+}
 
 const { lang } = Astro.props;
 const d = t[lang];
 const w = d.work;
 
-// Escritorio: filas que alternan 2 grandes y 3 pequeñas (la última se completa con huecos)
-const COLUMNS = [2, 3];
-const cells: { id: WorkId | null; big: boolean; extra?: boolean }[] = [];
-for (let at = 0, r = 0; at < workGrid.length; r++) {
-  const items = workGrid.slice(at, at + COLUMNS[r % 2]);
-  while (items.length < COLUMNS[r % 2]) items.push(null);
-  cells.push(...items.map((id) => ({ id, big: r % 2 === 0 })));
-  at += COLUMNS[r % 2];
+// ── Los proyectos ──
+
+const fromGitHub: Project[] = pinned.map((p) => ({
+  title: p.title,
+  tag: [p.language, p.web ? 'Web' : 'GitHub'].filter(Boolean).join(' · '),
+  href: p.url,
+  external: true,
+  cover: p.cover ? `/projects/pinned/${p.name}.webp` : null,
+  theme: p.theme,
+}));
+
+const own: Project[] = workOwn
+  .filter(({ repo }) => !pinned.some((p) => p.name === repo))
+  .map(({ id }) => ({
+    title: d[id].title,
+    tag: w.tags[id],
+    href: `#${id}`,
+    external: false,
+    cover: `/projects/${covers[id]}.webp`,
+    theme: sections.find((s) => s.id === id)!.theme,
+  }));
+
+const projects = [...fromGitHub, ...own];
+
+// ── La rejilla ──
+
+// Escritorio: filas que alternan 2 grandes y 3 pequeñas (dos filas como poco; la última se completa con huecos)
+const ROWS = [2, 3];
+const cells: { project?: Project; big: boolean; extra?: boolean }[] = [];
+for (let r = 0; r < ROWS.length || cells.length < projects.length; r++) {
+  const big = r % 2 === 0;
+  for (let i = 0; i < ROWS[r % 2]; i++) cells.push({ project: projects[cells.length], big });
 }
 // Móvil: 1 grande y 2 pequeñas, en el mismo orden; el último trío se completa con huecos que solo salen ahí
-while (cells.length % 3) cells.push({ id: null, big: false, extra: true });
-const count = workGrid.filter(Boolean).length;
-const theme = (id: WorkId) => sections.find((s) => s.id === id)!.theme; // el color de su sección
+while (cells.length % 3) cells.push({ big: false, extra: true });
 ---
 <section class="screen t-white" id="work" data-work>
 <div class="work">
   <header class="head">
     <h2 class="rise-slot"><span>{w.title}</span></h2>
-    <p class="count pop" style="--k:0">{w.count.replace('{n}', String(count))}</p>
+    <p class="count pop" style="--k:0">{w.count.replace('{n}', String(projects.length))}</p>
   </header>
 
   <ul class="grid">
-    {cells.map(({ id, big, extra }, i) => (
+    {cells.map(({ project: p, big, extra }, i) => (
       <li class:list={[big ? 'big' : 'small', { wide: i % 3 === 0, extra }]}>
-        {id ? (
-          <a class="card" href={`#${id}`} data-card>
-            <div class:list={['thumb', `t-${theme(id)}`]}>
-              <img src={`/projects/${covers[id]}.webp`} width="1200" height="800" alt="" loading="lazy" decoding="async" />
+        {p ? (
+          <a class="card" href={p.href} target={p.external ? '_blank' : undefined} rel={p.external ? 'noopener' : undefined} data-card>
+            <div class:list={['thumb', `t-${p.theme}`]}>
+              {p.cover
+                ? <img src={p.cover} width="1200" height="800" alt="" loading="lazy" decoding="async" />
+                : <span class="plain" aria-hidden="true">{p.title}</span>}
             </div>
             <div class="meta">
-              <h3>{d[id].title}</h3>
-              <p>{w.tags[id]}</p>
+              <h3>{p.title}</h3>
+              <p>{p.tag}{p.external && <span aria-hidden="true"> ↗</span>}</p>
             </div>
           </a>
         ) : (
@@ -127,6 +161,18 @@ const theme = (id: WorkId) => sections.find((s) => s.id === id)!.theme; // el co
     width: 100%;
     height: 100%;
     object-fit: cover;
+  }
+
+  /* sin captura: su nombre sobre su color */
+  .plain {
+    display: grid;
+    place-items: center;
+    height: 100%;
+    padding: 8%;
+    color: var(--text);
+    font: 600 clamp(1.4rem, 3.2vw, 3.6rem) / 1.05 var(--display);
+    letter-spacing: -0.025em;
+    text-align: center;
   }
 
   .meta {

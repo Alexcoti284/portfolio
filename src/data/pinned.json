@@ -1,0 +1,29 @@
+[
+  {
+    "name": "TheXQuest",
+    "title": "The X Quest",
+    "language": "GDScript",
+    "url": "https://alexcorrea.is-a.dev/thexquest/",
+    "web": true,
+    "cover": true,
+    "theme": "sage"
+  },
+  {
+    "name": "portfolio",
+    "title": "Portfolio",
+    "language": "TypeScript",
+    "url": "https://github.com/Alexcoti284/portfolio",
+    "web": false,
+    "cover": true,
+    "theme": "blue"
+  },
+  {
+    "name": "Gobul",
+    "title": "Gobul",
+    "language": "TypeScript",
+    "url": "https://github.com/Alexcoti284/Gobul",
+    "web": false,
+    "cover": true,
+    "theme": "blue"
+  }
+]

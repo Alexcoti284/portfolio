@@ -246,7 +246,7 @@
   transform-origin: 50% 100%;
   transform: translate(
       calc(var(--cx, 0px) + var(--dx, 0px) + var(--nudge, 0px)),
-      calc(var(--e, 0) * var(--from) + var(--y, 0px) + var(--dy, 0px))
+      calc(var(--e, 0) * var(--from) + var(--y, 0px) + var(--dy, 0px) + var(--drop, 0px))
     )
     rotate(var(--tilt, 0deg));
 }
@@ -306,7 +306,7 @@
 
 /* ── El bocadillo de encima: frases puntuales y menú de trucos ── */
 
-/* centrado encima de la cabeza y con su ancho; --nudge (useOverBubble.ts) lo mete en pantalla */
+/* centrado encima de la cabeza y con su ancho; --nudge y --drop (useOverBubble.ts) lo meten en pantalla */
 .guide > .g-bubble.said {
   --cx: -50%;
   --hide: 0;
@@ -364,8 +364,10 @@
 
 /* ── Menú de trucos ── */
 
-.g-bubble.menu {
-  max-width: min(600px, 42vw);
+/* por delante de la figura: con poca altura puede bajar sobre el pelo */
+.guide > .g-bubble.menu {
+  z-index: 2;
+  max-width: calc(100vw - 48px);
 }
 
 .g-menu-title {
@@ -374,9 +376,11 @@
 
 .g-menu {
   display: grid;
-  grid-template-rows: repeat(4, auto);
+  grid-template-rows: repeat(var(--rows, 4), auto); /* las filas las elige useOverBubble.ts según el sitio que haya */
   grid-auto-flow: column;
   gap: 2px 6px;
+  max-height: calc(100svh - 90px);
+  overflow-y: auto;
 }
 
 .g-menu button {
@@ -596,6 +600,13 @@ html.boxing * {
     right: auto;
     max-width: calc(100% - var(--circle) - 24px - 56px);
     bottom: calc(12px + var(--circle) * 0.25);
+  }
+
+  /* el menú no cabe a su lado: encima del avatar */
+  .side-corner > .g-bubble.said.menu {
+    left: 10px;
+    max-width: calc(100% - 20px);
+    bottom: calc(20px + var(--circle) + 18px);
   }
 }
 

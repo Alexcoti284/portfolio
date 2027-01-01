@@ -19,7 +19,7 @@ import type { CardsDetail, SayDetail } from './events';
 import PixelHand, { handCursor, PixelBurst } from './PixelHand';
 import { Typed } from './Typed';
 import { useHello } from './useHello';
-import { useOverBubble } from './useOverBubble';
+import { placeStyle, useOverBubble } from './useOverBubble';
 import { useSpeech } from './useSpeech';
 import { useTour, type Section } from './useTour';
 import { useTricks } from './useTricks';
@@ -202,7 +202,6 @@ export default function Guide({ sections, lines, back, tricks, dressUp }: Props)
   const { said } = speech;
   const aside = menu || !!said || trick.busy; // los bocadillos del recorrido se apartan
   const cur = sections[active];
-  const nudged = (nudge: number) => ({ '--nudge': `${nudge}px` }) as CSSProperties;
 
   const menuBody = (
     <>
@@ -243,9 +242,9 @@ export default function Guide({ sections, lines, back, tricks, dressUp }: Props)
 
       {/* El de encima que se está yendo */}
       {gone.map((g) => g.menu ? (
-        <div key={`gone-${g.id}`} className="g-bubble dots-shadow said menu g-leave" style={nudged(g.nudge)} aria-hidden="true" inert>{menuBody}</div>
+        <div key={`gone-${g.id}`} className="g-bubble dots-shadow said menu g-leave" style={placeStyle(g.place)} aria-hidden="true" inert>{menuBody}</div>
       ) : (
-        <p key={`gone-${g.id}`} className="g-bubble dots-shadow said g-leave" style={nudged(g.nudge)} aria-hidden="true"><Typed text={g.text ?? ''} /></p>
+        <p key={`gone-${g.id}`} className="g-bubble dots-shadow said g-leave" style={placeStyle(g.place)} aria-hidden="true"><Typed text={g.text ?? ''} /></p>
       ))}
 
       {/* El de encima: el menú o una frase puntual */}
