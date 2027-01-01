@@ -12,8 +12,8 @@ const SITE = new URL(astro.site); // las webs de Alex cuelgan de este dominio
 
 const DATA = 'src/data/pinned.json';
 const OUT = 'public/projects/pinned';
-const HANDMADE = 'scripts/covers'; // portadas hechas a mano (<repositorio>.webp): mandan sobre las del README
-const SIZE = { width: 1200, height: 800 };
+const SELF = { name: 'portfolio', cover: 'public/og/og-es.png' }; // esta misma web: ya estás en ella, así que lleva a GitHub
+const SIZE = { width: 1200, height: 630 }; // la proporción de las imágenes de vista previa
 const SHAPE = { min: 1.3, max: 2, width: 600 }; // qué imágenes del README valen de portada: proporción y ancho mínimo
 
 /** Tono (grados) de los temas de color de la web: cada proyecto lleva el más parecido a su portada */
@@ -53,25 +53,41 @@ const titleOf = (name) => {
   return words[0].toUpperCase() + words.slice(1);
 };
 
-/** Su web: la del apartado "Website" del repositorio o, si no hay, el enlace del README a una web de Alex. Solo si
- *  responde, y nunca esta misma (ya estás en ella) */
+/** Su web y su HTML: la del apartado "Website" del repositorio o, si no hay, el enlace del README a una web de Alex.
+ *  Solo si responde */
 async function webOf(homepage, text) {
   const links = text.match(/https?:\/\/[^\s)"'<>\]]+/g) ?? [];
   const own = links.find((l) => URL.canParse(l) && new URL(l).host === SITE.host && new URL(l).pathname !== '/');
   const url = homepage ? homepage.replace(/^(?!https?:\/\/)/, 'https://') : own;
   if (!url || !URL.canParse(url)) return null;
-  if (new URL(url).host === SITE.host && new URL(url).pathname === '/') return null;
-  return (await get(url).then(() => true, () => false)) ? url : null;
+  const html = await get(url).then((r) => r.text(), () => null);
+  return html === null ? null : { url, html };
 }
 
-/** La portada: la hecha a mano o la primera imagen del README con forma de captura */
-async function coverOf(name, { text, base }) {
-  const handmade = await readFile(`${HANDMADE}/${name}.webp`).catch(() => null);
-  if (handmade) return handmade;
+/** Una imagen, o null si no se puede bajar */
+const download = (url) => get(url).then((r) => r.arrayBuffer(), () => null);
+
+/** La imagen que sale al compartir una página (og:image) */
+function previewOf(html, url) {
+  const tag = html.match(/<meta[^>]+property=["']og:image["'][^>]*>/i)?.[0];
+  const src = tag?.match(/content=["']([^"']+)["']/i)?.[1].replaceAll('&amp;', '&');
+  return src ? new URL(src, url).href : null;
+}
+
+/** La portada: la vista previa de su web; si no, la que se haya subido al repositorio ("Social preview"); si no, la
+ *  primera imagen del README con forma de captura */
+async function coverOf(repo, web, { text, base }) {
+  const ofWeb = web && previewOf(web.html, web.url);
+  const ofRepo = previewOf(await (await get(`https://github.com/${repo}`)).text(), 'https://github.com');
+  // la que GitHub dibuja sola (nombre del repositorio sobre blanco) no vale
+  for (const url of [ofWeb, ofRepo?.includes('repository-images') && ofRepo].filter(Boolean)) {
+    const image = await download(url);
+    if (image) return image;
+  }
 
   const found = [...text.matchAll(/!\[[^\]]*\]\(([^)\s]+)|<img[^>]+src="([^"]+)"/g)].map((m) => m[1] ?? m[2]);
   for (const src of found.filter((s) => /\.(png|jpe?g|webp)$/i.test(s))) {
-    const image = await get(new URL(src, base)).then((r) => r.arrayBuffer(), () => null);
+    const image = await download(new URL(src, base));
     if (!image) continue;
     const { width, height } = await sharp(image).metadata();
     const shape = width / height;
@@ -98,15 +114,16 @@ async function themeOf(image) {
 async function project(repo) {
   const info = await (await get(`https://api.github.com/repos/${repo}`)).json();
   const doc = await readme(repo);
-  const web = await webOf(info.homepage, doc.text);
-  const image = await coverOf(info.name, doc);
+  const self = info.name === SELF.name;
+  const web = self ? null : await webOf(info.homepage, doc.text);
+  const image = self ? await readFile(SELF.cover) : await coverOf(repo, web, doc);
   return {
     image,
     data: {
       name: info.name,
       title: titleOf(info.name),
       language: info.language,
-      url: web ?? info.html_url,
+      url: web?.url ?? info.html_url,
       web: !!web,
       cover: !!image,
       theme: image ? await themeOf(image) : 'blue',
@@ -132,5 +149,5 @@ const used = list.filter((p) => p.image).map((p) => `${p.data.name}.webp`);
 for (const file of await readdir(OUT)) if (!used.includes(file)) await rm(`${OUT}/${file}`);
 
 for (const { data } of list) {
-  console.log(`${data.title} → ${data.url}${data.cover ? '' : '   ⚠ sin portada: pon una captura en su README'}`);
+  console.log(`${data.title} → ${data.url}${data.cover ? '' : '   ⚠ sin portada: su web no tiene og:image ni su README una captura'}`);
 }

@@ -70,7 +70,7 @@ while (cells.length % 3) cells.push({ big: false, extra: true });
           <a class="card" href={p.href} target={p.external ? '_blank' : undefined} rel={p.external ? 'noopener' : undefined} data-card>
             <div class:list={['thumb', `t-${p.theme}`]}>
               {p.cover
-                ? <img src={p.cover} width="1200" height="800" alt="" loading="lazy" decoding="async" />
+                ? <img src={p.cover} width="1200" height="630" alt="" loading="lazy" decoding="async" />
                 : <span class="plain" aria-hidden="true">{p.title}</span>}
             </div>
             <div class="meta">
@@ -150,7 +150,7 @@ while (cells.length % 3) cells.push({ big: false, extra: true });
   .thumb {
     position: relative;
     overflow: hidden;
-    aspect-ratio: 3 / 2;
+    aspect-ratio: 1200 / 630; /* la de las vistas previas */
     border-radius: calc(var(--radius) * 0.7);
     background: var(--bg);
     transition: transform 0.3s cubic-bezier(0.34, 1.6, 0.5, 1);

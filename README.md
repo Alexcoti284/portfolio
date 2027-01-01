@@ -1,6 +1,6 @@
 <div align="center">
 
-[![La mascota llega a la página colgada de una mano pixelada y saluda: "Hola, soy Alex. Baja con la rueda y te lo cuento todo."](.github/readme/hero.gif)][web]
+[![La mascota llega a la página colgada de una mano pixelada y saluda: "Hola, soy Alex. Desplázate para conocer mi trabajo."](.github/readme/hero.gif)][web]
 
 <br>
 
@@ -8,7 +8,7 @@
 
 <br>
 
-[![Ver la web](https://img.shields.io/badge/Ver_la_web_%E2%86%97-2261e9?style=for-the-badge)][web]
+[![Ver la web](.github/readme/ver-la-web.svg)][web]
 
 <br>
 
@@ -30,23 +30,27 @@ Ocho pantallas a todo el ancho, cada una de un color. La mascota cambia de lado,
 
 <br>
 
-| | Pantalla | Qué pasa |
-|:-:|---|---|
-| ![](https://img.shields.io/badge/%20-2261e9?style=flat-square) | **Inicio** | Una mano pixelada trae a la mascota agarrada del pelo, la suelta y ella saluda. |
-| ![](https://img.shields.io/badge/%20-f6f4ef?style=flat-square) | **Sobre mí** | El párrafo se rellena palabra a palabra, de gris a tinta, mientras ella lo cuenta. |
-| ![](https://img.shields.io/badge/%20-0e2a47?style=flat-square) | **Trayectoria** | Se pone corbata y reparte mis *cartas de presentación*: una por cada etapa. |
-| ![](https://img.shields.io/badge/%20-b9a2f0?style=flat-square) | **Consola propia** | Mi proyecto final de DAM: un juego en Godot, un sistema operativo a medida sobre Raspberry Pi y una web de compraventa. La captura llega tapada por una lámina plateada que se rasca con el ratón (o el dedo). |
-| ![](https://img.shields.io/badge/%20-ff7a59?style=flat-square) | **App de pesca** | Web y móvil para apuntar capturas, spots y sesiones, con parte social. Con gorro de pescador, claro. |
-| ![](https://img.shields.io/badge/%20-a3c9a8?style=flat-square) | **Stack y formación** | Las tecnologías con las que trabajo, mis estudios y mis idiomas. La mascota se encoge a un avatar redondo. |
-| ![](https://img.shields.io/badge/%20-f6f4ef?style=flat-square) | **Todo mi trabajo** | Una rejilla de filas de dos y de tres: mis dos proyectos y las cajetillas de los próximos. Las portadas pasan de puntos en blanco y negro a color según subes o bajas, y cada una lleva a su pantalla. |
-| ![](https://img.shields.io/badge/%20-0b0b0c?style=flat-square) | **Contacto** | El email (se copia con un clic), LinkedIn, GitHub… y un par de sorpresas. |
+<div align="center">
+  <img src=".github/readme/recorrido.gif" alt="Las ocho pantallas como columnas de colores: se abren una a una y en cada una la mascota hace lo suyo" width="100%">
+</div>
+
+<br>
+
+- **Inicio.** Una mano pixelada trae a la mascota agarrada del pelo, la suelta y ella saluda.
+- **Sobre mí.** El párrafo se rellena palabra a palabra, de gris a tinta, mientras ella lo cuenta.
+- **Trayectoria.** Se pone corbata y reparte mis *cartas de presentación*: una por cada etapa.
+- **Consola propia.** Mi proyecto final de DAM: un juego en Godot, un sistema operativo a medida sobre Raspberry Pi y una web de compraventa. La captura llega tapada por una lámina plateada que se rasca con el ratón (o el dedo).
+- **App de pesca.** Web y móvil para apuntar capturas, spots y sesiones, con parte social. Con gorro de pescador, claro.
+- **Stack y formación.** Las tecnologías con las que trabajo, mis estudios y mis idiomas. La mascota se encoge a un avatar redondo.
+- **Todo mi trabajo.** Los proyectos que tengo fijados en GitHub, cada uno con su portada. Cerca de los bordes de la pantalla se deshacen en píxeles, y cada uno lleva a su web o a su repositorio.
+- **Contacto.** El email (se copia con un clic), LinkedIn, GitHub… y un par de sorpresas.
 
 <br>
 
 ## La mascota
 
 <div align="center">
-  <img src=".github/readme/looks.png" alt="La mascota con cuatro looks: saludando en el inicio, con corbata en la trayectoria, con auriculares en la consola y con gorro de pescador en la app de pesca">
+  <img src=".github/readme/mascota.gif" alt="Seis escenas de la mascota en movimiento: saluda, reparte cartas con corbata, baila con auriculares, estornuda con gorro de pescador, duerme y levanta el pulgar" width="100%">
 </div>
 
 <br>
@@ -110,16 +114,14 @@ Ordenador, tablet o móvil: la web se adapta a todos los formatos. Y en el móvi
 
 ## Cómo está hecho
 
-| | |
-|---|---|
-| **Framework** | [Astro](https://astro.build/) 7, con islas de React 19 solo donde hay interacción (la mascota, el sonido y el email) |
-| **3D** | three.js: la mascota, su ropa, las cartas que tiene en la mano… y alguna cosa más |
-| **Dithering** | Shader propio de 1 bit (Bayer 4×4) para el 3D y filtros SVG con la misma matriz para la página |
-| **Estilos** | CSS propio, sin frameworks: un tema de color por sección y tipografías autoalojadas |
-| **Sonido** | Web Audio API, todo sintetizado |
-| **Idiomas** | Español, catalán e inglés (`/es/`, `/ca/`, `/en/`), con todos los textos en un solo archivo |
-| **Accesibilidad** | Respeta `prefers-reduced-motion` con un modo calma: fuera lo que se mueve mucho, se queda lo suave (y quien quiera puede activar la versión completa) |
-| **Despliegue** | Imagen Docker: Node 22 compila la web y nginx la sirve |
+- **[Astro](https://astro.build/) 7**, con islas de React 19 solo donde hay interacción: la mascota, el sonido y el email.
+- **three.js** para la mascota, su ropa y las cartas que tiene en la mano.
+- **Dithering propio**: un shader de 1 bit para el 3D y filtros SVG con la misma matriz para la página.
+- **CSS propio**, sin frameworks: un tema de color por sección y tipografías autoalojadas.
+- **Web Audio** para el sonido, todo sintetizado.
+- **Tres idiomas** (español, catalán e inglés), con todos los textos en un solo archivo.
+- **Accesible**: con `prefers-reduced-motion` entra en un modo calma, sin lo que se mueve mucho.
+- **Docker**: Node 22 compila la web y nginx la sirve.
 
 <br>
 
@@ -132,6 +134,7 @@ Ordenador, tablet o móvil: la web se adapta a todos los formatos. Y en el móvi
 |---|---|
 | Textos en los 3 idiomas (y las frases de la mascota) | `src/i18n/content.ts` |
 | Las pantallas | `src/components/*.astro` |
+| Los proyectos fijados en GitHub (se traen con `npm run projects`) | `src/data/pinned.json` |
 | La mascota: modelo, ropa, poses, trucos y dithering | `src/components/mascot/` |
 | El guía: scroll, bocadillos y eventos | `src/components/guide/` |
 | Efectos de la página: cartas, relleno de texto, capa de rascar… | `src/scripts/` |
