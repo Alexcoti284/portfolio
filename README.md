@@ -67,23 +67,20 @@ Ocho pantallas a todo el ancho, cada una de un color. La mascota cambia de lado,
 
 ## Más pantallas
 
-<table>
-  <tr>
-    <td width="50%"><img src=".github/readme/console.png" alt="Consola propia: maqueta de navegador y móvil, con la mascota con auriculares"></td>
-    <td width="50%"><img src=".github/readme/fishing.png" alt="App de pesca: maqueta de navegador y móvil, con la mascota con gorro de pescador"></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src=".github/readme/stack.png" alt="Stack y formación: tecnologías con su logo, estudios e idiomas, con la mascota en un círculo"></td>
-    <td width="50%"><img src=".github/readme/contact.png" alt="Contacto: fondo negro, email grande y enlaces a LinkedIn y GitHub"></td>
-  </tr>
-</table>
+La web, tal cual: aquí se rasca, se pasa de página, se pixela y hasta se baila.
+
+<br>
+
+<div align="center">
+  <img src=".github/readme/pantallas.gif" alt="Cinco franjas de colores que se abren una a una: la consola se rasca con una moneda, la app de pesca pasa de página, la mascota se encoge en el stack, las portadas de los proyectos se pixelan y en contacto la mascota baila" width="100%">
+</div>
 
 <br>
 
 ## En cualquier pantalla
 
 <div align="center">
-  <img src=".github/readme/devices.png" alt="La trayectoria en un monitor, una tablet y un móvil" width="100%">
+  <img src=".github/readme/aparatos.gif" alt="Un monitor, una tablet y un móvil con la misma sección a la vez: inicio, trayectoria, app de pesca y contacto" width="100%">
 </div>
 
 <br>
@@ -93,14 +90,14 @@ Ordenador, tablet o móvil: la web se adapta a todos los formatos. Y en el móvi
 <br>
 
 <div align="center">
-  <img src=".github/readme/mobile.png" alt="Tres pantallas en el móvil: inicio, trayectoria y app de pesca, con la mascota abajo" width="85%">
+  <img src=".github/readme/movil.gif" alt="Tres móviles en marcha: el inicio baja hasta el párrafo que se rellena, la mascota reparte las cartas de la trayectoria y la consola se rasca con una moneda" width="100%">
 </div>
 
 <br>
 
 ## Easter eggs
 
-<img src=".github/readme/404.png" alt="Página 404: la ropa de la mascota flota por la pantalla y hay que lanzársela" width="100%">
+<img src=".github/readme/visteme.gif" alt="Página 404: a la mascota se le vuela la ropa y una mano pixelada se la va poniendo, prenda a prenda, hasta que da las gracias" width="100%">
 
 <br>
 
